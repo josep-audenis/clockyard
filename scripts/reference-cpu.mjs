@@ -47,6 +47,15 @@ export function sizeOf(c) {
       return [wide ? 5 : 2, 2];
     case "not":
       return [3, 2];
+    case "tri":
+      return [3, 4];
+    case "and":
+    case "nand":
+    case "or":
+    case "nor":
+    case "xor":
+    case "xnor":
+      return [4, 2 * (c.props.inputCount ?? 2)];
     case "clock":
       return [2, 2];
     case "rom":
@@ -65,6 +74,7 @@ export function sizeOf(c) {
       return [4, 4];
   }
 }
+const GATES = ["and", "nand", "or", "nor", "xor", "xnor"];
 function portOf(c, port) {
   const [w] = sizeOf(c);
   const field = /^f(\d+)$/.exec(port);
@@ -73,11 +83,17 @@ function portOf(c, port) {
     if (ins.includes(port)) return [0, 1 + 2 * ins.indexOf(port)];
     if (outs.includes(port)) return [4, 1 + 2 * outs.indexOf(port)];
   } else if (field) return [c.kind === "split" ? 3 : 0, 1 + Number(field[1])];
-  else {
+  else if (GATES.includes(c.kind)) {
+    if (port === "out") return [w, c.props.inputCount ?? 2];
+    if (/^[a-h]$/.test(port)) return [0, 1 + 2 * (port.charCodeAt(0) - 97)];
+  } else if (c.kind === "tri") {
+    const at = { in: [0, 1], en: [0, 3], out: [3, 1] }[port];
+    if (at) return at;
+  } else {
     const left = { a: 1, b: 3, in: 1, d: 1, clk: 3, addr: 1, din: 3, we: 5, seg: 2 };
     if (c.kind === "ram" || c.kind === "screen") left.clk = 7;
     if (port in left) return [0, left[port]];
-    if (port === "out" || port === "q") return [w, ["and", "or", "xor", "xnor"].includes(c.kind) ? 2 : 1];
+    if (port === "out" || port === "q") return [w, 1];
   }
   throw new Error(`no port ${c.id}.${port}`);
 }

@@ -2386,7 +2386,7 @@ test("a sheet's notes are listed in the Notes panel, and choosing one shows it a
   await expect(page.getByRole("textbox", { name: "Label" })).toBeVisible();
 });
 
-for (const name of ["reference-cpu", "reference-cpu-2"]) {
+for (const name of ["reference-cpu", "reference-cpu-2", "reference-cpu-3"]) {
   test(`${name} opens framed at 25% or more, and each region's note shows the whole region at 100% (ADR 0039)`, async ({ page }) => {
     const document = JSON.parse(readFileSync(example(name), "utf8")) as CircuitDocument;
     await page.goto("/");

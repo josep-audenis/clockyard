@@ -1,12 +1,13 @@
 # Reference CPU 3: specification
 
-Status: **designed; assembler and model built, circuit not yet** (ADR
-0045, accepted). The assembler (`crates/asm`, `cpu3`) and the program
-editor's instruction set choice are built, and a model written from this
-page (`crates/sim-core/tests/common/cpu3.rs`) is held to results worked
-out by hand. The circuit comes next, and native tests will hold it to the
-model after every clock cycle, as for the first two. Change this page
-first to change the instruction set.
+Status: **built** (ADR 0045, accepted); the multiplication example
+comes next. The circuit, `examples/reference-cpu-3.clockyard.json`, is
+held to a model written from this page: native tests run the same
+programs on both, compare them after every clock cycle and check that
+each bus has exactly one driver (`crates/sim-core/tests/cpu3.rs`). The
+assembler (`crates/asm`, `cpu3`) and the program editor's instruction
+set choice are built. Change this page first to change the instruction
+set.
 
 Reference CPU 3 is an 8-bit CPU with four registers in place of the
 accumulator, and an instruction set of its own. It keeps much of the
@@ -243,13 +244,16 @@ loop:   LDR R2, [R1]
         HLT
 ```
 
-Example: show the key held on the digits and on `OUT`, for ever. The
-CPU's own sheet runs this program, so it can be watched and timed while
-it runs (ADR 0045 item 6).
+Example: show the key held on the digits and on `OUT`, for ever,
+through two registers that hold the devices' addresses. The CPU's own
+sheet runs this program, so it can be watched and timed while it runs
+(ADR 0045 item 6).
 
 ```
-loop:   LD R0, 0xFF     ; KEY
-        ST R0, 0xFC     ; HEX
+        LDI R1, 0xFF    ; KEY's address
+        LDI R2, 0xFC    ; HEX's address
+loop:   LDR R0, [R1]    ; the key held
+        STR R0, [R2]    ; on the digits
         OUT R0
         JMP loop
 ```
