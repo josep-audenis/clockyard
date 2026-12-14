@@ -49,7 +49,11 @@ with registers, then challenges 17 and 18. Increment 1, bus conflicts
 named, is designed in ADR 0044 (accepted). Step 1 is done: the rule
 is in `docs/simulation-model.md`. Step 2 is done: a `bus` benchmark
 family, with its ticks per second before the check in
-`docs/performance.md`.
+`docs/performance.md`. Step 3 is done: the engine names each bus in
+conflict (`busConflict`), every settle reports a list, a call that
+settles many times keeps a conflict that ended with its tick, and
+`sim-wasm`'s load puts it in the runtime list; the check costs about 5%
+on `bus-1k`.
 
 ## Phase 0 — Foundation ✅
 

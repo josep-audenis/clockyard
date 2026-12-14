@@ -93,13 +93,26 @@ fn two_buffers_share_a_bus_and_two_enabled_at_once_show_x() {
     sim.set_inputs(&[("a", 0x5A), ("b", 0x0F), ("ea", 1)])
         .unwrap();
     assert_eq!(bits(&sim, "l", "in"), (0x5A, 0));
-    // Both enabled: the bits they agree on stay, the others are X.
-    assert_eq!(sim.set_input("eb", 1), Ok(None));
+    // Both enabled: the bits they agree on stay, the others are X, and the two are named with their values (ADR 0044).
+    let report = sim.set_input("eb", 1).unwrap();
+    assert_eq!(report.len(), 1, "{report:?}");
+    assert_eq!(
+        (report[0].code, report[0].is_error(), report[0].ids.clone()),
+        (
+            Code::BusConflict,
+            false,
+            vec!["ta".to_string(), "tb".to_string()]
+        )
+    );
+    assert_eq!(
+        report[0].message,
+        "tri-state buffers ta (0x5A) and tb (0x0F) drive one bus at once; it reads X where they differ"
+    );
     assert_eq!(bits(&sim, "l", "in"), (0x5F, 0x55));
-    assert_eq!(sim.set_input("b", 0x5A), Ok(None));
+    assert_eq!(sim.set_input("b", 0x5A), Ok(vec![]));
     assert_eq!(bits(&sim, "l", "in"), (0x5A, 0), "two drivers that agree");
-    assert_eq!(sim.set_input("ea", 0), Ok(None));
-    assert_eq!(sim.set_input("b", 0x0F), Ok(None));
+    assert_eq!(sim.set_input("ea", 0), Ok(vec![]));
+    assert_eq!(sim.set_input("b", 0x0F), Ok(vec![]));
     assert_eq!(bits(&sim, "l", "in"), (0x0F, 0));
 
     // Every wire of the group, the reader and each buffer's reported `out` are the bus's one net, numbered
@@ -261,11 +274,7 @@ fn an_unknown_enable_makes_the_output_x_and_en_is_one_bit_wide() {
         (0b1010, 0),
         "enabled while the loop rests at 1"
     );
-    assert!(
-        sim.set_input("on", 1)
-            .unwrap()
-            .is_some_and(|d| d.is_error())
-    );
+    assert!(sim.set_input("on", 1).unwrap().iter().any(|d| d.is_error()));
     assert_eq!(bits(&sim, "t", "out"), (0b1111, 0b1111));
 
     let wrong = circuit(
@@ -545,9 +554,9 @@ fn a_loop_through_a_bus_names_every_buffer_on_it() {
     // Enabled over a floating bus, the loop never oscillates: it reads X from the start, and X is stable.
     // Nothing failed to settle, so nothing is reported. The same at a Reset and at a load that keeps state,
     // which settle from nets at 0 with every bus floating.
-    assert_eq!(sim.set_input("e1", 1), Ok(None));
+    assert_eq!(sim.set_input("e1", 1), Ok(vec![]));
     assert_eq!(bits(&sim, "l", "in"), X);
-    assert_eq!(sim.reset(), None);
+    assert_eq!(sim.reset(), vec![]);
     assert_eq!(bits(&sim, "l", "in"), X);
     let (kept, warnings) = Simulator::load_keeping(&looped(0), &sim).expect("valid");
     assert_eq!(warnings, vec![]);
@@ -558,17 +567,19 @@ fn a_loop_through_a_bus_names_every_buffer_on_it() {
     let mut named = Vec::new();
     for spare in 0..3 {
         let mut sim = load(&looped(spare));
-        assert_eq!(sim.set_input("e2", 1), Ok(None));
+        assert_eq!(sim.set_input("e2", 1), Ok(vec![]));
         assert_eq!(bits(&sim, "l", "in"), (0, 0));
         let report = sim
             .set_inputs(&[("e1", 1), ("e2", 0)])
             .unwrap()
+            .into_iter()
+            .next()
             .expect("the loop");
         assert_eq!(report.code, Code::Unstable);
         named.push(report.ids);
         assert_eq!(bits(&sim, "l", "in"), X);
         // Back on the switch, everything is known again and the warning goes.
-        assert_eq!(sim.set_inputs(&[("e1", 0), ("e2", 1)]), Ok(None));
+        assert_eq!(sim.set_inputs(&[("e1", 0), ("e2", 1)]), Ok(vec![]));
         assert_eq!(bits(&sim, "l", "in"), (0, 0));
     }
     named.sort();
@@ -613,7 +624,7 @@ fn a_bus_changing_hands_floats_for_a_delta_which_a_latch_keeps_and_a_flip_flop_d
     sim.set_input("ea", 1).unwrap();
     sim.set_input("arm", 0xFF).unwrap();
     assert_eq!(bits(&sim, "q", "out"), (0, 0));
-    assert_eq!(sim.set_inputs(&[("ea", 0), ("eb", 1)]), Ok(None));
+    assert_eq!(sim.set_inputs(&[("ea", 0), ("eb", 1)]), Ok(vec![]));
     assert_eq!(bits(&sim, "l", "in"), (0, 0), "settled on tb");
     assert_eq!(
         bits(&sim, "q", "out"),
@@ -651,7 +662,7 @@ fn a_clock_that_floats_while_a_load_or_a_reset_settles_is_no_edge() {
     sim.set_inputs(&[("ek", 1), ("d", 1)]).unwrap();
     sim.set_input("k", 1).unwrap();
     assert_eq!(bits(&sim, "f", "q"), (1, 0), "a certain edge");
-    assert_eq!(sim.reset(), None);
+    assert_eq!(sim.reset(), vec![]);
     assert_eq!(bits(&sim, "t", "out"), (1, 0));
     assert_eq!(
         bits(&sim, "f", "q"),
@@ -897,11 +908,7 @@ fn a_disabled_buffer_fed_by_a_loop_stays_z_and_leaves_its_bus_alone() {
     ));
     sim.set_input("e2", 1).unwrap();
     sim.set_input("arm", 1).unwrap();
-    assert!(
-        sim.set_input("on", 1)
-            .unwrap()
-            .is_some_and(|d| d.is_error())
-    );
+    assert!(sim.set_input("on", 1).unwrap().iter().any(|d| d.is_error()));
     assert_eq!(bits(&sim, "x", "out"), X);
     assert_eq!(bits(&sim, "l", "in"), (0, 0));
     assert_eq!(bits(&sim, "q", "out"), (0, 0));
@@ -957,4 +964,295 @@ fn a_bus_names_the_parts_that_own_its_buffers_and_not_a_component_it_passes_thro
         &[("a.out", "b.in")],
     );
     assert!(load(&plain).bus_drivers().is_empty());
+}
+
+/// The codes and messages of a report, for comparing whole lists (ADR 0044).
+fn said(report: &[Diagnostic]) -> Vec<(Code, String)> {
+    report.iter().map(|d| (d.code, d.message.clone())).collect()
+}
+
+/// `shared_bus` with `ta` driving 0x5A and `tb` 0x0F, both enabled: in conflict.
+fn conflict() -> Simulator {
+    let mut sim = load(&shared_bus());
+    sim.set_inputs(&[("a", 0x5A), ("b", 0x0F), ("ea", 1), ("eb", 1)])
+        .unwrap();
+    sim
+}
+
+const TA_TB: &str =
+    "tri-state buffers ta (0x5A) and tb (0x0F) drive one bus at once; it reads X where they differ";
+
+#[test]
+fn buffers_that_agree_one_disabled_or_an_unknown_enable_are_no_conflict() {
+    let mut sim = load(&shared_bus());
+    assert_eq!(
+        sim.set_inputs(&[("a", 0x5A), ("b", 0x5A), ("ea", 1), ("eb", 1)]),
+        Ok(vec![]),
+        "they agree"
+    );
+    assert_eq!(
+        sim.set_inputs(&[("b", 0x0F), ("eb", 0)]),
+        Ok(vec![]),
+        "one disabled"
+    );
+
+    // tb's enable comes from a buffer that is disabled, so it floats: tb may or may not drive. A conflict that
+    // might be is not reported as one that is; tb gives X, and so does the bus.
+    let mut description = shared_bus();
+    description.connections.retain(|w| w.id != "w3");
+    let extra = circuit(
+        vec![
+            part("one", "switch"),
+            part("eo", "switch"),
+            part("o", "tri"),
+        ],
+        &[("one.out", "o.in"), ("eo.out", "o.en"), ("o.out", "tb.en")],
+    );
+    description.components.extend(extra.components);
+    description
+        .connections
+        .extend(extra.connections.into_iter().map(|mut w| {
+            w.id = format!("x{}", w.id);
+            w
+        }));
+    let mut sim = load(&description);
+    assert_eq!(
+        sim.set_inputs(&[("a", 0x5A), ("b", 0x0F), ("ea", 1)]),
+        Ok(vec![])
+    );
+    assert_eq!(bits(&sim, "l", "in"), (0xFF, 0xFF));
+}
+
+#[test]
+fn a_select_on_both_enables_one_through_a_not_overlaps_for_a_delta_and_is_no_conflict() {
+    // s enables ta at once and tb one delta later, through n: one way the bus floats for a delta, the other
+    // both drive it for a delta. Only settled values are read.
+    let mut description = shared_bus();
+    description
+        .connections
+        .retain(|w| w.id != "w1" && w.id != "w3");
+    let extra = circuit(
+        vec![part("s", "switch"), part("n", "not")],
+        &[("s.out", "ta.en"), ("s.out", "n.in"), ("n.out", "tb.en")],
+    );
+    description.components.extend(extra.components);
+    description
+        .connections
+        .extend(extra.connections.into_iter().map(|mut w| {
+            w.id = format!("x{}", w.id);
+            w
+        }));
+    let mut sim = load(&description);
+    assert_eq!(sim.set_inputs(&[("a", 0x5A), ("b", 0x0F)]), Ok(vec![]));
+    assert_eq!(bits(&sim, "l", "in"), (0x0F, 0));
+    for (s, bus) in [(1, 0x5A), (0, 0x0F), (1, 0x5A)] {
+        assert_eq!(sim.set_input("s", s), Ok(vec![]), "s = {s}");
+        assert_eq!(bits(&sim, "l", "in"), (bus, 0));
+    }
+}
+
+#[test]
+fn a_conflict_in_one_tick_of_many_is_reported_with_its_tick() {
+    // tb is enabled by the clock: in conflict at odd ticks, when the clock is high, and at no even one.
+    let mut description = shared_bus();
+    description.connections.retain(|w| w.id != "w3");
+    let extra = circuit(vec![part("clk", "clock")], &[("clk.out", "tb.en")]);
+    description.components.extend(extra.components);
+    description
+        .connections
+        .extend(extra.connections.into_iter().map(|mut w| {
+            w.id = format!("x{}", w.id);
+            w
+        }));
+    let mut sim = load(&description);
+    assert_eq!(
+        sim.set_inputs(&[("a", 0x5A), ("b", 0x0F), ("ea", 1)]),
+        Ok(vec![])
+    );
+
+    // Ended by the last tick: as first seen, with the tick it came at, counted in the engine's time.
+    assert_eq!(
+        said(&sim.tick(4)),
+        [(Code::BusConflict, format!("{TA_TB} at tick 1"))]
+    );
+    assert_eq!(
+        said(&sim.tick(2)),
+        [(Code::BusConflict, format!("{TA_TB} at tick 5"))]
+    );
+    // Lasting to the last tick: as that tick found it.
+    assert_eq!(said(&sim.tick(3)), [(Code::BusConflict, TA_TB.to_string())]);
+    // tick_until carries the list the same way, here over ticks 11 to 14.
+    sim.tick(1);
+    let l = sim.port_nets()["ea"]["out"];
+    let run = sim.tick_until(4, l);
+    assert_eq!((run.ticks, run.rose), (4, false));
+    assert_eq!(
+        said(&run.diagnostics),
+        [(Code::BusConflict, format!("{TA_TB} at tick 11"))]
+    );
+    // A step_cycle from low ends low: the conflict at its rising half is kept.
+    assert_eq!(
+        said(&sim.step_cycle()),
+        [(Code::BusConflict, format!("{TA_TB} at tick 15"))]
+    );
+}
+
+#[test]
+fn tick_with_no_clock_keeps_a_standing_conflict() {
+    let mut sim = conflict();
+    assert_eq!(
+        said(&sim.tick(10)),
+        [(Code::BusConflict, TA_TB.to_string())]
+    );
+    assert_eq!(
+        said(&sim.tick_until(5, 0).diagnostics),
+        [(Code::BusConflict, TA_TB.to_string())]
+    );
+    assert_eq!(sim.set_input("eb", 0), Ok(vec![]));
+    assert_eq!(sim.tick(10), vec![], "ended, and forgotten");
+}
+
+#[test]
+fn three_buffers_are_listed_and_only_those_contradicted_are_named() {
+    // tc agrees with ta, and tb contradicts both: all three are named, in the order of their IDs.
+    let mut description = shared_bus();
+    let extra = circuit(
+        vec![
+            wide("c", "switch", 8),
+            part("ec", "switch"),
+            wide("tc", "tri", 8),
+        ],
+        &[("c.out", "tc.in"), ("ec.out", "tc.en"), ("tc.out", "l.in")],
+    );
+    description.components.extend(extra.components);
+    description
+        .connections
+        .extend(extra.connections.into_iter().map(|mut w| {
+            w.id = format!("x{}", w.id);
+            w
+        }));
+    let mut sim = load(&description);
+    let report = sim
+        .set_inputs(&[
+            ("a", 0x5A),
+            ("b", 0x0F),
+            ("c", 0x5A),
+            ("ea", 1),
+            ("eb", 1),
+            ("ec", 1),
+        ])
+        .unwrap();
+    assert_eq!(
+        said(&report),
+        [(
+            Code::BusConflict,
+            "tri-state buffers ta (0x5A), tb (0x0F) and tc (0x5A) drive one bus at once; it reads X where they differ"
+                .to_string()
+        )]
+    );
+    assert_eq!(report[0].ids, ["ta", "tb", "tc"]);
+}
+
+#[test]
+fn two_buffers_inside_one_instance_are_named_by_it_with_their_paths() {
+    let pair = json!({
+        "id": "pair",
+        "components": [
+            part("a", "switch"), part("b", "switch"), part("e", "switch"),
+            part("ta", "tri"), part("tb", "tri"), part("y", "led"),
+        ],
+        "connections": wires(&[
+            ("a.out", "ta.in"), ("b.out", "tb.in"), ("e.out", "ta.en"), ("e.out", "tb.en"),
+            ("ta.out", "y.in"), ("tb.out", "y.in"),
+        ]),
+        "inputs": [
+            { "name": "a", "component": "a" }, { "name": "b", "component": "b" }, { "name": "e", "component": "e" },
+        ],
+        "outputs": [{ "name": "y", "component": "y" }],
+    });
+    let description = describe(json!({
+        "components": [
+            instance("u1", "pair"), part("a", "switch"), part("b", "switch"), part("e", "switch"), part("l", "led"),
+        ],
+        "connections": wires(&[("a.out", "u1.a"), ("b.out", "u1.b"), ("e.out", "u1.e"), ("u1.y", "l.in")]),
+        "definitions": [pair],
+    }));
+    let mut sim = load(&description);
+    let report = sim.set_inputs(&[("a", 1), ("e", 1)]).unwrap();
+    assert_eq!(
+        said(&report),
+        [(
+            Code::BusConflict,
+            "tri-state buffers u1/ta (0x1) and u1/tb (0x0) drive one bus at once; it reads X where they differ"
+                .to_string()
+        )]
+    );
+    assert_eq!(report[0].ids, ["u1"]);
+}
+
+#[test]
+fn an_unstable_settle_comes_alone() {
+    // A ring through g oscillates once `go` is on; the bus beside it is in conflict all along.
+    let mut description = shared_bus();
+    let extra = circuit(
+        vec![part("go", "switch"), part("g", "and"), part("n", "not")],
+        &[("go.out", "g.a"), ("n.out", "g.b"), ("g.out", "n.in")],
+    );
+    description.components.extend(extra.components);
+    description
+        .connections
+        .extend(extra.connections.into_iter().map(|mut w| {
+            w.id = format!("x{}", w.id);
+            w
+        }));
+    let mut sim = load(&description);
+    sim.set_inputs(&[("a", 0x5A), ("b", 0x0F), ("ea", 1), ("eb", 1)])
+        .unwrap();
+    let report = sim.set_input("go", 1).unwrap();
+    assert_eq!(report.len(), 1, "{report:?}");
+    assert_eq!(
+        (report[0].code, report[0].is_error()),
+        (Code::Unstable, true)
+    );
+    // A settle that hit its limit looked for no conflict, so none is kept for a tick with no clock; the next
+    // settle finds it again, after the warning that the loop's X remains.
+    let codes = |report: Vec<Diagnostic>| report.iter().map(|d| d.code).collect::<Vec<_>>();
+    assert_eq!(codes(sim.tick(1)), [Code::Unsettled]);
+    assert_eq!(
+        codes(sim.set_input("a", 0x5A).unwrap()),
+        [Code::Unsettled, Code::BusConflict]
+    );
+}
+
+#[test]
+fn a_load_that_starts_in_conflict_reports_it_once() {
+    // Both enables, and tb's data, come through NOT gates from switches at 0.
+    let description = circuit(
+        vec![
+            part("a", "switch"),
+            part("s", "switch"),
+            part("n", "not"),
+            part("ta", "tri"),
+            part("tb", "tri"),
+            part("l", "led"),
+        ],
+        &[
+            ("a.out", "ta.in"),
+            ("s.out", "n.in"),
+            ("n.out", "tb.in"),
+            ("n.out", "ta.en"),
+            ("n.out", "tb.en"),
+            ("ta.out", "l.in"),
+            ("tb.out", "l.in"),
+        ],
+    );
+    let (mut sim, warnings) = Simulator::load(&description).expect("valid");
+    assert_eq!(
+        said(&warnings),
+        [(
+            Code::BusConflict,
+            "tri-state buffers ta (0x0) and tb (0x1) drive one bus at once; it reads X where they differ".to_string()
+        )]
+    );
+    assert_eq!(said(&sim.reset()), said(&warnings), "a Reset the same");
 }

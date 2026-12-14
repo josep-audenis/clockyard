@@ -209,7 +209,7 @@ fn check_keys(text: &str, program: &[u16], limit: usize, keys: impl Fn(usize) ->
         model.key = keys(cycle);
         sim.set_input("key", u32::from(model.key))
             .expect("the keyboard");
-        assert_eq!(sim.step_cycle(), None, "settles");
+        assert_eq!(sim.step_cycle(), vec![], "settles");
         model.cycle();
         assert_eq!(
             read(&sim),
@@ -357,14 +357,14 @@ fn reset_clears_the_devices() {
     let mut sim = cpu(&text, &program);
     sim.set_input("key", u32::from(b'A')).expect("the keyboard");
     for _ in 0..40 {
-        assert_eq!(sim.step_cycle(), None, "settles");
+        assert_eq!(sim.step_cycle(), vec![], "settles");
     }
     let drawn = read(&sim);
     assert_eq!(
         (drawn.hex, drawn.sptr, drawn.screen[0x41]),
         (b'A', b'A', 0xFF)
     );
-    assert_eq!(sim.reset(), None, "settles");
+    assert_eq!(sim.reset(), vec![], "settles");
     assert_eq!(read(&sim), Model::new(&program).state);
 }
 
@@ -387,7 +387,7 @@ fn the_shipped_program_is_the_key_program_and_draws_the_key_held() {
     let (mut sim, _) = Simulator::load(&description(&text)).expect("valid circuit");
     sim.set_input("key", u32::from(b'A')).expect("the keyboard");
     for _ in 0..20 {
-        assert_eq!(sim.step_cycle(), None, "settles");
+        assert_eq!(sim.step_cycle(), vec![], "settles");
     }
     let digits = (value(&sim, "hexhigh", "seg"), value(&sim, "hexlow", "seg"));
     assert_eq!(digits, (HEX_DIGITS[4], HEX_DIGITS[1]));
@@ -502,13 +502,13 @@ fn reset_starts_catch_again() {
             if read(sim).h {
                 break;
             }
-            assert_eq!(sim.step_cycle(), None, "settles");
+            assert_eq!(sim.step_cycle(), vec![], "settles");
         }
         assert!(read(sim).h, "halts");
         (sim.time(), read(sim))
     };
     let first = play(&mut sim);
-    assert_eq!(sim.reset(), None, "settles");
+    assert_eq!(sim.reset(), vec![], "settles");
     assert_eq!(read(&sim), Model::new(&program).state);
     let second = play(&mut sim);
     assert_eq!(second.1, first.1);
@@ -543,7 +543,7 @@ fn the_catch_example_holds_the_game_as_assembled_and_plays_it() {
         if read(&sim).h {
             break;
         }
-        assert_eq!(sim.step_cycle(), None, "settles");
+        assert_eq!(sim.step_cycle(), vec![], "settles");
     }
     assert!(read(&sim).h, "halts");
     let digits = (value(&sim, "hexhigh", "seg"), value(&sim, "hexlow", "seg"));
@@ -633,7 +633,11 @@ fn check_bench(file: &str, sptr: &str, program: &[u16], limit: usize, keys: impl
     for cycle in 1..=2 * limit {
         model.key = keys(cycle);
         let set = |sim: &mut Simulator, id: &str, value: u32| {
-            assert_eq!(sim.set_input(id, value).expect("a switch"), None, "settles");
+            assert_eq!(
+                sim.set_input(id, value).expect("a switch"),
+                vec![],
+                "settles"
+            );
         };
         set(&mut sim, "key", u32::from(model.key));
         set(&mut sim, "clk", 1);

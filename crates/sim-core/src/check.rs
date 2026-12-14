@@ -367,11 +367,13 @@ enum Problem {
 
 /// One step on a bench: its switches set, its cycles run, and what differs from what it expects.
 fn bench_step(sim: &mut Simulator, step: &Step) -> Result<Vec<Mismatch>, Problem> {
-    let settle = |result: Result<Option<crate::Diagnostic>, String>| match result {
+    let settle = |result: Result<Vec<crate::Diagnostic>, String>| match result {
         Err(message) => Err(Problem::Fault(message)),
-        Ok(Some(d)) if d.is_error() => Err(Problem::Unsettled(d.message)),
-        // A warning that a loop's X remains stops nothing: the X fails what is compared.
-        Ok(_) => Ok(()),
+        Ok(report) => match report.into_iter().find(crate::Diagnostic::is_error) {
+            Some(d) => Err(Problem::Unsettled(d.message)),
+            // Warnings stop nothing (a loop's X, a bus in conflict, ADR 0044): the X fails what is compared.
+            None => Ok(()),
+        },
     };
     // An LED's value and its unknown bits.
     let led = |sim: &Simulator, name: &str| {
@@ -567,14 +569,15 @@ fn run(bench: &CircuitDescription, challenge: &Challenge) -> Result<Report, Repo
             Err(message) => {
                 return Err(refused(format!("Step {}: {}", step + 1, plain(&message))));
             }
-            Ok(Some(d)) if d.is_error() => {
-                return Err(refused(format!(
-                    "At step {} the circuit did not settle: {}",
-                    step + 1,
-                    plain(&d.message)
-                )));
+            Ok(report) => {
+                if let Some(d) = report.iter().find(|d| d.is_error()) {
+                    return Err(refused(format!(
+                        "At step {} the circuit did not settle: {}",
+                        step + 1,
+                        plain(&d.message)
+                    )));
+                }
             }
-            Ok(_) => {}
         }
         let mut mismatches = Vec::new();
         for output in &challenge.outputs {

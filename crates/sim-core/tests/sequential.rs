@@ -67,7 +67,7 @@ fn a_shift_register_moves_by_exactly_one_place_per_edge() {
     assert_eq!(stages(&sim, ""), [0, 0, 0]);
     sim.set_input("s", 1).unwrap();
     assert_eq!(stages(&sim, ""), [0, 0, 0], "no edge, no change");
-    assert_eq!(sim.step_cycle(), None);
+    assert_eq!(sim.step_cycle(), vec![]);
     assert_eq!(stages(&sim, ""), [1, 0, 0]);
     sim.set_input("s", 0).unwrap();
     sim.step_cycle();
@@ -204,7 +204,7 @@ fn reset_clears_flip_flops_clock_and_time_and_keeps_switches() {
     sim.step_cycle();
     sim.tick(1); // a rising edge, left high
     assert_eq!(stages(&sim, ""), [1, 1, 1]);
-    assert_eq!(sim.reset(), None);
+    assert_eq!(sim.reset(), vec![]);
     assert_eq!((sim.time(), value(&sim, "k", "out")), (0, 0));
     assert_eq!(stages(&sim, ""), [0, 0, 0]);
     assert_eq!(value(&sim, "s", "out"), 1, "the switch is still on");
@@ -219,7 +219,7 @@ fn tick_stops_at_the_first_tick_that_does_not_settle() {
         "components": parts(&[("k", "clock"), ("g", "nand")]),
         "connections": wires(&[("k.out", "g.a"), ("g.out", "g.b")]),
     }));
-    let unstable = sim.tick(10).expect("unstable");
+    let unstable = sim.tick(10).into_iter().next().expect("unstable");
     assert_eq!(
         (unstable.code, unstable.ids.clone()),
         (Code::Unstable, vec!["g".to_string()])
@@ -294,7 +294,7 @@ fn without_a_clock_a_loop_settled_at_x_stops_no_tick() {
     .unwrap();
     let (mut sim, warnings) = Simulator::load(&description).expect("valid");
     assert!(warnings.iter().any(|d| d.code == Code::Unstable));
-    let warning = sim.tick(64).expect("the X remains");
+    let warning = sim.tick(64).into_iter().next().expect("the X remains");
     assert_eq!((warning.code, warning.is_error()), (Code::Unsettled, false));
     assert_eq!(sim.time(), 64);
 }
@@ -309,8 +309,12 @@ fn tick_until_stops_at_a_tick_that_does_not_settle() {
     let run = sim.tick_until(10, led);
     // The LED rises on the very tick that does not settle: both are reported.
     assert_eq!(
-        (run.ticks, run.rose, run.diagnostic.map(|d| d.code)),
-        (1, true, Some(Code::Unstable))
+        (
+            run.ticks,
+            run.rose,
+            run.diagnostics.iter().map(|d| d.code).collect::<Vec<_>>()
+        ),
+        (1, true, vec![Code::Unstable])
     );
     // Without a clock nothing rises, however long the run, and it costs no tick-by-tick loop.
     let mut still = load(json!({

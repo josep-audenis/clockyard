@@ -812,6 +812,23 @@ baseline is made from one whole `pnpm bench` run.
 Step 3 compares its check against this family in interleaved pairs, as the ADR 0035 section above does; this table is
 the record of where it starts, not that comparison.
 
+**The check** (ADR 0044 step 3). After every settle of a circuit with a tri-state buffer, the engine reads each bus's
+buffer nets once. `examples/bench` was built from `main` and from the branch, and the two run alternately on `bus-1k`,
+fifteen times each, each run a median of five, on 2026-12-14 (a quieter session than the table above):
+
+| Version | Ticks per second, median (range) | Pairs won by the branch |
+|---|---:|---:|
+| `main` | 53,734 (50,733–57,525) | |
+| the check | 51,050 (45,615–54,209), −5.0% | 2 of 15 |
+
+The first version looked for the buses among every primitive at each settle and cost 7.6% (54,551 against 50,392,
+0 of 15). Listing the buses once, when the circuit is compiled, brought it to the 5% above. The cost is real, not
+noise: the branch lost 13 of 15 pairs. But it is less than the runs' own spread (about 13%), so ADR 0044 item 5's
+condition for a cheaper check, losing most pairs by more than their spread, is not met, and the cost is recorded here.
+A cheaper check, if one is wanted later: skip it when no resolver was evaluated in the settle. Both versions ran about
+three times faster than the step 2 table above, which was measured while other work ran. `tick` was restructured for every circuit; `counters-1k` and
+`cpu-1k`, nine alternating pairs each, moved by +1.7% and +0.1%, inside the noise.
+
 ## Earlier measurements
 
 - The reference CPU runs at the 10,000 cycles per second setting in the browser, about 9,950 measured (ADR 0019).

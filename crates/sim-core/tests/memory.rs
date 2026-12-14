@@ -101,7 +101,7 @@ fn a_ram_writing_what_it_reads_samples_the_state_before_the_edge() {
         "connections": wires(&[("m.out", "n.in"), ("n.out", "m.din"), ("we.out", "m.we"), ("k.out", "m.clk")]),
     }));
     sim.set_input("we", 1).unwrap();
-    assert_eq!(sim.step_cycle(), None);
+    assert_eq!(sim.step_cycle(), vec![]);
     assert_eq!(sim.memory("m"), Some(&[0xFF, 0][..]));
     sim.step_cycle();
     assert_eq!(sim.memory("m"), Some(&[0, 0][..]));

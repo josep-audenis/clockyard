@@ -151,7 +151,8 @@ struct Loaded<'a> {
     bus_drivers: BTreeMap<u32, Vec<&'a str>>,
     /// Validation results: errors, or warnings such as unconnected inputs.
     diagnostics: &'a [Diagnostic],
-    /// Result of the initial settle (an unstable loop), superseded by later settles.
+    /// The initial settle's report (an unstable loop alone, else a loop's `X` and buses in conflict, ADR 0044),
+    /// superseded by later settles.
     runtime: &'a [Diagnostic],
 }
 
@@ -215,7 +216,8 @@ impl Engine {
         self.sim = sim;
         let (runtime, diagnostics): (Vec<_>, Vec<_>) = diagnostics
             .into_iter()
-            .partition(|d| d.code == Code::Unstable);
+            // A settle's runtime report, so the next settle's replaces it rather than doubling it (ADR 0044).
+            .partition(|d| matches!(d.code, Code::Unstable | Code::Unsettled | Code::BusConflict));
         let sim = self.sim.as_ref();
         let loaded = Loaded {
             net_count: sim.map_or(0, |sim| sim.nets().len()),
@@ -236,11 +238,11 @@ impl Engine {
     /// the engine then refuses values wider than the switch.
     pub fn set_input(&mut self, component: &str, value: f64) -> Result<String, JsError> {
         let value = whole(value)?;
-        let diagnostic = self
+        let report = self
             .loaded()?
             .set_input(component, value)
             .map_err(|e| JsError::new(&e))?;
-        Ok(serde_json::to_string(&Vec::from_iter(diagnostic))?)
+        Ok(serde_json::to_string(&report)?)
     }
 
     /// Sets several switches or keyboards, `{ id: value }` as JSON, in one settle, as if they
@@ -252,11 +254,11 @@ impl Engine {
             .iter()
             .map(|(id, &value)| Ok((id.as_str(), whole(value)?)))
             .collect::<Result<Vec<_>, JsError>>()?;
-        let diagnostic = self
+        let report = self
             .loaded()?
             .set_inputs(&values)
             .map_err(|e| JsError::new(&e))?;
-        Ok(serde_json::to_string(&Vec::from_iter(diagnostic))?)
+        Ok(serde_json::to_string(&report)?)
     }
 
     /// Advances the clock `count` ticks (half periods), settling after each;
@@ -264,9 +266,7 @@ impl Engine {
     /// as a JSON array (ADR 0017).
     pub fn tick(&mut self, count: u32) -> Result<String, JsError> {
         let sim = self.loaded()?;
-        Ok(serde_json::to_string(&Vec::from_iter(
-            sim.tick(u64::from(count)),
-        ))?)
+        Ok(serde_json::to_string(&sim.tick(u64::from(count)))?)
     }
 
     /// Ticks like `tick` until LED `led` lights from dark (ADR 0019 item 6), at
@@ -284,16 +284,14 @@ impl Engine {
         let result = serde_json::json!({
             "ticks": run.ticks,
             "rose": run.rose,
-            "diagnostics": Vec::from_iter(run.diagnostic),
+            "diagnostics": run.diagnostics,
         });
         Ok(result.to_string())
     }
 
     /// One clock cycle: until the clock has risen once and is low again.
     pub fn step_cycle(&mut self) -> Result<String, JsError> {
-        Ok(serde_json::to_string(&Vec::from_iter(
-            self.loaded()?.step_cycle(),
-        ))?)
+        Ok(serde_json::to_string(&self.loaded()?.step_cycle())?)
     }
 
     /// Flip-flops, the clock and time back to 0; switch values are kept. While an edit has errors, drops the
@@ -303,7 +301,7 @@ impl Engine {
             self.kept = None;
             return Ok("[]".to_string());
         };
-        Ok(serde_json::to_string(&Vec::from_iter(sim.reset()))?)
+        Ok(serde_json::to_string(&sim.reset())?)
     }
 
     /// The first `count` words of ROM or RAM `component` (elaborated ID, `instance/ram` inside an
@@ -482,5 +480,48 @@ mod tests {
             .watch(vec!["w1".to_string(), "w3".to_string()])
             .unwrap();
         assert_eq!(engine.wave(0).unwrap(), before);
+    }
+
+    #[test]
+    fn a_conflict_at_load_is_in_the_runtime_list_which_the_next_settle_replaces() {
+        // Two buffers, both enabled through a NOT from a switch at 0, drive 0 and 1 onto one bus (ADR 0044).
+        let port = |component: &str, port: &str| serde_json::json!({ "component": component, "port": port });
+        let wire = |id: &str, from, to| serde_json::json!({ "id": id, "from": from, "to": to });
+        let components: Vec<_> = [
+            ("a", "switch"),
+            ("s", "switch"),
+            ("n", "not"),
+            ("ta", "tri"),
+            ("tb", "tri"),
+            ("l", "led"),
+        ]
+        .map(|(id, kind)| serde_json::json!({ "id": id, "kind": kind }))
+        .into();
+        let description = serde_json::json!({
+            "components": components,
+            "connections": [
+                wire("w0", port("a", "out"), port("ta", "in")),
+                wire("w1", port("s", "out"), port("n", "in")),
+                wire("w2", port("n", "out"), port("tb", "in")),
+                wire("w3", port("n", "out"), port("ta", "en")),
+                wire("w4", port("n", "out"), port("tb", "en")),
+                wire("w5", port("ta", "out"), port("l", "in")),
+                wire("w6", port("tb", "out"), port("l", "in")),
+            ],
+        });
+        let mut engine = Engine::new();
+        let loaded: serde_json::Value =
+            serde_json::from_str(&engine.load(&description.to_string(), false).unwrap()).unwrap();
+        let codes = |list: &serde_json::Value| {
+            list.as_array()
+                .unwrap()
+                .iter()
+                .map(|d| d["code"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(codes(&loaded["diagnostics"]), Vec::<String>::new());
+        assert_eq!(codes(&loaded["runtime"]), ["busConflict"]);
+        // Enables off: the next settle reports nothing, which replaces the load's report.
+        assert_eq!(engine.set_input("s", 1.0).unwrap(), "[]");
     }
 }
