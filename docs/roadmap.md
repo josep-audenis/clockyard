@@ -58,8 +58,10 @@ a frame's chunks, the canvas highlights the buffers named, the problems
 dialog lists each conflict by its message, and the target in
 Playwright: on the *Shared bus* example both sources enabled are named,
 selected together and kept while running, and a select driving both
-enables, one through a NOT, moves the bus with no warning. Next is
-increment 2, Reference CPU 3, with its own ADR.
+enables, one through a NOT, moves the bus with no warning. Increment
+2, Reference CPU 3, is designed in ADR 0045 (proposed): four registers
+on two tri-state read buses, its own instruction set, and a ROM that
+says which set it holds.
 
 ## Phase 0 — Foundation ✅
 

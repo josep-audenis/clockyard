@@ -50,6 +50,7 @@ replacement.
 | [0042](0042-a-project-others-can-join.md) | A project others can join: contributor docs, community files, a license check, and a documented core | Accepted |
 | [0043](0043-phase-8-plan.md) | Phase 8: a computer with registers | Accepted |
 | [0044](0044-bus-conflicts-named.md) | Bus conflicts named | Accepted |
+| [0045](0045-reference-cpu-3.md) | Reference CPU 3: an 8-bit CPU with four registers | Proposed |
 
 ## Template
 
