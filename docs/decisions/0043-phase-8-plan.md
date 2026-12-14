@@ -155,7 +155,10 @@ What is still open, from the brief and from the roadmap:
   the problems dialog change with it.
 - A third instruction set means the program editor no longer assumes one
   family. The warning that a program needs Reference CPU 2 (ADR 0036)
-  is replaced by the choice increment 2's ADR makes.
+  is replaced by the choice increment 2's ADR makes. *Amended by ADR
+  0045:* the choice is between the first two CPUs' set and Reference CPU
+  3's, and the count of instructions only Reference CPU 2 runs stays
+  within the first.
 - If a ROM says which instruction set it holds, the file format changes
   with a new version.
 - Once this ADR is accepted, the roadmap's out-of-scope list drops a
