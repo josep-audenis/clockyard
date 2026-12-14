@@ -61,7 +61,9 @@ selected together and kept while running, and a select driving both
 enables, one through a NOT, moves the bus with no warning. Increment
 2, Reference CPU 3, is designed in ADR 0045 (accepted): four registers
 on two tri-state read buses, its own instruction set, and a ROM that
-says which set it holds.
+says which set it holds. Step 1 is done: the specification,
+`docs/reference-cpu-3.md`, marked as designed and not built, with the
+multiplication program and its words.
 
 ## Phase 0 — Foundation ✅
 
