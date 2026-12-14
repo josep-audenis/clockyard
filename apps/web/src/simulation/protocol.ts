@@ -34,6 +34,8 @@ export type Diagnostic = {
   message: string;
   /** Document IDs (components, wires) involved. */
   ids: string[];
+  /** A `busConflict`'s bus: the same for one bus while the circuit stays loaded (ADR 0044). */
+  bus?: number;
 };
 
 /** How many numbers a waveform trace holds for each change: its tick, its value, its unknown bits (ADR 0035). */

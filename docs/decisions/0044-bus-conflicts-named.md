@@ -122,13 +122,23 @@ What the engine and the editor have today:
    - The canvas highlights the buffers too: `busConflict` joins errors
      and `unsettled` in what `scene.ts` highlights.
    - The worker merges the conflicts of a frame's chunks, by the rule of
-     item 3, before it sends them. It knows a bus by its message without
-     the " at tick N" suffix: the message names every buffer by its path,
-     so it is one per bus, where lifted IDs are not (two buses inside one
-     instance both lift to it). (Amended in step 4: a conflict that
-     lasted to the end of one chunk comes from the engine without its
-     tick, so if it ends in a later chunk it carries that chunk's last
-     tick, the latest the worker knows it at, not the tick it came at.)
+     item 3, before it sends them. (Amended in step 4, three points.)
+     It knows a bus by a key the engine adds to each `busConflict`, its
+     resolver: neither the message nor the lifted IDs will do, since the
+     message carries the values and only the buffers that disagree, so it
+     changes while one bus stays in conflict, and two buses inside one
+     instance lift to the same ID. A conflict that lasted to the end of
+     one chunk comes from the engine without its tick, so if it ends in a
+     later chunk it carries that chunk's last tick and the values it had
+     then, the latest the worker knows, not the tick and values it came
+     at.
+   - The editor names each buffer as the sheet names it (amended in step
+     4): the engine's message names it by its document ID, which for a
+     part placed in the editor is a UUID, so the status bar and the
+     problems dialog put the part's name in its place, the same name the
+     rest of the editor uses ("Tri-state buffer 1 (0x5A) and Tri-state
+     buffer 2 (0x00) drive one bus at once; it reads X where they
+     differ.").
    - No new control. Pausing a run at a conflict is left out (see
      Alternatives).
 

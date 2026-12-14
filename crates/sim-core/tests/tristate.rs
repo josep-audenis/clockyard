@@ -1256,3 +1256,14 @@ fn a_load_that_starts_in_conflict_reports_it_once() {
     );
     assert_eq!(said(&sim.reset()), said(&warnings), "a Reset the same");
 }
+
+#[test]
+fn a_conflict_keeps_its_bus_whatever_its_buffers_drive() {
+    // The editor merges a frame's chunks by bus (ADR 0044): the key holds while values change; other warnings have none.
+    let mut sim = conflict();
+    let first = sim.set_input("a", 0x5B).unwrap();
+    let second = sim.set_input("a", 0x3C).unwrap();
+    assert_ne!(first[0].message, second[0].message);
+    assert!(first[0].bus.is_some());
+    assert_eq!(first[0].bus, second[0].bus);
+}

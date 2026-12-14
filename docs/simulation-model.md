@@ -275,7 +275,7 @@ and asynchronous reset (asynchronous reset acts like a combinational input).
 
 | Control | Engine meaning |
 |---------|----------------|
-| Run / Pause | The worker ticks in slices, each 16 ms after the last finished: as many ticks as the speed calls for since then, in chunks of 64, starting no new chunk after 8 ms. Ticks that do not fit are dropped, so a circuit too heavy for the speed runs slower rather than catching up. A tick that is unstable pauses the run; the warning that a loop's `X` remains does not; nor does a bus conflict (ADR 0044), which the worker reports for a whole slice: each bus seen in conflict in any of its chunks, as the engine reports a call's ticks. A conflict that lasted to the end of one chunk and ended in a later one carries that chunk's last tick, the latest the worker knows it at |
+| Run / Pause | The worker ticks in slices, each 16 ms after the last finished: as many ticks as the speed calls for since then, in chunks of 64, starting no new chunk after 8 ms. Ticks that do not fit are dropped, so a circuit too heavy for the speed runs slower rather than catching up. A tick that is unstable pauses the run; the warning that a loop's `X` remains does not; nor does a bus conflict (ADR 0044), which the worker reports for a whole slice: each bus seen in conflict in any of its chunks, once, by its `bus` key, as the engine reports a call's ticks. A conflict that lasted to the end of one chunk and ended in a later one carries that chunk's last tick, the latest the worker knows it at |
 | Run until | Run, stopping at the tick where a chosen LED's net rises: a known 0 just before the tick (after any switch change), and a bit at a known 1 after it, so an LED lit at the start must go dark first, and one that leaves `X` for 1 has not risen (`tick_until`, ADR 0019). Where it stops does not depend on how the run is split into slices |
 | Step | `step_cycle`: ticks until the clock has risen once and is low again (2 ticks from low, 3 from high) |
 | Reset | Flip-flops, RAM, the clock and time to 0, switch values (and push buttons, ADR 0038) and ROM kept; nets to 0, then pre-settle and settle as a load does |
@@ -491,7 +491,11 @@ unknown bit): "tri-state buffers tb1 (0x12) and tb2 (0x34) drive one bus
 at once; it reads X where they differ". Three or more are listed the
 same way ("tb1 (0x12), tb2 (0x34) and tb3 (0x56)"), and a buffer inside
 an instance by its path ("cpu1/rA (0x12)"). A bus is named by its
-drivers: the engine keeps no net names.
+drivers: the engine keeps no net names. The editor shows the message
+with each ID replaced by the part's name on the sheet ("Tri-state
+buffer 1 (0x5A) and …"), since a part placed in the editor has a UUID.
+Each warning also carries `bus`, a key for its bus that holds while the
+circuit stays loaded, whatever the buffers drive.
 
 A settle reports a list: its error alone when it has one, else its
 warnings, `unsettled` first, then each bus in conflict in the order of

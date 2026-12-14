@@ -466,7 +466,8 @@ test("two sources enabled on the shared bus are named in the problems dialog, se
   await expect(status(page)).not.toContainText("warning");
   // B is 0: both enabled, they disagree, and both are named with what they drive.
   await click(page, at(1, 15)); // Enable B
-  const said = "tri-state buffers buffer-a (0x5A) and buffer-b (0x00) drive one bus at once; it reads X where they differ";
+  // Named as the sheet names them, not by their IDs (buffer-a, buffer-b).
+  const said = "Tri-state buffer 1 (0x5A) and Tri-state buffer 2 (0x00) drive one bus at once; it reads X where they differ.";
   await expect(status(page)).toContainText("Settled, 1 warning");
   await expect(status(page)).toContainText(said);
   await page.getByRole("button", { name: "Details" }).click();
