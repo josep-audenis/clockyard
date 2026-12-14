@@ -48,7 +48,7 @@ import { withContents } from "../editor/blueprints";
 import { BINDING, bindingName } from "../editor/buttons";
 import { deleteRefusal, liveDefinitions, liveWatches, mainCircuit, MAX_WATCHES, useEditor } from "../editor/store";
 import { assemble, check, connectEngine, control, disassemble, readMemory, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
-import type { AsmError, Diagnostic, Report } from "../simulation/protocol";
+import type { AsmError, Diagnostic, Isa, Report } from "../simulation/protocol";
 import { WAVE_STRIDE } from "../simulation/protocol";
 import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "../storage/file";
 import { benchOf, CHALLENGES, findChallenge, reportText, starterDocument, type ChallengeEntry } from "../storage/challenges";
@@ -2281,6 +2281,10 @@ function RomContents({ part }: { part: CircuitComponent }) {
   );
 }
 
+/** The instruction sets a ROM's program can be in (ADR 0045), by the name the editor shows. */
+const ISA_NAMES: Record<"" | Isa, string> = { "": "Reference CPU 1 and 2", cpu3: "Reference CPU 3" };
+const otherIsa = (isa: Isa | undefined): Isa | undefined => (isa ? undefined : "cpu3");
+
 /**
  * A 16-bit ROM's program as reference-CPU assembly (ADR 0019): Assemble writes the words and keeps the source,
  * as one undoable edit, which reloads and resets the circuit. Errors are listed by line and change nothing. Below,
@@ -2288,16 +2292,21 @@ function RomContents({ part }: { part: CircuitComponent }) {
  */
 function ProgramEditor({ part }: { part: CircuitComponent }) {
   const saved = part.props.source ?? "";
+  // ADR 0045: the set Assemble, the listing and the check use; changing it changes nothing else.
+  const isa = part.props.isa;
   const data = part.props.data;
   const address = part.props.addressWidth ?? DEFAULT_ADDRESS;
   const [draft, setDraft] = useState(saved);
   const [errors, setErrors] = useState<AsmError[]>([]);
-  /** The last Assemble's result, shown while the ROM still holds the words and source it wrote. */
-  const [status, setStatus] = useState<{ text: string; words: string; source: string } | null>(null);
+  /** The last Assemble's result, shown while the ROM still holds the words, source and set it wrote. */
+  const [status, setStatus] = useState<{ text: string; words: string; source: string; isa?: Isa } | null>(null);
   /** The listing; null while it is on its way, "unavailable" when the engine cannot answer. */
   const [listing, setListing] = useState<string[] | null | "unavailable">(null);
-  /** Whether the words are what the kept source assembles to; "broken" when that source no longer assembles. */
-  const [check, setCheck] = useState<"ok" | "edited" | "broken">("ok");
+  /**
+   * Whether the words are what the kept source assembles to in the ROM's set: "other" when they are what it assembles
+   * to in the other set; "broken" when it does not assemble, "elsewhere" when it assembles only in the other set.
+   */
+  const [check, setCheck] = useState<"ok" | "edited" | "broken" | "other" | "elsewhere">("ok");
   const id = useId();
   // Undo, redo or an import that changes the kept source shows that source, not what was typed before
   // (state adjusted while rendering, as React recommends over an effect).
@@ -2307,28 +2316,50 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
     setDraft(saved);
     setErrors([]);
   }
+  // Errors from assembling in the other set say nothing about this one (ADR 0045).
+  const [shownIsa, setShownIsa] = useState(isa);
+  if (shownIsa !== isa) {
+    setShownIsa(isa);
+    setErrors([]);
+  }
   // The listing and the source check follow the ROM's words, whatever changed them.
   useEffect(() => {
     let current = true;
     const words = data ?? [];
-    void disassemble(words.slice(0, DUMP_WORDS)).then((lines) => current && setListing(lines ?? "unavailable"));
-    void assemble(saved).then((result) => {
+    void disassemble(words.slice(0, DUMP_WORDS), isa).then((lines) => current && setListing(lines ?? "unavailable"));
+    void (async () => {
+      const result = await assemble(saved, isa);
+      const matches = result.errors.length === 0 && result.words.join() === words.join();
+      // Only when it does not match: what the source is in the other set says why.
+      const other = saved === "" || matches ? null : await assemble(saved, otherIsa(isa));
       if (!current) return;
-      setCheck(saved === "" ? "ok" : result.errors.length > 0 ? "broken" : result.words.join() !== words.join() ? "edited" : "ok");
-    });
+      setCheck(
+        saved === "" || matches
+          ? "ok"
+          : result.errors.length > 0
+            ? other?.errors.length === 0
+              ? "elsewhere"
+              : "broken"
+            : other?.errors.length === 0 && other.words.join() === words.join()
+              ? "other"
+              : "edited",
+      );
+    })();
     return () => {
       current = false;
     };
-  }, [data, saved]);
+  }, [data, saved, isa]);
   const run = async () => {
     // Cleared first, so the same errors twice are announced twice.
     setErrors([]);
     setStatus(null);
-    const result = await assemble(draft);
+    const result = await assemble(draft, isa);
     const room = 2 ** address;
+    // A program in the other set says so, after its errors in this one (ADR 0045).
+    const elsewhere = result.errors.length > 0 && (await assemble(draft, otherIsa(isa))).errors.length === 0;
     const problems =
       result.errors.length > 0
-        ? result.errors
+        ? [...result.errors, ...(elsewhere ? [{ line: 0, message: `This is ${ISA_NAMES[otherIsa(isa) ?? ""]} assembly: choose that instruction set.` }] : [])]
         : result.words.length > room
           ? [{ line: 0, message: `${result.words.length} words do not fit in ${room} addresses: give the ROM more address bits.` }]
           : [];
@@ -2341,15 +2372,21 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
       result.second > 0
         ? `; ${result.second} ${result.second === 1 ? "is an instruction" : "are instructions"} only Reference CPU 2 runs`
         : "";
-    setStatus({ text: `Assembled ${result.words.length} ${result.words.length === 1 ? "word" : "words"}${second}.`, words: result.words.join(), source: draft });
+    setStatus({ text: `Assembled ${result.words.length} ${result.words.length === 1 ? "word" : "words"}${second}.`, words: result.words.join(), source: draft, isa });
   };
   const note =
-    (status?.words === (data ?? []).join() && status.source === saved && status.text) ||
+    (status?.words === (data ?? []).join() && status.source === saved && status.isa === isa && status.text) ||
     (check === "edited"
       ? "The words no longer match this source: they were edited directly. Assemble to write them again."
-      : check === "broken"
-        ? "This source no longer assembles; the words are as they were. Fix it and Assemble."
-        : "Reference-CPU assembly (docs/reference-cpu.md, docs/reference-cpu-2.md). Assemble writes the program and resets the circuit.");
+      : check === "other"
+        ? "These words were assembled for the other instruction set: Assemble to write them for this one."
+        : check === "elsewhere"
+          ? `This is ${ISA_NAMES[otherIsa(isa) ?? ""]} assembly: choose that instruction set.`
+          : check === "broken"
+            ? "This source no longer assembles; the words are as they were. Fix it and Assemble."
+            : isa
+              ? "Reference CPU 3 assembly (docs/reference-cpu-3.md). Assemble writes the program and resets the circuit."
+              : "Reference-CPU assembly (docs/reference-cpu.md, docs/reference-cpu-2.md). Assemble writes the program and resets the circuit.");
   const digits = Math.ceil(address / 4);
   const total = data?.length ?? 0;
   // ADR 0039: the word at the ROM's address now. Only that number is read from the engine's state, so a run redraws
@@ -2372,6 +2409,18 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
   }, [mark, running]);
   return (
     <div className="field">
+      <label className="field-label" htmlFor={`${id}-isa`}>
+        Instruction set
+      </label>
+      <span className="select">
+        <select id={`${id}-isa`} className="input" value={isa ?? ""} onChange={(e) => useEditor.getState().setIsa(part.id, (e.target.value || null) as Isa | null)}>
+          {(Object.entries(ISA_NAMES) as [string, string][]).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </span>
       <label className="field-label" htmlFor={`${id}-source`}>
         Assembly
       </label>

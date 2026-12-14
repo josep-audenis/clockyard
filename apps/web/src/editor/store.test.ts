@@ -74,7 +74,7 @@ test("load replaces the document and clears transient state", () => {
   toggle(add("switch", { x: 0, y: 0 }));
   const metadata = { name: "Loaded", createdAt: "2026-01-01T00:00:00Z", modifiedAt: "2026-01-02T00:00:00Z" };
   const circuit = { components: [], junctions: [], wires: [], notes: [] };
-  load({ format: "clockyard", version: 13, metadata, circuit, definitions: [] });
+  load({ format: "clockyard", version: 14, metadata, circuit, definitions: [] });
   const state = useEditor.getState();
   expect([state.metadata, state.circuit, state.selection, state.inputs]).toEqual([metadata, circuit, [], {}]);
 });
@@ -133,7 +133,7 @@ test("loading a document clears history", () => {
   const { add, load, undo } = useEditor.getState();
   add("switch", { x: 0, y: 0 });
   const metadata = { name: "x", createdAt: "", modifiedAt: "" };
-  load({ format: "clockyard", version: 13, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
+  load({ format: "clockyard", version: 14, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
   undo();
   expect(ids()).toEqual([]);
 });
@@ -734,7 +734,7 @@ test("opens counts the sheets and documents swapped in, not the edits", () => {
   useEditor.getState().closeSheet();
   expect(opens()).toBe(start + 2);
   const { metadata } = useEditor.getState();
-  useEditor.getState().load({ format: "clockyard", version: 13, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
+  useEditor.getState().load({ format: "clockyard", version: 14, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
   expect(opens()).toBe(start + 3);
 });
 
@@ -797,7 +797,7 @@ test("paste refuses an instance that would make a definition contain itself; ope
   expect(useEditor.getState().circuit.components.filter((c) => c.kind === "custom")).toHaveLength(2);
   // Another file has none of these definitions: nothing is left to paste.
   const metadata = { name: "Other", createdAt: "2026-11-07T00:00:00Z", modifiedAt: "2026-11-07T00:00:00Z" };
-  useEditor.getState().load({ format: "clockyard", version: 13, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
+  useEditor.getState().load({ format: "clockyard", version: 14, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
   useEditor.getState().paste();
   expect(useEditor.getState().clipboard).toBeNull();
   expect(useEditor.getState().circuit.components).toEqual([]);
@@ -1230,6 +1230,27 @@ test("a ROM's program: an empty one clears words and source, and unchanged words
   expect(useEditor.getState().circuit.components.find((c) => c.id === r)?.props).toEqual({ width: 16, label: "Program" });
 });
 
+test("a ROM's instruction set is one edit that keeps its words and source; other parts refuse it (ADR 0045)", () => {
+  const { add, setWidth, setData, setIsa, undo } = useEditor.getState();
+  const r = add("rom", { x: 0, y: 0 });
+  const m = add("ram", { x: 0, y: 10 });
+  setWidth(r, 16);
+  setData(r, [0x1005], "LDI 5");
+  const props = () => useEditor.getState().circuit.components.find((c) => c.id === r)?.props;
+  const steps = useEditor.getState().past.length;
+  setIsa(r, "cpu3");
+  expect(props()).toEqual({ width: 16, data: [0x1005], source: "LDI 5", isa: "cpu3" });
+  expect(useEditor.getState().past.length).toBe(steps + 1);
+  setIsa(r, "cpu3"); // unchanged: no edit
+  expect(useEditor.getState().past.length).toBe(steps + 1);
+  setIsa(m, "cpu3");
+  expect(useEditor.getState().circuit.components.find((c) => c.id === m)?.props.isa).toBeUndefined();
+  setIsa(r, null);
+  expect(props()).toEqual({ width: 16, data: [0x1005], source: "LDI 5" });
+  undo();
+  expect(props()?.isa).toBe("cpu3");
+});
+
 test("a screen's columns are an edit: 1 to 256, 32 not stored, other parts refuse them (ADR 0021)", () => {
   const { add, setColumns, undo } = useEditor.getState();
   const s = add("screen", { x: 0, y: 0 });
@@ -1294,7 +1315,7 @@ test("watching keeps wires in order, at most MAX_WATCHES live ones, and a new sh
   useEditor.getState().closeSheet();
   expect(useEditor.getState().watches).toEqual([]);
   useEditor.setState({ watches: ["z"] });
-  useEditor.getState().load({ format: "clockyard", version: 13, metadata: initial.metadata, circuit: initial.circuit, definitions: [] });
+  useEditor.getState().load({ format: "clockyard", version: 14, metadata: initial.metadata, circuit: initial.circuit, definitions: [] });
   expect(useEditor.getState().watches).toEqual([]);
 });
 
@@ -1518,7 +1539,7 @@ test("a refusal goes with undo, a drag, another document or sheet, and comes thr
   expect(useEditor.getState().refusal).toBeNull();
   refuse();
   const { metadata, circuit, definitions } = useEditor.getState();
-  useEditor.getState().load({ format: "clockyard", version: 13, metadata, circuit, definitions });
+  useEditor.getState().load({ format: "clockyard", version: 14, metadata, circuit, definitions });
   expect(useEditor.getState().refusal).toBeNull();
   // A wide switch is 5 cells long: its port would land on the junction at (5, 1).
   useEditor.setState(initial, true);

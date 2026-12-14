@@ -312,6 +312,27 @@ What there is to build on:
       about page, the README, `docs/simulation-model.md` where it lists
       the CPUs, and the roadmap.
 
+   *As built (step 2):*
+   - **`crates/asm`** shares its first pass (labels, lines, the ROM's
+     size) between the two languages; `asm::cpu3` reads operands
+     between commas and checks them in the specification's order. A
+     test assembles every word's disassembly back to a word with the same
+     effect, all 65,536 of them.
+   - **`sim-wasm`'s `assemble` and `disassemble`** take the set, `""` or
+     `"cpu3"`, and refuse any other; the worker passes the ROM's.
+   - **The program editor** shows the choice above the assembly. Errors
+     from assembling in one set are cleared when the set changes. When
+     Assemble fails in the chosen set and the source assembles in the
+     other, the errors end with "This is Reference CPU 3 assembly: choose
+     that instruction set." (or the first set's name).
+   - **Format 14** reads and writes `isa`; `setIsa` is one undoable edit
+     that keeps the words and the source.
+   - **The model** is `crates/sim-core/tests/common/cpu3.rs`, held by
+     `tests/cpu3.rs` to results worked out by hand: the page's three
+     programs, every flag rule each way, `r = s`, loads and stores through
+     a register to the devices, every jump condition, the stack, words
+     with ignored bits set, and the reserved encodings.
+
 ## Alternatives considered
 
 - **Reference CPU 2 with registers added,** a superset again. Its

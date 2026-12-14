@@ -1,6 +1,6 @@
 [package]
 name = "asm"
-description = "Assembler and disassembler for the reference CPU (docs/reference-cpu.md, ADR 0019)"
+description = "Assemblers and disassemblers for the reference CPUs (docs/reference-cpu*.md, ADRs 0019, 0036, 0045)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,10 +1,12 @@
 # Reference CPU 3: specification
 
-Status: **designed, not built** (ADR 0045, accepted). Nothing runs this
-page yet: the assembler and a model written from it come next, then the
-circuit, which native tests will hold to the model after every clock
-cycle, as for the first two. Change this page first to change the
-instruction set.
+Status: **designed; assembler and model built, circuit not yet** (ADR
+0045, accepted). The assembler (`crates/asm`, `cpu3`) and the program
+editor's instruction set choice are built, and a model written from this
+page (`crates/sim-core/tests/common/cpu3.rs`) is held to results worked
+out by hand. The circuit comes next, and native tests will hold it to the
+model after every clock cycle, as for the first two. Change this page
+first to change the instruction set.
 
 Reference CPU 3 is an 8-bit CPU with four registers in place of the
 accumulator, and an instruction set of its own. It keeps much of the
@@ -219,9 +221,9 @@ number goes, every error reported with its line. What differs:
   raw word. Disassembled text assembles to a program that behaves the
   same.
 - **The program editor** shows an instruction set choice for a ROM:
-  "Reference CPU 1 and 2" or "Reference CPU 3" (ADR 0045 item 5, to be
-  built in its step 2). Assemble, the listing and the check that the
-  words match the source use the ROM's choice.
+  "Reference CPU 1 and 2" or "Reference CPU 3" (ADR 0045 item 5). Assemble,
+  the listing and the check that the words match the source use the
+  ROM's choice.
 
 Example: sum the eight bytes at RAM 0 to 7 through a pointer, show the
 sum and stop.

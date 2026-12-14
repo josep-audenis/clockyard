@@ -1580,6 +1580,51 @@ test("a program longer than its ROM holds is refused with the reason (ADR 0019)"
   await expect(inspector.getByRole("region", { name: "Disassembly" })).toContainText("Empty");
 });
 
+test("a ROM says which instruction set its program is in, and a program for the other set says so (ADR 0045)", async ({ page }) => {
+  await page.goto("/");
+  const at = await grid(page);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("button", { name: "ROM", exact: true }).click();
+  await click(page, at(4.5, 3)); // a ROM at (2,1), selected
+  const width = inspector.getByRole("textbox", { name: "Width", exact: true });
+  await width.fill("16");
+  await width.press("Enter");
+  const set = inspector.getByLabel("Instruction set");
+  const source = inspector.getByLabel("Assembly", { exact: true });
+  const listing = inspector.getByRole("region", { name: "Disassembly" });
+  const hint = inspector.getByRole("status");
+  await expect(set).toHaveValue("");
+  // Reference CPU 3's assembly in a ROM still set for the first two: its errors, and why.
+  await source.fill("LDI R0, 13\nJMP 0");
+  await button("Assemble").click();
+  await expect(inspector.getByRole("alert")).toContainText("Line 1: LDI takes one operand");
+  await expect(inspector.getByRole("alert")).toContainText("This is Reference CPU 3 assembly: choose that instruction set.");
+  await set.selectOption({ label: "Reference CPU 3" });
+  await expect(hint).toContainText("Reference CPU 3 assembly (docs/reference-cpu-3.md)");
+  await button("Assemble").click();
+  await expect(hint).toHaveText("Assembled 2 words.");
+  await expect(listing).toContainText("00  LDI R0, 13");
+  await expect(listing).toContainText("01  JMP 0");
+  // Back to the first two: nothing is assembled again. The words read in that set, and the editor says the source is
+  // the other set's.
+  await set.selectOption({ label: "Reference CPU 1 and 2" });
+  await expect(hint).toHaveText("This is Reference CPU 3 assembly: choose that instruction set.");
+  // The same words read as other instructions there: LDI R0, 13 is LDI 13, and JMP 0 is OUT.
+  await expect(listing).toContainText("00  LDI 13");
+  await expect(listing).toContainText("01  OUT");
+  // A source both sets read, assembled in one, then looked at in the other: the words are the other set's.
+  await source.fill("JMP 0");
+  await button("Assemble").click();
+  await expect(listing).toContainText("00  JMP 0");
+  await set.selectOption({ label: "Reference CPU 3" });
+  await expect(hint).toHaveText("These words were assembled for the other instruction set: Assemble to write them for this one.");
+  // The choice is one edit: undo goes back to the first two's set, where the words match.
+  await button("Undo").click();
+  await expect(set).toHaveValue("");
+  await expect(hint).toHaveText("Assembled 1 word.");
+});
+
 test("Phase 4 demo: a program loops through RAM on the CPU built from parts and shows 15 on the output (ADR 0019)", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));

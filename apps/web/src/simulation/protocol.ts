@@ -28,6 +28,9 @@ export type CircuitDescription = CircuitBody & {
   definitions: (CircuitBody & { id: string; inputs: PinDesc[]; outputs: PinDesc[] })[];
 };
 
+/** Which instruction set a ROM holds (ADR 0045): absent for the first two reference CPUs', or Reference CPU 3's. */
+export type Isa = "cpu3";
+
 export type Diagnostic = {
   severity: "error" | "warning";
   code: string;
@@ -61,10 +64,10 @@ export type Command =
   | { type: "reset" }
   /** The first `count` words of a ROM or RAM, by elaborated ID (`instance/ram` inside an instance), answered with `memory` (ADR 0018). */
   | { type: "readMemory"; component: string; count: number }
-  /** Reference-CPU assembly (ADR 0019), answered with `assembled` carrying the same `request`. */
-  | { type: "assemble"; request: number; source: string }
-  /** ROM words as assembly, one line each, answered with `disassembled` carrying the same `request`. */
-  | { type: "disassemble"; request: number; words: number[] }
+  /** Reference-CPU assembly (ADR 0019) in the set `isa` names, answered with `assembled` carrying the same `request`. */
+  | { type: "assemble"; request: number; source: string; isa?: Isa }
+  /** ROM words as assembly in the set `isa` names, one line each, answered with `disassembled` carrying the same `request`. */
+  | { type: "disassemble"; request: number; words: number[]; isa?: Isa }
   /**
    * Runs a challenge's steps on a bench of its own (ADR 0025), answered with `checked` carrying the same `request`.
    * With `bench`, a circuit with a slot for the definition, its runs are run there instead (ADR 0034).

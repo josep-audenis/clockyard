@@ -205,10 +205,10 @@ onmessage = async (event: MessageEvent<Command>) => {
         break;
       // The assembler lives in the same module (crates/asm through sim-wasm, ADR 0019); it simulates nothing.
       case "assemble":
-        reply({ type: "assembled", request: command.request, ...JSON.parse(assemble(command.source)) });
+        reply({ type: "assembled", request: command.request, ...JSON.parse(assemble(command.source, command.isa ?? "")) });
         break;
       case "disassemble":
-        reply({ type: "disassembled", request: command.request, lines: command.words.map((w) => disassemble(w)) });
+        reply({ type: "disassembled", request: command.request, lines: command.words.map((w) => disassemble(w, command.isa ?? "")) });
         break;
       // A bench of its own (ADR 0025): the loaded circuit and any run are untouched.
       case "check":

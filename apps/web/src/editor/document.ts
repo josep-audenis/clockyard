@@ -1,6 +1,6 @@
-// The editable circuit document, format version 13 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038).
+// The editable circuit document, format version 14 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045).
 // Connectivity is explicit: wires reference ports and junctions by ID, never by geometry.
-import type { CircuitBody, CircuitDescription, Endpoint, JunctionRef, PinDesc } from "../simulation/protocol";
+import type { CircuitBody, CircuitDescription, Endpoint, Isa, JunctionRef, PinDesc } from "../simulation/protocol";
 
 /** The built-in parts (the engine's catalog). */
 export const COMPONENT_KINDS = ["switch", "led", "not", "and", "nand", "or", "nor", "xor", "xnor", "split", "merge", "clock", "dff", "rom", "ram", "seg7", "screen", "keyboard", "tri", "button"] as const;
@@ -47,7 +47,8 @@ export const MAX_SOURCE = 64 * 1024;
  * means 8) and `data` (a ROM's words from address 0) are projected too; `source`, a
  * ROM's assembly, is editor-only (ADRs 0018, 0019), as is `columns`, a screen's
  * pixels per row (ADR 0021). `inputCount` (the six gates but NOT; absent means 2) is projected (ADR 0038);
- * `binding`, the physical key that holds a push button (`KeyA`, `Digit1`), is editor-only (ADR 0038).
+ * `binding`, the physical key that holds a push button (`KeyA`, `Digit1`), is editor-only (ADR 0038). `isa`, the
+ * instruction set a ROM's program is assembled in (absent: the first two reference CPUs'), is editor-only (ADR 0045).
  */
 export type Props = {
   label?: string;
@@ -59,6 +60,7 @@ export type Props = {
   columns?: number;
   inputCount?: number;
   binding?: string;
+  isa?: Isa;
 };
 
 /** A screen's pixels per row (ADR 0021): 1 to `MAX_COLUMNS`, 32 unless set. Editor-only: the engine sees a RAM. */
@@ -276,7 +278,7 @@ export type Definition = { id: string; name: string; circuit: Circuit };
 
 export type CircuitDocument = {
   format: "clockyard";
-  version: 13;
+  version: 14;
   /**
    * `challenge`: the challenge the document was started from, by its file name such as `01-inverter` (ADR 0025).
    * `notes`: plain text about the design, paragraphs separated by blank lines, at most `MAX_NOTES` characters (ADR 0027).

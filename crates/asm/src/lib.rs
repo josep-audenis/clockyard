@@ -1,11 +1,15 @@
 //! Assembler and disassembler for the reference CPUs, as specified in
 //! `docs/reference-cpu.md` (ADR 0019) and `docs/reference-cpu-2.md` (ADR
 //! 0036). One language serves both: Reference CPU 2 runs every instruction
-//! here, and the first runs the first thirteen and ignores the rest. It
-//! turns text into ROM words and back; it simulates nothing.
+//! here, and the first runs the first thirteen and ignores the rest.
+//! Reference CPU 3 (`docs/reference-cpu-3.md`, ADR 0045) has a language of
+//! its own, in [`cpu3`]. It turns text into ROM words and back; it simulates
+//! nothing.
 
 use std::collections::BTreeMap;
 use std::fmt;
+
+pub mod cpu3;
 
 /// Words a program may hold: the program ROM's size.
 pub const MAX_WORDS: usize = 256;
@@ -76,11 +80,96 @@ impl fmt::Display for Error {
     }
 }
 
-/// One instruction as written: its line, mnemonic and operand token.
+/// One instruction as written: its line, its mnemonic, and the text after it, trimmed.
 struct Line<'a> {
     number: usize,
     mnemonic: &'a str,
-    operands: Vec<&'a str>,
+    rest: &'a str,
+}
+
+/// Each label's address and the line it is defined on.
+type Labels<'a> = BTreeMap<&'a str, (usize, usize)>;
+
+/// The first pass, shared by both languages: labels and the instruction lines, with the errors found in them.
+/// `register` says whether a name is a register, and so cannot be a label.
+fn read<'a>(
+    source: &'a str,
+    register: fn(&str) -> bool,
+) -> (Labels<'a>, Vec<Line<'a>>, Vec<Error>) {
+    let mut errors = Vec::new();
+    let mut labels = Labels::new();
+    let mut lines = Vec::new();
+    for (index, text) in source.lines().enumerate() {
+        let number = index + 1;
+        let mut code = text.split(';').next().unwrap_or("").trim_start();
+        // Labels come first: `name:`, possibly with the instruction on the same line.
+        loop {
+            let token = code.split_whitespace().next().unwrap_or("");
+            let Some((label, _)) = token.split_once(':') else {
+                break;
+            };
+            code = code[label.len() + 1..].trim_start();
+            let message = if !valid_label(label) {
+                format!(
+                    "{label}: is not a label: names are letters, digits and _, not starting with a digit"
+                )
+            } else if register(label) {
+                format!("{label} is a register, not a label")
+            } else if let Some(&(_, first)) = labels.get(label) {
+                format!("label {label} is already defined on line {first}")
+            } else {
+                labels.insert(label, (lines.len(), number));
+                continue;
+            };
+            errors.push(Error {
+                line: number,
+                message,
+            });
+        }
+        let Some(mnemonic) = code.split_whitespace().next() else {
+            continue;
+        };
+        if lines.len() == MAX_WORDS {
+            let message =
+                format!("more than {MAX_WORDS} instructions: the program ROM holds {MAX_WORDS}");
+            errors.push(Error {
+                line: number,
+                message,
+            });
+        }
+        lines.push(Line {
+            number,
+            mnemonic,
+            rest: code[mnemonic.len()..].trim(),
+        });
+    }
+    (labels, lines, errors)
+}
+
+/// An operand's value: a number, or a label's address.
+fn value(token: &str, labels: &Labels) -> Result<u16, String> {
+    match number(token) {
+        Some(result) => result,
+        None if valid_label(token) => match labels.get(token) {
+            // A label after the last instruction of a full ROM names address 256.
+            Some(&(address, _)) if address >= MAX_WORDS => {
+                Err(format!("label {token} is past the end of the program ROM"))
+            }
+            Some(&(address, _)) => Ok(address as u16),
+            None => Err(format!("unknown label {token}")),
+        },
+        None => Err(format!("{token} is not a number or a label")),
+    }
+}
+
+/// The words, or every error sorted by line.
+fn finish(words: Vec<u16>, mut errors: Vec<Error>) -> Result<Vec<u16>, Vec<Error>> {
+    if errors.is_empty() {
+        Ok(words)
+    } else {
+        errors.sort_by_key(|e| e.line);
+        Err(errors)
+    }
 }
 
 fn valid_label(name: &str) -> bool {
@@ -112,57 +201,7 @@ fn number(token: &str) -> Option<Result<u16, String>> {
 /// Assembles `source` into ROM words, one per instruction from address 0.
 /// Every error is reported, each with its line, not only the first.
 pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
-    let mut errors = Vec::new();
-    // Each label's address and the line it is defined on.
-    let mut labels: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-    let mut lines = Vec::new();
-    for (index, text) in source.lines().enumerate() {
-        let number = index + 1;
-        let code = text.split(';').next().unwrap_or("");
-        let mut tokens: Vec<&str> = code.split_whitespace().collect();
-        // Labels come first: `name:`, possibly with the instruction on the same line.
-        while let Some((label, rest)) = tokens.first().and_then(|t| t.split_once(':')) {
-            if rest.is_empty() {
-                tokens.remove(0);
-            } else {
-                tokens[0] = rest;
-            }
-            if !valid_label(label) {
-                let message = format!(
-                    "{label}: is not a label: names are letters, digits and _, not starting with a digit"
-                );
-                errors.push(Error {
-                    line: number,
-                    message,
-                });
-            } else if let Some(&(_, first)) = labels.get(label) {
-                let message = format!("label {label} is already defined on line {first}");
-                errors.push(Error {
-                    line: number,
-                    message,
-                });
-            } else {
-                labels.insert(label, (lines.len(), number));
-            }
-        }
-        let Some((&mnemonic, operands)) = tokens.split_first() else {
-            continue;
-        };
-        if lines.len() == MAX_WORDS {
-            let message =
-                format!("more than {MAX_WORDS} instructions: the program ROM holds {MAX_WORDS}");
-            errors.push(Error {
-                line: number,
-                message,
-            });
-        }
-        lines.push(Line {
-            number,
-            mnemonic,
-            operands: operands.to_vec(),
-        });
-    }
-
+    let (labels, lines, mut errors) = read(source, |_| false);
     let mut words = Vec::with_capacity(lines.len());
     for line in &lines {
         let error = |message: String| Error {
@@ -174,7 +213,8 @@ pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
             errors.push(error(format!("unknown instruction {}", line.mnemonic)));
             continue;
         };
-        let operand = match (takes, line.operands.as_slice()) {
+        let operands: Vec<&str> = line.rest.split_whitespace().collect();
+        let operand = match (takes, operands.as_slice()) {
             (false, []) => 0,
             (false, _) => {
                 errors.push(error(format!("{name} takes no operand")));
@@ -188,40 +228,17 @@ pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
                 errors.push(error(format!("{name} takes one operand")));
                 continue;
             }
-            (true, [token]) => match number(token) {
-                Some(Ok(value)) => value,
-                Some(Err(message)) => {
+            (true, [token]) => match value(token, &labels) {
+                Ok(value) => value,
+                Err(message) => {
                     errors.push(error(message));
-                    continue;
-                }
-                None if valid_label(token) => match labels.get(token) {
-                    // A label after the last instruction of a full ROM names address 256.
-                    Some(&(address, _)) if address >= MAX_WORDS => {
-                        errors.push(error(format!(
-                            "label {token} is past the end of the program ROM"
-                        )));
-                        continue;
-                    }
-                    Some(&(address, _)) => address as u16,
-                    None => {
-                        errors.push(error(format!("unknown label {token}")));
-                        continue;
-                    }
-                },
-                None => {
-                    errors.push(error(format!("{token} is not a number or a label")));
                     continue;
                 }
             },
         };
         words.push(base | operand);
     }
-    if errors.is_empty() {
-        Ok(words)
-    } else {
-        errors.sort_by_key(|e| e.line);
-        Err(errors)
-    }
+    finish(words, errors)
 }
 
 /// One ROM word as assembly: the instruction Reference CPU 2 executes it as,

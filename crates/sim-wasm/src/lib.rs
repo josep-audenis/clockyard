@@ -77,15 +77,36 @@ struct AsmError {
     message: String,
 }
 
-/// Assembles reference-CPU source (ADRs 0019, 0036) as JSON `{ words, errors,
-/// second }`: the ROM words when it assembles, else every error with its
-/// 1-based line. `second` counts the words only Reference CPU 2 runs, which
-/// the first reference CPU ignores.
+/// Which instruction set a ROM holds (ADR 0045): `""` for the first two
+/// reference CPUs', `"cpu3"` for Reference CPU 3's. Anything else is refused.
+fn cpu3(isa: &str) -> Result<bool, JsError> {
+    match isa {
+        "" => Ok(false),
+        "cpu3" => Ok(true),
+        _ => Err(JsError::new(&format!("{isa:?} is not an instruction set"))),
+    }
+}
+
+/// Assembles reference-CPU source (ADRs 0019, 0036, 0045) in the set `isa`
+/// names as JSON `{ words, errors, second }`: the ROM words when it assembles,
+/// else every error with its 1-based line. `second` counts the words only
+/// Reference CPU 2 runs, which the first reference CPU ignores: always 0 for
+/// Reference CPU 3's set.
 #[wasm_bindgen]
-pub fn assemble(source: &str) -> String {
-    let assembled = match asm::assemble(source) {
+pub fn assemble(source: &str, isa: &str) -> Result<String, JsError> {
+    let third = cpu3(isa)?;
+    let result = if third {
+        asm::cpu3::assemble(source)
+    } else {
+        asm::assemble(source)
+    };
+    let assembled = match result {
         Ok(words) => Assembled {
-            second: words.iter().filter(|&&w| asm::needs_cpu_2(w)).count(),
+            second: if third {
+                0
+            } else {
+                words.iter().filter(|&&w| asm::needs_cpu_2(w)).count()
+            },
             words,
             errors: Vec::new(),
         },
@@ -101,17 +122,23 @@ pub fn assemble(source: &str) -> String {
                 .collect(),
         },
     };
-    serde_json::to_string(&assembled).expect("plain data serializes")
+    Ok(serde_json::to_string(&assembled).expect("plain data serializes"))
 }
 
-/// One ROM word as reference-CPU assembly (ADR 0019). A JS number that is
-/// not a whole number from 0 to 0xFFFF is refused, not wrapped.
+/// One ROM word as reference-CPU assembly (ADR 0019) in the set `isa` names
+/// (ADR 0045). A JS number that is not a whole number from 0 to 0xFFFF is
+/// refused, not wrapped.
 #[wasm_bindgen]
-pub fn disassemble(word: f64) -> Result<String, JsError> {
+pub fn disassemble(word: f64, isa: &str) -> Result<String, JsError> {
+    let third = cpu3(isa)?;
     if word.fract() != 0.0 || !(0.0..=f64::from(u16::MAX)).contains(&word) {
         return Err(JsError::new(&format!("{word:?} is not a 16-bit ROM word")));
     }
-    Ok(asm::disassemble(word as u16))
+    Ok(if third {
+        asm::cpu3::disassemble(word as u16)
+    } else {
+        asm::disassemble(word as u16)
+    })
 }
 
 /// Checks a challenge (ADR 0025) against a circuit description, both JSON, on
