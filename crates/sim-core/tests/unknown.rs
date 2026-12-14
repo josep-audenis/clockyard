@@ -64,7 +64,12 @@ const X: (u32, u32) = (1, 1);
 
 /// Turns the `X` source on: the settle that finds the loop reports it.
 fn unknown(sim: &mut Simulator) {
-    let report = sim.set_input("en", 1).unwrap().expect("the loop");
+    let report = sim
+        .set_input("en", 1)
+        .unwrap()
+        .into_iter()
+        .next()
+        .expect("the loop");
     assert_eq!((report.code, report.is_error()), (Code::Unstable, true));
     // It names the loop, and with it whatever was still following the loop when the limit came.
     assert!(report.ids.contains(&"x".to_string()), "{:?}", report.ids);
@@ -74,7 +79,7 @@ fn unknown(sim: &mut Simulator) {
 /// Sets a switch; a warning that the loop's `X` remains is expected, an error is not.
 fn set(sim: &mut Simulator, switch: &str, value: u32) {
     let report = sim.set_input(switch, value).unwrap();
-    assert!(report.is_none_or(|d| !d.is_error()), "{switch} = {value}");
+    assert!(report.iter().all(|d| !d.is_error()), "{switch} = {value}");
 }
 
 #[test]
@@ -124,7 +129,7 @@ fn a_gate_is_no_more_unknown_than_its_inputs_force() {
     set(&mut sim, "p", 1);
     assert_eq!(bits(&sim, "far", "out"), (0, 0));
     // The loop broken, everything is known again and the warning goes.
-    assert_eq!(sim.set_input("en", 0), Ok(None));
+    assert_eq!(sim.set_input("en", 0), Ok(vec![]));
     assert_eq!(
         read(&sim),
         [(1, 0), (0, 0), (1, 0), (0, 0), (0, 0), (1, 0), (0, 0)]
@@ -203,10 +208,10 @@ fn a_clock_that_may_have_risen_leaves_only_the_bits_sampling_would_not_change() 
     // A known 0 after unknown is no edge, and neither is the loop coming to rest. The warning goes with the
     // loop's own X: the flip-flop was not part of the loop, and holds its X without one.
     set(&mut sim, "c", 0);
-    assert_eq!(sim.set_input("en", 0), Ok(None));
+    assert_eq!(sim.set_input("en", 0), Ok(vec![]));
     assert_eq!(bits(&sim, "f", "q"), X);
     // A certain edge loads known data, and nothing is unknown any more.
-    assert_eq!(sim.set_input("c", 1), Ok(None));
+    assert_eq!(sim.set_input("c", 1), Ok(vec![]));
     assert_eq!(bits(&sim, "f", "q"), (0, 0));
 }
 
@@ -246,14 +251,17 @@ fn a_clock_that_settles_unknown_at_a_load_or_a_reset_counts_once_and_what_follow
     );
     let state = |sim: &Simulator| [bits(sim, "f1", "q"), bits(sim, "f0", "q")];
     assert_eq!(state(&sim), [X, X]);
-    assert_eq!(sim.reset().map(|d| d.code), Some(Code::Unstable));
+    assert_eq!(
+        sim.reset().into_iter().map(|d| d.code).collect::<Vec<_>>(),
+        vec!(Code::Unstable)
+    );
     assert_eq!(state(&sim), [X, X]);
     // The clock at rest, known 0 after unknown: no edge, so the register holds its X.
     set(&mut sim, "dis", 1);
     assert_eq!(bits(&sim, "o", "out"), (0, 0));
     assert_eq!(state(&sim), [X, X]);
     // Reset with the clock at rest: everything known.
-    assert_eq!(sim.reset(), None);
+    assert_eq!(sim.reset(), vec![]);
     assert_eq!(state(&sim), [(0, 0), (0, 0)]);
 }
 
@@ -312,7 +320,10 @@ fn a_ram_write_that_cannot_be_known_marks_the_cell_it_may_have_reached() {
     set(&mut sim, "a", 3);
     assert_eq!(sim.memory_unknown("m"), Some(&[0, 0xFF, 0x0F, 0][..]));
     // Reset clears the cells, and with we at 0 the unknown clock writes nothing.
-    assert_eq!(sim.reset().map(|d| d.code), Some(Code::Unstable));
+    assert_eq!(
+        sim.reset().into_iter().map(|d| d.code).collect::<Vec<_>>(),
+        vec!(Code::Unstable)
+    );
     assert_eq!(sim.memory("m"), Some(&[0, 0, 0, 0][..]));
     assert_eq!(sim.memory_unknown("m"), Some(&[][..]));
 }
@@ -372,18 +383,20 @@ fn a_latch_released_from_both_inputs_at_once_is_unknown_until_one_decides() {
     assert_eq!(warnings[0].code, Code::Unstable);
     let latch = |sim: &Simulator| [bits(sim, "q", "out"), bits(sim, "qn", "out")];
     assert_eq!(latch(&sim), [X, X]);
-    assert_eq!(sim.set_inputs(&[("s", 1), ("r", 1)]), Ok(None));
+    assert_eq!(sim.set_inputs(&[("s", 1), ("r", 1)]), Ok(vec![]));
     assert_eq!(latch(&sim), [(0, 0), (0, 0)]);
     let race = sim
         .set_inputs(&[("s", 0), ("r", 0)])
         .unwrap()
+        .into_iter()
+        .next()
         .expect("a race");
     assert_eq!(
         (race.code, race.ids),
         (Code::Unstable, vec!["q".to_string(), "qn".to_string()])
     );
     assert_eq!(latch(&sim), [X, X]);
-    assert_eq!(sim.set_input("s", 1), Ok(None));
+    assert_eq!(sim.set_input("s", 1), Ok(vec![]));
     assert_eq!(latch(&sim), [(1, 0), (0, 0)]);
 }
 
@@ -399,12 +412,22 @@ fn run_until_does_not_take_a_net_leaving_x_for_a_rise() {
     let led = sim.port_nets()["l"]["in"];
     let first = sim.tick_until(10, led);
     assert_eq!((first.ticks, first.rose), (1, false));
-    assert_eq!(first.diagnostic.map(|d| d.code), Some(Code::Unstable));
+    assert_eq!(
+        first.diagnostics.iter().map(|d| d.code).collect::<Vec<_>>(),
+        vec![Code::Unstable]
+    );
     assert_eq!(bits(&sim, "g", "out"), X);
     // Tick 2 takes it from X to a known 1, which is not a rise; tick 3 does not settle again.
     let second = sim.tick_until(10, led);
     assert_eq!((second.ticks, second.rose), (2, false));
-    assert_eq!(second.diagnostic.map(|d| d.code), Some(Code::Unstable));
+    assert_eq!(
+        second
+            .diagnostics
+            .iter()
+            .map(|d| d.code)
+            .collect::<Vec<_>>(),
+        vec![Code::Unstable]
+    );
 }
 
 #[test]
@@ -419,7 +442,7 @@ fn data_that_differed_when_the_settle_started_counts_under_a_clock_that_becomes_
     unknown(&mut sim);
     // The clock goes unknown as d returns to 1. It may have risen while d was still 0.
     let report = sim.set_inputs(&[("c", 1), ("d", 1)]).unwrap();
-    assert!(report.is_none_or(|d| !d.is_error()));
+    assert!(report.iter().all(|d| !d.is_error()));
     assert_eq!(bits(&sim, "f", "q"), X);
 }
 
@@ -441,7 +464,7 @@ fn a_clock_keeps_ticking_past_the_warning_that_an_x_remains() {
         ],
     );
     unknown(&mut sim);
-    let warning = sim.tick(4).expect("the X remains");
+    let warning = sim.tick(4).into_iter().next().expect("the X remains");
     assert_eq!((warning.code, warning.is_error()), (Code::Unsettled, false));
     assert_eq!(sim.time(), 4, "every tick ran");
     assert_eq!(bits(&sim, "f", "q"), (0, 0), "two rising edges");
@@ -449,11 +472,17 @@ fn a_clock_keeps_ticking_past_the_warning_that_an_x_remains() {
     let led = sim.port_nets()["l"]["in"];
     let run = sim.tick_until(10, led);
     assert_eq!((run.ticks, run.rose), (1, true));
-    assert_eq!(run.diagnostic.map(|d| d.code), Some(Code::Unsettled));
+    assert_eq!(
+        run.diagnostics.iter().map(|d| d.code).collect::<Vec<_>>(),
+        vec![Code::Unsettled]
+    );
     // Where the LED does not rise, the run goes its whole length past the warning: it falls at tick 7.
     let run = sim.tick_until(3, led);
     assert_eq!((run.ticks, run.rose), (3, false));
-    assert_eq!(run.diagnostic.map(|d| d.code), Some(Code::Unsettled));
+    assert_eq!(
+        run.diagnostics.iter().map(|d| d.code).collect::<Vec<_>>(),
+        vec![Code::Unsettled]
+    );
 }
 
 #[test]
@@ -467,14 +496,14 @@ fn unknown_bits_held_only_in_state_are_read_later_and_kept_across_an_edit() {
     set(&mut sim, "we", 0);
     set(&mut sim, "a", 3);
     set(&mut sim, "c", 0);
-    assert_eq!(sim.set_input("en", 0), Ok(None));
+    assert_eq!(sim.set_input("en", 0), Ok(vec![]));
     assert!(sim.unknown().iter().all(|&u| u == 0), "no net is unknown");
-    assert_eq!(sim.set_input("d", 1), Ok(None));
+    assert_eq!(sim.set_input("d", 1), Ok(vec![]));
     // An edit that keeps state keeps the cell's unknown bits, and reading the cell shows them.
     let (mut kept, _) = Simulator::load_keeping(&ram_circuit(), &sim).expect("valid");
     for sim in [&mut sim, &mut kept] {
         assert_eq!(sim.memory_unknown("m"), Some(&[0, 0xF0, 0, 0][..]));
-        assert_eq!(sim.set_input("a", 1), Ok(None));
+        assert_eq!(sim.set_input("a", 1), Ok(vec![]));
         assert_eq!(bits(sim, "m", "out"), (0xF0, 0xF0));
     }
 
@@ -554,7 +583,7 @@ fn a_clock_known_again_as_the_data_moves_is_a_possible_edge() {
     assert_eq!(bits(&sim, "clk", "out"), X);
     assert_eq!(bits(&sim, "f", "q"), (0, 0), "d equals what is stored");
     let report = sim.set_inputs(&[("c", 1), ("ds", 1)]).unwrap();
-    assert!(report.is_none_or(|d| !d.is_error()));
+    assert!(report.iter().all(|d| !d.is_error()));
     assert_eq!(bits(&sim, "clk", "out"), (1, 0));
     // A known 1 after unknown: it may have risen just now, with d on the move.
     assert_eq!(bits(&sim, "f", "q"), X);
@@ -599,7 +628,12 @@ fn a_clock_that_first_rises_at_the_delta_limit_leaves_x_where_the_data_differs()
             .unwrap();
     let mut sim = start(&description);
     set(&mut sim, "dd", 1);
-    let report = sim.set_input("s", 1).unwrap().expect("the rings");
+    let report = sim
+        .set_input("s", 1)
+        .unwrap()
+        .into_iter()
+        .next()
+        .expect("the rings");
     assert_eq!(report.code, Code::Unstable);
     // The one certain edge fell while marking: 0 against d = 1 is X, not a known 1.
     assert_eq!(bits(&sim, "f", "q"), X);
@@ -615,7 +649,7 @@ fn a_loop_on_one_bit_beside_a_bit_that_holds_marks_only_the_bit_that_changes() {
     }))
     .unwrap();
     let mut sim = start(&description);
-    assert!(sim.set_input("t", 1).unwrap().is_some_and(|d| d.is_error()));
+    assert!(sim.set_input("t", 1).unwrap().iter().any(|d| d.is_error()));
     assert_eq!(bits(&sim, "a", "out"), (0b01, 0b01));
 }
 
@@ -665,12 +699,17 @@ fn a_transient_cut_by_the_delta_limit_is_cleared_once_it_has_passed() {
         serde_json::from_value(json!({ "components": parts, "connections": wires(&list) }))
             .unwrap();
     let mut sim = start(&description);
-    let report = sim.set_input("s", 1).unwrap().expect("the limit");
+    let report = sim
+        .set_input("s", 1)
+        .unwrap()
+        .into_iter()
+        .next()
+        .expect("the limit");
     assert_eq!(
         (report.code, report.ids),
         (Code::Unstable, vec!["d".to_string(), "r39".to_string()])
     );
     // The settle is reported, since it reached the limit. But the pulse is gone, and so is every X.
     assert!(sim.unknown().iter().all(|&u| u == 0));
-    assert_eq!(sim.set_input("s", 0), Ok(None));
+    assert_eq!(sim.set_input("s", 0), Ok(vec![]));
 }

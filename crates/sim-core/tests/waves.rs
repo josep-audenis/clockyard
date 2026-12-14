@@ -136,14 +136,14 @@ fn a_tick_that_does_not_settle_is_recorded_as_unknown() {
     let mut sim = Simulator::load(&description).expect("valid").0;
     let nets = ["w-clk", "w-loop"].map(|w| sim.wire_nets()[w]);
     sim.watch(&nets).unwrap();
-    assert!(sim.tick(4).is_some());
+    assert!(!sim.tick(4).is_empty());
     assert_eq!(sim.time(), 1);
     let waves = sim.waves();
     assert_eq!(waves[0], [(0, 0, 0), (1, 1, 0)]);
     // The loop is X from that tick (ADR 0035): a record is made when either word changes. It was 1 before.
     assert_eq!(waves[1], [(0, 1, 0), (1, 1, 1)]);
     // The next tick lowers the clock, and NAND(0, X) is a known 1 again.
-    assert_eq!(sim.tick(1), None);
+    assert_eq!(sim.tick(1), vec![]);
     assert_eq!(sim.waves()[1].last(), Some(&(2, 1, 0)));
 }
 

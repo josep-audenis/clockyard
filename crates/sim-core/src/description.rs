@@ -390,6 +390,8 @@ pub enum Code {
     Unstable,
     /// A warning: a loop that did not settle left outputs at `X` (ADR 0035).
     Unsettled,
+    /// A warning: enabled tri-state buffers drive known bits that disagree on one settled bus (ADR 0044).
+    BusConflict,
 }
 
 /// A problem pointing at the document IDs (components, wires) involved.

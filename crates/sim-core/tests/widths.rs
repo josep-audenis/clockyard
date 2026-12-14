@@ -380,18 +380,18 @@ fn a_switch_refuses_values_wider_than_itself() {
         { "id": "word", "kind": "switch", "width": 32 },
     ]);
     let mut sim = load(&circuit(parts, &[]));
-    assert_eq!(sim.set_input("one", 1), Ok(None));
+    assert_eq!(sim.set_input("one", 1), Ok(vec![]));
     assert_eq!(
         sim.set_input("one", 2),
         Err("one is 1 bit wide, so 2 does not fit".to_string())
     );
-    assert_eq!(sim.set_input("byte", 255), Ok(None));
+    assert_eq!(sim.set_input("byte", 255), Ok(vec![]));
     assert!(sim.set_input("byte", 256).is_err());
     assert_eq!(
         value(&sim, "byte", "out"),
         255,
         "a refused value changes nothing"
     );
-    assert_eq!(sim.set_input("word", u32::MAX), Ok(None));
+    assert_eq!(sim.set_input("word", u32::MAX), Ok(vec![]));
     assert_eq!(value(&sim, "word", "out"), u32::MAX);
 }

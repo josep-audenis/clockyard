@@ -119,7 +119,7 @@ impl Run {
         self.sim
             .set_input("key", u32::from(self.model.key))
             .expect("the keyboard");
-        assert_eq!(self.sim.step_cycle(), None, "settles");
+        assert_eq!(self.sim.step_cycle(), vec![], "settles");
         self.model.cycle();
         assert_eq!(
             read(&self.sim),
@@ -878,7 +878,11 @@ fn check_bench(program: &[u16], cycles: usize, keys: impl Fn(usize) -> u8) {
     for cycle in 1..=cycles {
         model.key = keys(cycle);
         for (id, value) in [("key", u32::from(model.key)), ("clk", 1), ("clk", 0)] {
-            assert_eq!(sim.set_input(id, value).expect("a switch"), None, "settles");
+            assert_eq!(
+                sim.set_input(id, value).expect("a switch"),
+                vec![],
+                "settles"
+            );
         }
         model.cycle();
         assert_eq!(

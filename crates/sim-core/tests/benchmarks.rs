@@ -22,7 +22,7 @@ fn the_chain_inverts_once_per_gate() {
     let mut sim = load("chain");
     // 998 NOT gates: an even number, so the LED follows the switch.
     assert_eq!(value(&sim, "l", "in"), 0);
-    assert_eq!(sim.set_input("s", 1).unwrap(), None);
+    assert_eq!(sim.set_input("s", 1).unwrap(), vec![]);
     assert_eq!(value(&sim, "l", "in"), 1);
 }
 
@@ -31,7 +31,7 @@ fn every_gate_of_the_fanout_follows_its_one_switch() {
     let mut sim = load("fanout");
     let leds = || (0..499).map(|i| format!("l{i}"));
     assert!(leds().all(|l| value(&sim, &l, "in") == 1));
-    assert_eq!(sim.set_input("s", 1).unwrap(), None);
+    assert_eq!(sim.set_input("s", 1).unwrap(), vec![]);
     assert!(leds().all(|l| value(&sim, &l, "in") == 0));
 }
 
@@ -42,7 +42,7 @@ fn the_adder_carries_through_every_bit() {
     let ones: Vec<String> = (0..249).map(|i| format!("a{i}")).collect();
     let mut values: Vec<(&str, u32)> = ones.iter().map(|a| (a.as_str(), 1)).collect();
     values.push(("cin", 1));
-    assert_eq!(sim.set_inputs(&values).unwrap(), None);
+    assert_eq!(sim.set_inputs(&values).unwrap(), vec![]);
     assert!((0..249).all(|i| value(&sim, &format!("s{i}"), "in") == 0));
     assert_eq!(value(&sim, "cout", "in"), 1);
 }
@@ -50,7 +50,7 @@ fn the_adder_carries_through_every_bit() {
 #[test]
 fn every_counter_counts_down_by_one_per_cycle() {
     let mut sim = load("counters");
-    assert_eq!(sim.tick(2 * 3), None);
+    assert_eq!(sim.tick(2 * 3), vec![]);
     for c in [0, 57] {
         let count: u32 = (0..8)
             .map(|b| value(&sim, &format!("c{c}q{b}"), "q") << b)
@@ -66,8 +66,8 @@ fn every_cpu_copy_runs_its_program_as_the_reference_cpu_does_alone() {
     let mut seen = std::collections::BTreeSet::new();
     // Cycle by cycle, where each program has got to: its ROM's address, inside each copy.
     for cycle in 0..40 {
-        assert_eq!(sim.tick(2), None);
-        assert_eq!(alone.tick(2), None);
+        assert_eq!(sim.tick(2), vec![]);
+        assert_eq!(alone.tick(2), vec![]);
         let expected = value(&alone, "rom", "addr");
         seen.insert(expected);
         for i in 0..4 {
@@ -89,7 +89,7 @@ fn each_bus_has_one_driver_a_cycle_and_never_reads_unknown() {
     let mut seen = std::collections::BTreeSet::new();
     let mut lines = Vec::new();
     for cycle in 0..16 {
-        assert_eq!(sim.tick(2), None);
+        assert_eq!(sim.tick(2), vec![]);
         let enabled: Vec<u32> = (0..8)
             .filter(|k| value(&sim, &format!("e{k}"), "out") == 1)
             .collect();

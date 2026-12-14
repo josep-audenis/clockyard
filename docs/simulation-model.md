@@ -6,9 +6,9 @@ values, the tri-state buffer and nets with several drivers. See Four-state
 signals. Gates with 2 to 8 inputs and the push button (ADR 0038) are
 built: the engine (step 2), gates with more inputs in the editor (step
 3), and the push button in the editor with the worker's report of a short
-press (step 4). Bus conflicts named (ADR 0044) are **specified, not
-built yet**: the passages marked *ADR 0044* say what the engine will do
-once they are.
+press (step 4). Bus conflicts named (ADR 0044) are built in the engine
+(step 3); the editor's part, the worker merging a frame's chunks and the
+canvas highlighting the buffers named, is step 4 and not built yet.
 
 ## Terms
 
@@ -275,7 +275,7 @@ and asynchronous reset (asynchronous reset acts like a combinational input).
 
 | Control | Engine meaning |
 |---------|----------------|
-| Run / Pause | The worker ticks in slices, each 16 ms after the last finished: as many ticks as the speed calls for since then, in chunks of 64, starting no new chunk after 8 ms. Ticks that do not fit are dropped, so a circuit too heavy for the speed runs slower rather than catching up. A tick that is unstable pauses the run; the warning that a loop's `X` remains does not; nor (*ADR 0044*) does a bus conflict |
+| Run / Pause | The worker ticks in slices, each 16 ms after the last finished: as many ticks as the speed calls for since then, in chunks of 64, starting no new chunk after 8 ms. Ticks that do not fit are dropped, so a circuit too heavy for the speed runs slower rather than catching up. A tick that is unstable pauses the run; the warning that a loop's `X` remains does not; nor does a bus conflict (ADR 0044) |
 | Run until | Run, stopping at the tick where a chosen LED's net rises: a known 0 just before the tick (after any switch change), and a bit at a known 1 after it, so an LED lit at the start must go dark first, and one that leaves `X` for 1 has not risen (`tick_until`, ADR 0019). Where it stops does not depend on how the run is split into slices |
 | Step | `step_cycle`: ticks until the clock has risen once and is low again (2 ticks from low, 3 from high) |
 | Reset | Flip-flops, RAM, the clock and time to 0, switch values (and push buttons, ADR 0038) and ROM kept; nets to 0, then pre-settle and settle as a load does |
@@ -473,7 +473,8 @@ drives a known `0` there and another a known `1`.
   and goes inside one settle, such as a glitch a latch built from gates
   could take.
 - A settle that reaches its delta limit reports `unstable` alone; its
-  values are `X` where the loop was, so its conflicts are not looked for.
+  values are `X` where the loop was, so its conflicts are not looked for,
+  and none are kept until the next settle.
 - Only a circuit with a tri-state buffer has resolvers, so only it is
   checked.
 - Flip-flops start at `0`, so control logic that enables two buffers in
@@ -554,19 +555,16 @@ certain edge loads known data, or Reset.
 
 - `unknown()` beside `nets()`; `sim-wasm`'s `unknown()` and the worker's
   `state` message give it empty while no bit is unknown.
-- A settle returns at most one diagnostic: the `unstable` error, or the
-  `unsettled` warning. `tick` stops at an error and otherwise returns the
-  last tick's warning; the worker's run and a challenge check stop on errors
-  only.
-- *ADR 0044:* a settle will return a list instead: the `unstable` error
-  alone, or its warnings (`unsettled`, then each `busConflict`). A load
-  reports its first settle's error if it has one, else its last settle's
-  warnings. `tick` stops at an error and otherwise returns the last
-  tick's warnings with the conflicts earlier ticks saw (above), and
-  `tick_until` carries that list in the field that held one report.
-  `sim-wasm`'s load puts `unsettled` and `busConflict` in its runtime
-  list beside `unstable`, so the next settle's report replaces them
-  rather than doubling them.
+- A settle returns a list (ADR 0044): the `unstable` error alone, or its
+  warnings (`unsettled`, then each `busConflict`). A load reports its
+  first settle's error if it has one, else its last settle's warnings.
+  `tick` stops at an error and otherwise returns the last tick's warnings
+  with the conflicts earlier ticks saw (above), and `tick_until` carries
+  that list in its `diagnostics` field. The worker's run and a challenge
+  check stop on errors only.
+- `sim-wasm`'s load puts `unstable`, `unsettled` and `busConflict` in its
+  runtime list, so the next settle's report replaces them rather than
+  doubling them.
 - A waveform record is `(time, value, unknown)`, made when either word
   changes.
 - `memory_unknown()` beside `memory()`, empty while every cell is known.
@@ -592,7 +590,7 @@ Two distinct categories:
 | Category | When | Examples |
 |----------|------|----------|
 | Validation (compile time) | Loading a circuit | Unknown kind, missing port, output-to-output connection, width mismatch, invalid width or fields, multiple drivers, missing or recursive definition, circuit too large; warnings: unconnected input, unmatched label |
-| Runtime | During simulation | Unstable/oscillating loop, delta limit exceeded (`unstable`, an error); a warning while that loop's `X` remains (`unsettled`); *ADR 0044:* a warning for two enabled drivers that disagree on a bus (`busConflict`) |
+| Runtime | During simulation | Unstable/oscillating loop, delta limit exceeded (`unstable`, an error); a warning while that loop's `X` remains (`unsettled`); a warning for two enabled drivers that disagree on a bus (`busConflict`, ADR 0044) |
 
 Document-level problems (corrupt JSON, unsupported file version) are caught by
 `storage/` before the engine sees anything.

@@ -83,7 +83,7 @@ fn main() {
             .take_while(|a| sim.port_nets().contains_key(a))
             .collect();
         let values: Vec<(&str, u32)> = ones.iter().map(|a| (a.as_str(), 1)).collect();
-        assert_eq!(sim.set_inputs(&values).unwrap(), None);
+        assert_eq!(sim.set_inputs(&values).unwrap(), vec![]);
         let first = if ones.is_empty() {
             switch
         } else {
@@ -94,7 +94,7 @@ fn main() {
             runs(|| {
                 on ^= 1;
                 let (ms, settled) = millis(|| sim.set_input(&s, on).unwrap());
-                assert_eq!(settled, None, "{name} did not settle");
+                assert_eq!(settled, vec![], "{name} did not settle");
                 ms
             })
         });
@@ -112,7 +112,7 @@ fn main() {
                 let start = Instant::now();
                 let mut ticks = 0u64;
                 while start.elapsed() < Duration::from_millis(200) {
-                    assert_eq!(sim.tick(64), None, "{name} did not settle");
+                    assert_eq!(sim.tick(64), vec![], "{name} did not settle");
                     ticks += 64;
                 }
                 ticks as f64 / start.elapsed().as_secs_f64()

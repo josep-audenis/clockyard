@@ -200,6 +200,11 @@ pub struct Simulator {
     /// The primitives whose outputs were changing when a settle last hit its delta limit. While any still has an
     /// `X` bit, every settle warns (ADR 0035 item 8).
     looping: Vec<u32>,
+    /// The last settle's buses in conflict (ADR 0044), each by its resolver, with its warning; kept so that `tick`
+    /// with no clock, which settles nothing, still reports them.
+    conflicts: Vec<(u32, Diagnostic)>,
+    /// The resolvers, one a bus, in order: what a settle looks at for conflicts.
+    resolvers: Vec<u32>,
     /// Virtual time in ticks, one per half clock period: low at even ticks (ADR 0017).
     time: u64,
     /// The clock primitives, set to the clock's level on each tick.
@@ -307,15 +312,11 @@ pub struct Until {
     pub ticks: u64,
     /// Whether it stopped because the watched net rose.
     pub rose: bool,
-    /// The tick that did not settle, if it stopped at one (`rose` can be true
-    /// as well, if the net rose on that same tick); else the last tick's
-    /// warning that a loop's `X` remains, which stops nothing.
-    pub diagnostic: Option<Diagnostic>,
-}
-
-/// A runtime diagnostic with its IDs lifted to top-level IDs.
-fn lift_one(diagnostic: Diagnostic) -> Diagnostic {
-    lift(vec![diagnostic]).remove(0)
+    /// The tick that did not settle alone, if it stopped at one (`rose` can
+    /// be true as well, if the net rose on that same tick); else the warnings,
+    /// which stop nothing: the last tick's that a loop's `X` remains, and each
+    /// bus in conflict at any of its ticks (ADR 0044).
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 /// Union-find root of `node`, halving paths on the way.
@@ -335,6 +336,35 @@ pub(crate) fn wires_verb(wires: &[String], verb: &str) -> String {
         ("s", "")
     };
     format!("wire{s} {} {verb}{verb_s}", wires.join(", "))
+}
+
+/// A value as the readout writes it (ADR 0044 item 2): hex in upper case, a digit `Z` where all its bits are `Z`
+/// and `X` where any is unknown.
+fn hex(value: V, width: u32) -> String {
+    let digits = width.div_ceil(4);
+    let text: String = (0..digits)
+        .rev()
+        .map(|d| {
+            let mask = (1u32 << (width - 4 * d).min(4)) - 1;
+            let (v, u) = ((value.v >> (4 * d)) & mask, (value.u >> (4 * d)) & mask);
+            match (u, v) {
+                (0, v) => char::from_digit(v, 16)
+                    .expect("a digit")
+                    .to_ascii_uppercase(),
+                (u, 0) if u == mask => 'Z',
+                _ => 'X',
+            }
+        })
+        .collect();
+    format!("0x{text}")
+}
+
+/// "a", "a and b", or "a, b and c".
+fn and_list(items: &[String]) -> String {
+    match items.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => items.join(""),
+    }
 }
 
 /// "1 bit" or "8 bits".
@@ -886,6 +916,9 @@ impl Simulator {
             .iter()
             .any(|p| matches!(p.op, Op::Dff { .. } | Op::Ram { .. }));
         let tristate = prims.iter().any(|p| matches!(p.op, Op::Tri));
+        let resolvers = (0..count)
+            .filter(|&p| matches!(prims[p as usize].op, Op::Resolve))
+            .collect();
         let mut sim = Simulator {
             ids,
             kinds,
@@ -897,6 +930,8 @@ impl Simulator {
             wire_widths,
             port_nets,
             looping: Vec::new(),
+            conflicts: Vec::new(),
+            resolvers,
             time: 0,
             clocks,
             stateful,
@@ -1036,7 +1071,8 @@ impl Simulator {
     /// (ADRs 0033, 0035): each flip-flop and RAM takes its clock's settled value as the one it last saw. A clock that
     /// settles unknown may be toggling, though, so such a part then takes one possible edge against the settled
     /// data, in an ordinary settle.
-    fn settle_fresh(&mut self) -> Option<Diagnostic> {
+    /// Reports the first settle's error alone if it has one, else the last settle's warnings (ADR 0044).
+    fn settle_fresh(&mut self) -> Vec<Diagnostic> {
         let count = self.prims.len() as u32;
         self.sampling = false;
         // All nets are 0 here, every enable with them: so a buffer drives nothing, and a bus floats. Starting
@@ -1050,6 +1086,7 @@ impl Simulator {
         }
         self.presettle();
         let first = self.settle((0..count).collect());
+        let first = self.report(first);
         self.sampling = true;
         let adrift: Vec<u32> = (0..count)
             .filter(|&p| {
@@ -1066,12 +1103,16 @@ impl Simulator {
             return first;
         }
         let second = self.settle(adrift);
-        first.or(second)
+        if first.iter().any(Diagnostic::is_error) {
+            return first;
+        }
+        self.report(second)
     }
 
     /// Sets a switch to `value` and settles. Refuses a value wider than the
-    /// switch. Returns an `Unstable` diagnostic if the circuit did not settle.
-    pub fn set_input(&mut self, component: &str, value: u32) -> Result<Option<Diagnostic>, String> {
+    /// switch. Returns the settle's report: an `Unstable` error alone if the
+    /// circuit did not settle, else its warnings.
+    pub fn set_input(&mut self, component: &str, value: u32) -> Result<Vec<Diagnostic>, String> {
         self.set_inputs(&[(component, value)])
     }
 
@@ -1079,7 +1120,7 @@ impl Simulator {
     /// a flip-flop clocked by one of them samples the others' old values, in
     /// whatever order they are given (ADR 0017). Nothing is set if any value
     /// is refused.
-    pub fn set_inputs(&mut self, values: &[(&str, u32)]) -> Result<Option<Diagnostic>, String> {
+    pub fn set_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<Diagnostic>, String> {
         let targets = values
             .iter()
             .map(|&(component, value)| Ok((self.switch_prim(component, value)?, value)))
@@ -1088,7 +1129,8 @@ impl Simulator {
             self.prims[p].state = value;
         }
         let dirty = targets.iter().map(|&(p, _)| p as u32).collect();
-        Ok(self.settle(dirty).map(lift_one))
+        let report = self.settle(dirty);
+        Ok(lift(self.report(report)))
     }
 
     /// The primitive of switch `component`, if `value` fits it.
@@ -1444,29 +1486,68 @@ impl Simulator {
     }
 
     /// Advances the clock `count` ticks, settling after each. Stops at the
-    /// first tick that does not settle and returns its error. Otherwise
-    /// returns the last tick's warning, if a loop's `X` remains (ADR 0035).
-    pub fn tick(&mut self, count: u64) -> Option<Diagnostic> {
+    /// first tick that does not settle and returns its error alone. Otherwise
+    /// returns the last tick's warning, if a loop's `X` remains (ADR 0035),
+    /// then each bus in conflict at any tick (ADR 0044): as the last tick
+    /// found it if it lasts, else as first seen, with its tick.
+    pub fn tick(&mut self, count: u64) -> Vec<Diagnostic> {
         if self.clocks.is_empty() {
-            // Nothing changes: a loop that did not settle is settled at `X` (ADR 0035).
+            // Nothing changes: a loop that did not settle is settled at `X` (ADR 0035), and a conflict stands.
             self.time = self.time.saturating_add(count);
             // This only moves the waveform window along.
             self.record();
-            return self.standing().map(lift_one);
+            let standing = self.standing();
+            return lift(self.report(standing));
         }
-        let mut last = None;
+        let (mut last, mut seen) = (None, Vec::new());
         for _ in 0..count {
-            self.time = self.time.saturating_add(1);
-            let level = (self.time % 2) as u32;
-            for &p in &self.clocks {
-                self.prims[p as usize].state = level;
-            }
-            last = self.settle(self.clocks.clone());
+            last = self.tick_once();
             if last.as_ref().is_some_and(Diagnostic::is_error) {
-                break;
+                return lift(last.into_iter().collect());
+            }
+            self.note(&mut seen);
+        }
+        self.merged(last, seen)
+    }
+
+    /// One tick: the clock to its next level, and a settle.
+    fn tick_once(&mut self) -> Option<Diagnostic> {
+        self.time = self.time.saturating_add(1);
+        let level = (self.time % 2) as u32;
+        for &p in &self.clocks {
+            self.prims[p as usize].state = level;
+        }
+        self.settle(self.clocks.clone())
+    }
+
+    /// Adds the last settle's conflicts to `seen`, each bus once, with the tick it was first seen at.
+    fn note(&self, seen: &mut Vec<(u32, Diagnostic, u64)>) {
+        for (bus, diagnostic) in &self.conflicts {
+            if !seen.iter().any(|(b, ..)| b == bus) {
+                seen.push((*bus, diagnostic.clone(), self.time));
             }
         }
-        last.map(lift_one)
+    }
+
+    /// The report of a call that settled many times (ADR 0044 item 3): the last settle's warning, then every bus
+    /// seen in conflict, in resolver order, as the last settle found it if it lasts, else as first seen with its
+    /// tick. Lifted to top-level IDs.
+    fn merged(
+        &self,
+        last: Option<Diagnostic>,
+        mut seen: Vec<(u32, Diagnostic, u64)>,
+    ) -> Vec<Diagnostic> {
+        seen.sort_by_key(|(bus, ..)| *bus);
+        let buses = seen.into_iter().map(|(bus, mut first, time)| {
+            match self.conflicts.iter().find(|(b, _)| *b == bus) {
+                Some((_, now)) => now.clone(),
+                None => {
+                    first.message = format!("{} at tick {time}", first.message);
+                    first
+                }
+            }
+        });
+        lift(last.into_iter().chain(buses).collect())
     }
 
     /// Ticks as `tick` does until net `net` rises: it read a known 0 just before a tick
@@ -1479,11 +1560,11 @@ impl Simulator {
         let start = self.time;
         if self.clocks.is_empty() {
             // Nothing changes without a clock, so nothing can rise.
-            let diagnostic = self.tick(count);
+            let diagnostics = self.tick(count);
             return Until {
                 ticks: self.time - start,
                 rose: false,
-                diagnostic,
+                diagnostics,
             };
         }
         let level = |sim: &Simulator| {
@@ -1494,16 +1575,24 @@ impl Simulator {
             }
         };
         let mut was = level(self);
-        let mut diagnostic = None;
+        let (mut last, mut seen) = (None, Vec::new());
         for _ in 0..count {
-            diagnostic = self.tick(1);
+            last = self.tick_once();
             let now = level(self);
             let rose = was == V::default() && now.v & !now.u != 0;
-            if rose || diagnostic.as_ref().is_some_and(Diagnostic::is_error) {
+            if last.as_ref().is_some_and(Diagnostic::is_error) {
                 return Until {
                     ticks: self.time - start,
                     rose,
-                    diagnostic,
+                    diagnostics: lift(last.into_iter().collect()),
+                };
+            }
+            self.note(&mut seen);
+            if rose {
+                return Until {
+                    ticks: self.time - start,
+                    rose,
+                    diagnostics: self.merged(last, seen),
                 };
             }
             was = now;
@@ -1511,21 +1600,22 @@ impl Simulator {
         Until {
             ticks: self.time - start,
             rose: false,
-            diagnostic,
+            diagnostics: self.merged(last, seen),
         }
     }
 
     /// One clock cycle: ticks until the clock has risen once and is low again
     /// (2 ticks from low, 3 from high).
-    pub fn step_cycle(&mut self) -> Option<Diagnostic> {
+    pub fn step_cycle(&mut self) -> Vec<Diagnostic> {
         self.tick(if self.time.is_multiple_of(2) { 2 } else { 3 })
     }
 
     /// Flip-flops, the clock and time back to 0, switch values kept; then
     /// settles from all-zero nets as a load does.
-    pub fn reset(&mut self) -> Option<Diagnostic> {
+    pub fn reset(&mut self) -> Vec<Diagnostic> {
         self.time = 0;
         self.looping.clear();
+        self.conflicts.clear();
         self.nets.fill(0);
         self.unknown.fill(0);
         for trace in &mut self.traces {
@@ -1546,7 +1636,7 @@ impl Simulator {
                 _ => {}
             }
         }
-        self.settle_fresh().map(lift_one)
+        lift(self.settle_fresh())
     }
 
     /// Records `nets`, in this order: a net already watched keeps its record,
@@ -1647,10 +1737,69 @@ impl Simulator {
 
     /// Settles as `settle_nets` does, then records the watched nets: every
     /// settle goes through here, so the record holds every tick (ADR 0026).
+    /// Then looks for buses in conflict, unless the settle hit its limit
+    /// (ADR 0044): they are in `conflicts`, and `report` adds them.
     fn settle(&mut self, dirty: Vec<u32>) -> Option<Diagnostic> {
-        let unstable = self.settle_nets(dirty);
+        let report = self.settle_nets(dirty);
         self.record();
-        unstable
+        self.conflicts.clear();
+        if !self.resolvers.is_empty() && !report.as_ref().is_some_and(Diagnostic::is_error) {
+            self.find_conflicts();
+        }
+        report
+    }
+
+    /// A settle's report (ADR 0044 item 3): its error alone, else its warning that a loop's `X` remains, then each
+    /// bus in conflict, in resolver order. Not lifted.
+    fn report(&self, settled: Option<Diagnostic>) -> Vec<Diagnostic> {
+        if settled.as_ref().is_some_and(Diagnostic::is_error) {
+            return settled.into_iter().collect();
+        }
+        settled
+            .into_iter()
+            .chain(self.conflicts.iter().map(|(_, d)| d.clone()))
+            .collect()
+    }
+
+    /// Every resolver whose inputs drive a known 0 and a known 1 at one bit: one warning each, naming the buffers
+    /// with a known bit another contradicts, and the value each drives (ADR 0044 items 1 and 2).
+    fn find_conflicts(&mut self) {
+        for &r in &self.resolvers {
+            let prim = &self.prims[r as usize];
+            let (mut ones, mut zeros) = (0, 0);
+            for &net in &prim.inputs {
+                let value = self.get(net as usize);
+                ones |= value.v & !value.u;
+                zeros |= !value.v & !value.u & prim.mask;
+            }
+            let clash = ones & zeros;
+            if clash == 0 {
+                continue;
+            }
+            let width = prim.mask.count_ones();
+            let buffers: Vec<(String, String)> = prim
+                .inputs
+                .iter()
+                .filter(|&&net| !self.get(net as usize).u & clash != 0)
+                .map(|&net| {
+                    let id = self.ids[self.prims[net as usize - 1].part as usize].clone();
+                    (id, hex(self.get(net as usize), width))
+                })
+                .collect();
+            let named: Vec<String> = buffers
+                .iter()
+                .map(|(id, value)| format!("{id} ({value})"))
+                .collect();
+            let message = format!(
+                "tri-state buffers {} drive one bus at once; it reads X where they differ",
+                and_list(&named)
+            );
+            let mut ids: Vec<String> = buffers.into_iter().map(|(id, _)| id).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            let warning = Diagnostic::warning(Code::BusConflict, message, ids);
+            self.conflicts.push((r, warning));
+        }
     }
 
     /// Runs deltas until no net changes, bounded so oscillation cannot hang. A
@@ -1903,8 +2052,8 @@ mod tests {
     fn switches_and_led_follow_all_four_combinations() {
         let mut sim = load(&and_demo());
         for (a, b, led) in [(0, 0, 0), (0, 1, 0), (1, 0, 0), (1, 1, 1), (0, 1, 0)] {
-            assert_eq!(sim.set_input("a", a), Ok(None));
-            assert_eq!(sim.set_input("b", b), Ok(None));
+            assert_eq!(sim.set_input("a", a), Ok(vec![]));
+            assert_eq!(sim.set_input("b", b), Ok(vec![]));
             assert_eq!(value(&sim, "l", "in"), led, "a={a} b={b}");
             // Every wire carries its driver's value.
             assert_eq!(sim.nets()[sim.wire_nets()["w2"] as usize], led);
@@ -2013,15 +2162,26 @@ mod tests {
         // says so after every later settle.
         let net = sim.port_nets()["n"]["out"] as usize;
         assert_eq!((sim.nets()[net], sim.unknown()[net]), (1, 1));
-        let again = sim.set_input("s", 1).unwrap().expect("still unknown");
+        let again = sim
+            .set_input("s", 1)
+            .unwrap()
+            .into_iter()
+            .next()
+            .expect("still unknown");
         assert_eq!(
             (again.code, again.is_error(), again.ids),
             (Code::Unsettled, false, vec!["n".to_string()])
         );
-        assert_eq!(sim.tick(3).map(|d| d.code), Some(Code::Unsettled));
+        assert_eq!(
+            sim.tick(3).into_iter().map(|d| d.code).collect::<Vec<_>>(),
+            vec!(Code::Unsettled)
+        );
         assert_eq!(sim.time(), 3);
         // Reset settles from zero again, and the loop is found again.
-        assert_eq!(sim.reset().map(|d| d.code), Some(Code::Unstable));
+        assert_eq!(
+            sim.reset().into_iter().map(|d| d.code).collect::<Vec<_>>(),
+            vec!(Code::Unstable)
+        );
     }
 
     #[test]
@@ -2031,15 +2191,17 @@ mod tests {
             &[("en", "switch"), ("o", "nand"), ("t", "switch")],
             &[("en.out", "o.a"), ("o.out", "o.b")],
         ));
-        let unstable = |r: Result<Option<Diagnostic>, String>| r.unwrap().map(|d| d.code);
-        assert_eq!(unstable(sim.set_input("en", 1)), Some(Code::Unstable));
-        assert_eq!(unstable(sim.set_input("t", 1)), Some(Code::Unsettled));
+        let unstable = |r: Result<Vec<Diagnostic>, String>| {
+            r.unwrap().into_iter().map(|d| d.code).collect::<Vec<_>>()
+        };
+        assert_eq!(unstable(sim.set_input("en", 1)), vec![Code::Unstable]);
+        assert_eq!(unstable(sim.set_input("t", 1)), vec![Code::Unsettled]);
         // Disabling the loop settles it consistently: NAND(0, X) = 1, known again, and the warning goes.
-        assert_eq!(unstable(sim.set_input("en", 0)), None);
+        assert_eq!(unstable(sim.set_input("en", 0)), vec![]);
         assert_eq!(value(&sim, "o", "out"), 1);
         assert_eq!(value(&sim, "o", "b"), 1);
         assert_eq!(sim.unknown().iter().sum::<u32>(), 0);
-        assert_eq!(unstable(sim.set_input("t", 0)), None);
+        assert_eq!(unstable(sim.set_input("t", 0)), vec![]);
         // The next settle found nothing unknown, so the engine is back on its two-state path.
         assert!(!sim.murky);
     }
@@ -2053,7 +2215,7 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(warnings[0].code, Code::Unstable);
-        assert_eq!(sim.set_input("s", 1), Ok(None));
+        assert_eq!(sim.set_input("s", 1), Ok(vec![]));
         assert_eq!(value(&sim, "o", "out"), 0);
     }
 
@@ -2065,9 +2227,9 @@ mod tests {
             &[("s.out", "o.a"), ("o.out", "o.b")],
         ));
         assert_eq!(value(&sim, "o", "out"), 0);
-        assert_eq!(sim.set_input("s", 1), Ok(None));
+        assert_eq!(sim.set_input("s", 1), Ok(vec![]));
         assert_eq!(value(&sim, "o", "out"), 1);
-        assert_eq!(sim.set_input("s", 0), Ok(None));
+        assert_eq!(sim.set_input("s", 0), Ok(vec![]));
         assert_eq!(value(&sim, "o", "out"), 1);
     }
 
@@ -2338,14 +2500,38 @@ mod tests {
                 ("x2.out", "x2.b"),
             ],
         ));
-        let report = |r: Result<Option<Diagnostic>, String>| r.unwrap().map(|d| (d.code, d.ids));
-        let named = |code, id: &str| Some((code, vec![id.to_string()]));
+        let report = |r: Result<Vec<Diagnostic>, String>| {
+            r.unwrap()
+                .into_iter()
+                .map(|d| (d.code, d.ids))
+                .collect::<Vec<_>>()
+        };
+        let named = |code, id: &str| vec![(code, vec![id.to_string()])];
         assert_eq!(report(sim.set_input("e1", 1)), named(Code::Unstable, "x1"));
         assert_eq!(report(sim.set_input("e2", 1)), named(Code::Unstable, "x2"));
         // The second loop broken, the first is still X, and still warned about.
         assert_eq!(report(sim.set_input("e2", 0)), named(Code::Unsettled, "x1"));
-        assert_eq!(sim.tick(1).map(|d| d.ids), Some(vec!["x1".to_string()]));
-        assert_eq!(report(sim.set_input("e1", 0)), None);
+        assert_eq!(
+            sim.tick(1).into_iter().map(|d| d.ids).collect::<Vec<_>>(),
+            vec!(vec!["x1".to_string()])
+        );
+        assert_eq!(report(sim.set_input("e1", 0)), vec![]);
+    }
+
+    #[test]
+    fn a_value_is_written_as_the_readout_writes_it() {
+        // Upper-case hex; a digit with an unknown bit is X, one whose bits are all Z is Z (ADR 0044 item 2).
+        let hex = |v, u, width| hex(V { v, u }, width);
+        assert_eq!(hex(0x2c, 0, 8), "0x2C");
+        assert_eq!(hex(1, 0, 1), "0x1");
+        assert_eq!(hex(0x1f, 0x01, 8), "0x1X");
+        assert_eq!(hex(0x10, 0x0f, 8), "0x1Z");
+        assert_eq!(hex(0x10, 0x0e, 8), "0x1X", "some bits Z, one known: X");
+        assert_eq!(
+            hex(0, 0x10, 5),
+            "0xZ0",
+            "the top digit of 5 bits has one bit"
+        );
     }
 
     /// A small generator, the same on every machine.

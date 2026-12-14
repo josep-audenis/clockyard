@@ -88,7 +88,7 @@ fn eight_bit_counter() {
     assert_eq!(value(&sim, "out", "in"), 0);
     sim.set_input("count", 1).unwrap();
     for n in 1..=300u32 {
-        assert_eq!(sim.step_cycle(), None);
+        assert_eq!(sim.step_cycle(), vec![]);
         assert_eq!(value(&sim, "out", "in"), n % 256, "after {n} cycles");
     }
     sim.set_inputs(&[("count", 0), ("step", 3)]).unwrap();
@@ -110,7 +110,7 @@ fn devices() {
     sim.set_input("key", 0x41).unwrap();
     assert_eq!(value(&sim, "d1", "seg"), 0x66, "4");
     assert_eq!(value(&sim, "d0", "seg"), 0x06, "1");
-    assert_eq!(sim.step_cycle(), None, "settles");
+    assert_eq!(sim.step_cycle(), vec![], "settles");
     assert_eq!(sim.memory("scr").unwrap()[0x41], 0x41);
     // An unprintable code (an arrow, 0x80) is not drawn.
     sim.set_input("key", 0x80).unwrap();
