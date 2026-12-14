@@ -1081,7 +1081,7 @@ fn a_conflict_in_one_tick_of_many_is_reported_with_its_tick() {
     );
     // Lasting to the last tick: as that tick found it.
     assert_eq!(said(&sim.tick(3)), [(Code::BusConflict, TA_TB.to_string())]);
-    // tick_until carries the list the same way, here over ticks 10 to 13.
+    // tick_until carries the list the same way, here over ticks 11 to 14.
     sim.tick(1);
     let l = sim.port_nets()["ea"]["out"];
     let run = sim.tick_until(4, l);

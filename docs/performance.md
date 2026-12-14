@@ -822,9 +822,11 @@ fifteen times each, each run a median of five, on 2026-12-14 (a quieter session 
 | the check | 51,050 (45,615–54,209), −5.0% | 2 of 15 |
 
 The first version looked for the buses among every primitive at each settle and cost 7.6% (54,551 against 50,392,
-0 of 15). Listing the buses once, when the circuit is compiled, brought it to the 5% above. That is less than the
-runs' own spread (about 13%), so ADR 0044 item 5's condition for a cheaper check, losing most pairs by more than their
-spread, is not met, and the cost is recorded here. `tick` was restructured for every circuit; `counters-1k` and
+0 of 15). Listing the buses once, when the circuit is compiled, brought it to the 5% above. The cost is real, not
+noise: the branch lost 13 of 15 pairs. But it is less than the runs' own spread (about 13%), so ADR 0044 item 5's
+condition for a cheaper check, losing most pairs by more than their spread, is not met, and the cost is recorded here.
+A cheaper check, if one is wanted later: skip it when no resolver was evaluated in the settle. Both versions ran about
+three times faster than the step 2 table above, which was measured while other work ran. `tick` was restructured for every circuit; `counters-1k` and
 `cpu-1k`, nine alternating pairs each, moved by +1.7% and +0.1%, inside the noise.
 
 ## Earlier measurements
