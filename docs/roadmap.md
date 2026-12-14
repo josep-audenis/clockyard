@@ -75,7 +75,11 @@ is done, and with it increment 2: the `multiply` example, 13 × 11 by
 shifts and adds on all four registers, held natively to its 100 cycles
 and to 143 on `HEX` and `OUT`, and the target in Playwright: opened from
 the Examples list, it runs to its halt with `8F` on the digits. Next:
-increment 3, challenges 17 and 18.
+increment 3, challenges 17 and 18, designed in ADR 0046 (accepted): a
+register file of four `reg8`s read onto one bus through tri-state
+buffers, a mismatch that reports its width, and a program for Reference
+CPU 3 that writes the first n Fibonacci terms through a pointer, checked
+on a new `cpu3` bench. Five steps, the first the mismatch's width.
 
 ## Phase 0 — Foundation ✅
 
@@ -902,7 +906,7 @@ each bus whose enabled buffers disagree once settled, naming them with
 their values, kept through a run, at about 5% of `bus-1k`'s ticks.
 Increment 2, Reference CPU 3 (ADR 0045), is built: four registers on two
 tri-state read buses, its own instruction set and assembler, held to a
-model after every cycle, and the `multiply` example. Next: increment 3,
+model after every cycle, and the `multiply` example. Increment 3 is designed in ADR 0046:
 challenges 17 and 18.
 
 Rough edges still open, each by design (ADR 0040):

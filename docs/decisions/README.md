@@ -51,6 +51,7 @@ replacement.
 | [0043](0043-phase-8-plan.md) | Phase 8: a computer with registers | Accepted |
 | [0044](0044-bus-conflicts-named.md) | Bus conflicts named | Accepted |
 | [0045](0045-reference-cpu-3.md) | Reference CPU 3: an 8-bit CPU with four registers | Accepted |
+| [0046](0046-challenges-17-and-18.md) | Challenges 17 and 18: a register file on one bus, and a program that fills a table through a pointer | Accepted |
 
 ## Template
 
