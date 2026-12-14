@@ -1,6 +1,6 @@
 # 0045. Reference CPU 3: an 8-bit CPU with four registers
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-14
 - Depends on: ADR 0043 (the Phase 8 plan, increment 2); ADR 0044 (bus
   conflicts named, built); ADR 0019 (the reference CPU, its assembler and
