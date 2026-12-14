@@ -275,7 +275,7 @@ and asynchronous reset (asynchronous reset acts like a combinational input).
 
 | Control | Engine meaning |
 |---------|----------------|
-| Run / Pause | The worker ticks in slices, each 16 ms after the last finished: as many ticks as the speed calls for since then, in chunks of 64, starting no new chunk after 8 ms. Ticks that do not fit are dropped, so a circuit too heavy for the speed runs slower rather than catching up. A tick that is unstable pauses the run; the warning that a loop's `X` remains does not, nor (*ADR 0044*) a bus conflict |
+| Run / Pause | The worker ticks in slices, each 16 ms after the last finished: as many ticks as the speed calls for since then, in chunks of 64, starting no new chunk after 8 ms. Ticks that do not fit are dropped, so a circuit too heavy for the speed runs slower rather than catching up. A tick that is unstable pauses the run; the warning that a loop's `X` remains does not; nor (*ADR 0044*) does a bus conflict |
 | Run until | Run, stopping at the tick where a chosen LED's net rises: a known 0 just before the tick (after any switch change), and a bit at a known 1 after it, so an LED lit at the start must go dark first, and one that leaves `X` for 1 has not risen (`tick_until`, ADR 0019). Where it stops does not depend on how the run is split into slices |
 | Step | `step_cycle`: ticks until the clock has risen once and is low again (2 ticks from low, 3 from high) |
 | Reset | Flip-flops, RAM, the clock and time to 0, switch values (and push buttons, ADR 0038) and ROM kept; nets to 0, then pre-settle and settle as a load does |
@@ -611,8 +611,8 @@ so the editor can highlight the culprit. Neither category crashes the app.
   refused; a button driving a flip-flop's `clk` clocking it between ticks.
 - *ADR 0044:* two buffers that disagree are named with their values; two
   that agree, one disabled, and an unknown enable report nothing; one
-  select driving both enables, one through a NOT, reports nothing either
-  way; a conflict in one tick of many is reported by `tick` and
+  select driving both enables, one through a NOT, which overlap for a
+  delta, reports nothing either way; a conflict in one tick of many is reported by `tick` and
   `tick_until` with its tick; `tick` with no clock keeps a standing
   conflict; two buffers inside one instance are named by it with their
   paths; `unstable` comes alone; a load that starts in conflict reports
