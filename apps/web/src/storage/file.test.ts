@@ -5,7 +5,7 @@ import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "./file";
 
 const document: CircuitDocument = {
   format: "clockyard",
-  version: 13,
+  version: 14,
   metadata: { name: "AND demo", createdAt: "2026-11-06T12:00:00Z", modifiedAt: "2026-11-06T12:30:00Z" },
   circuit: {
     components: [
@@ -77,7 +77,7 @@ test("definition names are normalized like the editor does, and a blank one beco
 test.each([
   ["not JSON", () => parseDocument("{"), "not valid JSON"],
   ["another format", () => broken((doc) => Object.assign(doc, { format: "other" })), "not a Clockyard file"],
-  ["a newer version", () => broken((doc) => Object.assign(doc, { version: 14 })), "newer Clockyard"],
+  ["a newer version", () => broken((doc) => Object.assign(doc, { version: 15 })), "newer Clockyard"],
   ["an instance of a missing definition", () => broken((doc) => Object.assign(doc.circuit.components[2] ?? {}, { definition: "gone" })), "missing definition gone"],
   ["an ID with a slash", () => broken((_, c) => (c.id = "a/b")), 'must not contain "/"'],
   ["a definition ID used twice", () => broken((doc) => doc.definitions.push({ ...(doc.definitions[0] as Definition) })), "ID inv is used more than once"],
@@ -347,6 +347,22 @@ test("a version 12 file is migrated: only the version changes; a gate's input co
   Object.assign(two.circuit.components[1]?.props ?? {}, { inputCount: 2 });
   const read = parseDocument(JSON.stringify(two));
   expect(read.ok && read.document.circuit.components[1]?.props).toEqual({ width: 8 });
+});
+
+test("a version 13 file is migrated: only the version changes; a ROM's instruction set round-trips in 14 (ADR 0045)", () => {
+  const v13 = { ...document, version: 13 };
+  expect(parseDocument(JSON.stringify(v13))).toEqual({ ok: true, document });
+  const rom: CircuitComponent = { id: "p", kind: "rom", position: { x: 12, y: 0 }, rotation: 0, props: { width: 16, data: [0x100d], source: "LDI R0, 13", isa: "cpu3" } };
+  const third = { ...document, circuit: { ...document.circuit, components: [...document.circuit.components, rom] } };
+  expect(parseDocument(serializeDocument(third))).toEqual({ ok: true, document: third });
+});
+
+test.each([
+  ["an instruction set on a RAM", { kind: "ram", props: { isa: "cpu3" } }, "only ROMs take"],
+  ["an unknown instruction set", { kind: "rom", props: { width: 16, isa: "cpu4" } }, 'must be "cpu3" or absent'],
+  ["an empty instruction set", { kind: "rom", props: { width: 16, isa: "" } }, 'must be "cpu3" or absent'],
+])("refuses %s", (_, part, message) => {
+  expect(broken((__, c) => Object.assign(c, part))).toMatchObject({ ok: false, error: expect.stringContaining(message) });
 });
 
 test.each([

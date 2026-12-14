@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod cpu2;
+pub mod cpu3;
 
 use serde::Deserialize;
 use sim_core::description::{ComponentDesc, Connection, DefinitionDesc, JunctionDesc, PinDesc};

@@ -63,7 +63,10 @@ enables, one through a NOT, moves the bus with no warning. Increment
 on two tri-state read buses, its own instruction set, and a ROM that
 says which set it holds. Step 1 is done: the specification,
 `docs/reference-cpu-3.md`, marked as designed and not built, with the
-multiplication program and its words.
+multiplication program and its words. Step 2 is done: the assembler
+(`asm::cpu3`), the ROM's `isa` with format 14 and the program editor's
+instruction set choice, and a model of the CPU held to results worked
+out by hand.
 
 ## Phase 0 — Foundation ✅
 

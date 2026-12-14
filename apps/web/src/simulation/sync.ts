@@ -5,7 +5,7 @@ import { project } from "../editor/document";
 import { liveDefinitions, liveWatches, useEditor, type EditorState } from "../editor/store";
 import { startSimulation } from "./client";
 import { since, timed } from "../bench";
-import type { AsmError, Challenge, CircuitDescription, Command, Diagnostic, Report, Result, Stopped } from "./protocol";
+import type { AsmError, Challenge, CircuitDescription, Command, Diagnostic, Isa, Report, Result, Stopped } from "./protocol";
 
 // When the oldest inputs still unanswered were sent (a `performance.now()`), or -1.
 let inputsSent = -1;
@@ -141,20 +141,20 @@ function ask(command: (request: number) => Command): Promise<Result> {
 }
 
 /**
- * Assembles reference-CPU source in the worker (ADRs 0019, 0036): the ROM words and how many of them only Reference
- * CPU 2 runs, or every error with its line.
+ * Assembles reference-CPU source in the worker, in the set `isa` names (ADRs 0019, 0036, 0045): the ROM words and how
+ * many of them only Reference CPU 2 runs, or every error with its line.
  */
-export async function assemble(source: string): Promise<{ words: number[]; errors: AsmError[]; second: number }> {
-  const result = await ask((request) => ({ type: "assemble", request, source }));
+export async function assemble(source: string, isa?: Isa): Promise<{ words: number[]; errors: AsmError[]; second: number }> {
+  const result = await ask((request) => ({ type: "assemble", request, source, isa }));
   // A failure is an error with no line, so nothing is ever written from it.
   if (result.type === "assembled") return result;
   const message = result.type === "error" ? result.message : "no answer from the engine";
   return { words: [], errors: [{ line: 0, message: `Could not assemble: ${message}.` }], second: 0 };
 }
 
-/** ROM words as reference-CPU assembly, one line each; null if the engine cannot answer. */
-export async function disassemble(words: number[]): Promise<string[] | null> {
-  const result = await ask((request) => ({ type: "disassemble", request, words }));
+/** ROM words as reference-CPU assembly in the set `isa` names, one line each; null if the engine cannot answer. */
+export async function disassemble(words: number[], isa?: Isa): Promise<string[] | null> {
+  const result = await ask((request) => ({ type: "disassemble", request, words, isa }));
   return result.type === "disassembled" ? result.lines : null;
 }
 

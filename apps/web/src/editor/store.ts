@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { placementStacks, portAt, simplify, stacksJunction } from "../canvas/geometry";
 import { layoutOf, setDefinitionLayouts } from "../canvas/layout";
 import { forgetRoutes } from "../canvas/routing";
-import type { Endpoint } from "../simulation/protocol";
+import type { Endpoint, Isa } from "../simulation/protocol";
 import {
   contains,
   endOwner,
@@ -134,6 +134,11 @@ export type EditorState = {
   setColumns: (id: string, columns: number) => void;
   /** Sets a ROM's words as one edit, and its assembly source if given (ADRs 0018, 0019). Invalid words change nothing. */
   setData: (id: string, words: number[], source?: string) => void;
+  /**
+   * Sets the instruction set a ROM's program is in as one edit (ADR 0045); null is the first two reference CPUs'. The
+   * words and source stay as they are, and nothing reloads: the set is the editor's alone.
+   */
+  setIsa: (id: string, isa: Isa | null) => void;
   /**
    * Sets a splitter's or merger's field widths (lowest bits first) as one edit, which also
    * deletes the wires to field ports that no longer exist (ADR 0014). Invalid fields change nothing.
@@ -921,6 +926,15 @@ export const useEditor = create<EditorState>()((set, get) => ({
       const props = { ...part.props };
       if (code) props.binding = code;
       else delete props.binding;
+      return edit(state, { ...state.circuit, components: state.circuit.components.map((c) => (c === part ? { ...c, props } : c)) });
+    }),
+  setIsa: (id, isa) =>
+    set((state) => {
+      const part = state.circuit.components.find((c) => c.id === id);
+      if (part?.kind !== "rom" || (part.props.isa ?? null) === isa) return state;
+      const props = { ...part.props };
+      if (isa) props.isa = isa;
+      else delete props.isa;
       return edit(state, { ...state.circuit, components: state.circuit.components.map((c) => (c === part ? { ...c, props } : c)) });
     }),
   setInputs: (values) => set(({ inputs }) => ({ inputs: { ...inputs, ...values } })),
