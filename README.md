@@ -191,7 +191,7 @@ clockyard/
 | [Project brief](docs/brief.md) | Product vision and engineering instructions |
 | [Architecture](docs/architecture.md) | Components, boundaries, data flow |
 | [Simulation model](docs/simulation-model.md) | Signals, settling, clocks, determinism |
-| [Reference CPU](docs/reference-cpu.md) · [Reference CPU 2](docs/reference-cpu-2.md) | The bundled computers and their instruction sets |
+| [Reference CPU](docs/reference-cpu.md) · [Reference CPU 2](docs/reference-cpu-2.md) · [Reference CPU 3](docs/reference-cpu-3.md) | The bundled computers and their instruction sets |
 | [Roadmap](docs/roadmap.md) | Phases and acceptance criteria |
 | [Decisions](docs/decisions/) | Architecture decision records |
 

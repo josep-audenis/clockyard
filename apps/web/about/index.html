@@ -238,7 +238,7 @@
             <h3 id="l3">A computer</h3>
             <p class="layer-lede narrow">
               Clockyard ships an 8-bit reference CPU, built from the same parts you have and laid out in titled regions: choose one in the Notes panel and it is shown at full size. Select its ROM or RAM to read every word, hover a bus to read its value, and open a register or multiplexer to see the gates inside. The program editor marks the word at the ROM's address as you step. You can change it as you would your own circuit. Its tests run the circuit beside a model of its specification
-              and compare the two after every clock cycle. Reference CPU 2 adds bit operations, shifts, <code>JNZ</code>, and <code>CALL</code> and <code>RET</code> on a stack of its own.
+              and compare the two after every clock cycle. Reference CPU 2 adds bit operations, shifts, <code>JNZ</code>, and <code>CALL</code> and <code>RET</code> on a stack of its own. Reference CPU 3 has four registers in place of the accumulator, read onto two buses through tri-state buffers, and an instruction set of its own; its <i>Multiply</i> example multiplies two bytes by shifts and adds.
             </p>
             <dl class="specs">
               <div><dt>Data</dt><dd><span class="spec-value">8 bits</span>Accumulator <code>A</code> and output <code>OUT</code>; <code>Z</code> and <code>C</code> are 1-bit flags</dd></div>
