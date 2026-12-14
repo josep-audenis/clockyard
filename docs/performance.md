@@ -780,8 +780,9 @@ share of the nets would say. Both are far above what the 10,000 setting asks (20
 The `bus` family has one clock, a 3-bit ripple counter and a decoder of eight 3-input ANDs, then groups of eight 8-bit
 registers, each behind a tri-state buffer on its group's bus, and a ninth register reading the bus. Decoder line k
 enables register k of every group, so each bus changes driver every cycle and has one driver once settled. Odd
-registers invert each cycle and even ones hold 0, so two drivers at once would disagree; a test checks that a bus
-never reads `X`. At about 300 bytes a part, 50,000 parts would pass Import's 10 MB, so that size is held to 32,000
+registers invert each cycle and even ones hold 0, so the bus carries both `0x00` and `0xFF`. A test checks, each
+cycle, that exactly one decoder line is on, that it is a different line from the last cycle's, and that a bus never
+reads `X`; values alone would not catch two drivers, since two even registers agree. At about 300 bytes a part, 50,000 parts would pass Import's 10 MB, so that size is held to 32,000
 (9.2 MB).
 
 **Before the conflict check** (ADR 0044 step 2), natively: `examples/bench` on the three sizes, three runs in one
@@ -797,12 +798,12 @@ running:
 Three more runs of the committed 1,000-part files in the same session, for scale: `bus-1k` 14,000 to 15,400 ticks per
 second, `counters-1k` 87,000 to 97,000, `cpu-1k` 49,000 to 57,000. So a bus circuit ticks about six times slower than
 `counters` at about the same number of nets. Part of that is the two-word path every circuit with a tri-state buffer
-takes (ADR 0035), which was about a third slower when everything took it; more of the gap is in this circuit's own
+takes (ADR 0035), which was about a third slower when everything took it; probably more of the gap is in this circuit's own
 work (every register and every bus changes each cycle, and the counter's ripple passes through the decoder to 368
 enables). It is not looked into further here.
 
 **In the browser,** `bus-1k` alone through `bench/browser.bench.ts`, the same day: opens in 4.9 s, of which 3.7 s is
-routing (its 46 buses each join nine registers' wires) and 0.9 s drawing; a drag draws in 30 ms and syncs in 2.5 ms;
+routing (each of its 46 buses joins eight buffers' outputs to a register's input) and 0.9 s drawing; a drag draws in 30 ms and syncs in 2.5 ms;
 panning holds 60 fps; the clock runs at about 1,400 cycles per second at the 10,000 setting; the autosave takes 55 ms.
 It opens framed at 25% about the sheet's middle, so the drag takes a register there, not the counter at the top left.
 `benchmarks/browser-baseline.json` has no `bus` row yet: `bench-check.mjs` skips a circuit the baseline lacks, and a

@@ -123,7 +123,8 @@ function counters(n) {
  * About `n` parts (ADR 0044): one clock, a 3-bit ripple counter and a decoder of eight 3-input ANDs, then groups of
  * eight 8-bit registers, each behind a tri-state buffer on its group's bus, and a register reading the bus. Decoder
  * line k enables register k of every group, so each bus changes driver every cycle and, once settled, has one driver.
- * Odd registers invert each cycle and even ones hold 0, so two drivers at once would disagree and the bus read `X`.
+ * Odd registers invert each cycle and even ones hold 0, so the bus carries both values. Two even registers would
+ * agree, so the test counts enabled decoder lines rather than relying on `X`.
  */
 function bus(n) {
   const groups = Math.floor((n - 15) / 21);
