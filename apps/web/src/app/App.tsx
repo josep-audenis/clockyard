@@ -2357,6 +2357,8 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
     const room = 2 ** address;
     // A program in the other set says so, after its errors in this one (ADR 0045).
     const elsewhere = result.errors.length > 0 && (await assemble(draft, otherIsa(isa))).errors.length === 0;
+    // The set changed while the worker answered: this result is for the old one.
+    if (useEditor.getState().circuit.components.find((c) => c.id === part.id)?.props.isa !== isa) return;
     const problems =
       result.errors.length > 0
         ? [...result.errors, ...(elsewhere ? [{ line: 0, message: `This is ${ISA_NAMES[otherIsa(isa) ?? ""]} assembly: choose that instruction set.` }] : [])]

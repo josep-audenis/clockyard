@@ -211,7 +211,10 @@ number goes, every error reported with its line. What differs:
      second operand, not 5".
   4. **The value:** a number out of range, or a label that is not
      defined, as on the reference CPU.
-  5. `R0` to `R3` used as a label.
+
+  A label named `R0` to `R3` is reported as the reference CPU reports a
+  label defined twice: apart from the instruction on its line, which is
+  still checked.
 - **Disassembly** writes each word as the assembler would read it:
   mnemonics and registers in upper case, numbers and jump targets in
   decimal, one space after a comma (`LDI R0, 13`, `JNZ 4`). A

@@ -107,9 +107,11 @@ fn loads_set_z_from_the_value_and_keep_c_and_stores_change_no_flag() {
     // MOV sets Z too.
     let s = halted("LDI R0, 5\nMOV R1, R2\nHLT");
     assert_eq!((s.z, s.r[1]), (true, 0));
-    // A store keeps Z as the LDI before it left it.
-    let s = halted("LDI R0, 0\nST R0, 9\nHLT");
-    assert!(s.z);
+    // A store keeps Z and C as they were, whatever it stores.
+    let s = halted("LDI R0, 255\nADI R0, 1\nLDI R1, 7\nST R1, 9\nHLT");
+    assert_eq!((s.z, s.c, s.ram[9]), (false, true, 7));
+    let s = halted("LDI R1, 7\nLDI R0, 0\nST R1, 9\nHLT");
+    assert_eq!((s.z, s.ram[9]), (true, 7));
     let s = halted("LDI R0, 4\nLDI R1, 9\nSTR R0, [R1]\nLD R2, 9\nHLT");
     assert_eq!((s.ram[9], s.r[2], s.z), (4, 4, false));
 }
@@ -284,7 +286,8 @@ fn a_word_runs_as_the_assemblers_whatever_its_ignored_bits_hold() {
     // Pairs: the assembler's word, and one with only ignored bits set, from the page's list.
     let pairs = [
         (0x1C08, 0x1F08), // LDI ignores s
-        (0x4600, 0x46FF), // LDR ignores n
+        (0x4600, 0x46FF), // LDR ignores n: R2 points at 5, which holds 0x66; n would read KEY, 0x21
+        (0x5900, 0x59FF), // STR ignores n
         (0x6807, 0x6BF7), // SHL ignores s and bits 7-4
         (0x6801, 0x68F1), // a register operation ignores bits 7-4
         (0xC005, 0xCF05), // CALL ignores bits 11-8
@@ -296,6 +299,8 @@ fn a_word_runs_as_the_assemblers_whatever_its_ignored_bits_hold() {
     let run = |word: u16| {
         let mut model = Model::new(&[0x1007, 0x1403, 0x1805, 0x1C02, word, 0xF000]);
         model.state.ram[3] = 0x55;
+        model.state.ram[5] = 0x66;
+        model.key = 0x21;
         model.run(100);
         model.state
     };
