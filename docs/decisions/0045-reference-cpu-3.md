@@ -362,6 +362,11 @@ What there is to build on:
      sixteen `r`, `s` pairs, each register as a pointer to RAM and every
      device, the stack's corner cases, 200 random programs and the
      example's program. Corrupting one decoder wire fails them.
+   - **The sheet's program** reads `KEY` and writes `HEX` through `R1`
+     and `R2` holding their addresses (`LDR`, `STR`), not by `LD` and
+     `ST` to fixed addresses as the spec first had it, so the program
+     the sheet opens with uses two registers, both buses and the
+     address multiplexer; the spec's example is now this one.
    - **Speed:** at the 10,000 setting, the three CPUs in turn in one
      browser session, four rounds: medians of 10,013, 10,019 and 9,983
      cycles per second, 99.7% of the first CPU's. Natively about 367,000

@@ -787,8 +787,9 @@ the cycle counter 5 s apart after 2 s of running. All three held the setting: 9,
 first, 9,952 to 10,059 for the second, 9,868 to 10,009 for the third. Medians 10,013, 10,019 and 9,983: the third is
 99.7% of the first, where ADR 0045 item 6 asks for 95%.
 
-**Natively,** `examples/bench` on the three files, six runs, each a median of five, measured 2026-12-14: medians of
-about 781,000 ticks per second for the first CPU, 685,000 for the second (88%) and 367,000 for the third (47%). The
+**Natively,** `examples/bench` on the three files, six runs, each a median of five, measured again 2026-12-14 on the
+same machine, so the first two differ from the figures above: medians of about 781,000 ticks per second for the first
+CPU, 685,000 for the second (88%) and 367,000 for the third (47%). The
 third has 63% more nets than the first, and every settle of a circuit with a buffer takes the two-word path and checks
 its buses for conflicts (ADR 0044). It is still eighteen times what the 10,000 setting asks.
 

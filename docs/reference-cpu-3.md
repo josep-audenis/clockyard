@@ -244,13 +244,16 @@ loop:   LDR R2, [R1]
         HLT
 ```
 
-Example: show the key held on the digits and on `OUT`, for ever. The
-CPU's own sheet runs this program, so it can be watched and timed while
-it runs (ADR 0045 item 6).
+Example: show the key held on the digits and on `OUT`, for ever,
+through two registers that hold the devices' addresses. The CPU's own
+sheet runs this program, so it can be watched and timed while it runs
+(ADR 0045 item 6).
 
 ```
-loop:   LD R0, 0xFF     ; KEY
-        ST R0, 0xFC     ; HEX
+        LDI R1, 0xFF    ; KEY's address
+        LDI R2, 0xFC    ; HEX's address
+loop:   LDR R0, [R1]    ; the key held
+        STR R0, [R2]    ; on the digits
         OUT R0
         JMP loop
 ```

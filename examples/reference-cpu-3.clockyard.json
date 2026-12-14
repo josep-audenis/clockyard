@@ -5,7 +5,7 @@
     "name": "Reference CPU 3",
     "createdAt": "2026-12-14T12:00:00.000Z",
     "modifiedAt": "2026-12-14T12:00:00.000Z",
-    "notes": "Reference CPU 3 (docs/reference-cpu-3.md): four registers, R0 to R3, in place of the accumulator. An instruction names the register it writes (r) and a second one it reads (s). Register r drives bus A and register s bus B, each through a tri-state buffer that its decoder enables: exactly one buffer drives each bus.\n\nSet the speed to 1 kHz or more and press Run. Click the keyboard and hold a key: the program reads it through R1, which holds KEY's address, and writes it to the hex digits through R2, and to OUT.\n\nSelect the ROM to read the program; its instruction set is Reference CPU 3. The control ROM is addressed by the opcode, Z, C and four more bits: the register operation (bits 3-0) or the jump's condition (bits 11-8)."
+    "notes": "Reference CPU 3 (docs/reference-cpu-3.md): four registers, R0 to R3, in place of the accumulator. An instruction names the register it writes (r) and a second one it reads (s). Register r drives bus A and register s bus B, each through a tri-state buffer that its decoder enables: exactly one buffer drives each bus.\n\nSet the speed to 1 kHz or more and press Run. Click the keyboard and hold a key: the program reads it through R1, which holds KEY's address, and writes it to the hex digits through R2, and to OUT.\n\nSelect the ROM to read the program; its instruction set is Reference CPU 3. The control ROM is addressed by the opcode, Z, C, Execute and four more bits: the register operation (bits 3-0) or the jump's condition (bits 11-8). Its word is 0 outside Execute."
   },
   "circuit": {
     "components": [

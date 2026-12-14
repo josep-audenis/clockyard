@@ -43,7 +43,15 @@ fn read(sim: &Simulator) -> State {
     // Every net is known but a disabled buffer's own output, which drives nothing; the bus it feeds must be known.
     let drivers = sim.net_drivers();
     let buses = sim.bus_drivers();
-    let buffer = |n: usize| drivers[n].is_some_and(|d| d.starts_with("ta") || d.starts_with("tb"));
+    let buffer = |n: usize| {
+        drivers[n].is_some_and(|d| {
+            let id = d.split(['.', '/']).next().unwrap_or(d);
+            matches!(
+                id,
+                "ta0" | "ta1" | "ta2" | "ta3" | "tb0" | "tb1" | "tb2" | "tb3"
+            )
+        })
+    };
     let unknown: Vec<_> = (0..drivers.len())
         .filter(|&n| sim.unknown()[n] != 0 && !(buffer(n) && !buses.contains_key(&(n as u32))))
         .map(|n| (n, drivers[n]))
@@ -483,10 +491,30 @@ fn a_word_runs_as_the_assemblers_whatever_its_ignored_bits_hold() {
             "{other:04X}"
         );
     }
-    // Reserved: a register operation 9 to 15, a jump with condition 5 to 15, both as NOP.
-    for word in [0x6F09, 0x600F, 0xB5FF, 0xBF00] {
-        let (a, b) = (run(0x0000), run(word));
-        assert_eq!((a.r, a.z, a.c, a.pc), (b.r, b.z, b.c, b.pc), "{word:04X}");
+    // Reserved: a register operation 9 to 15, a jump with condition 5 to 15, both as NOP, with Z and C clear
+    // and with both set (LDI R0, 255; ADI R0, 1 gives 0 and a carry).
+    for prefix in [&[][..], &[0x10FF, 0x7001]] {
+        let run = |word: u16| {
+            let mut rom = vec![0x1C02];
+            rom.extend(prefix);
+            rom.extend([word, 0xF000]);
+            let mut run = Run::new(&rom);
+            run.run(100);
+            run.state.clone()
+        };
+        for word in [0x6F09, 0x600F, 0xB5FF, 0xBF00, 0xB510, 0xB810] {
+            let (a, b) = (run(0x0000), run(word));
+            assert_eq!(
+                (a.z, a.c),
+                (!prefix.is_empty(), !prefix.is_empty()),
+                "the flags the prefix leaves"
+            );
+            assert_eq!(
+                (a.r, a.z, a.c, a.pc),
+                (b.r, b.z, b.c, b.pc),
+                "{word:04X} after {prefix:04X?}"
+            );
+        }
     }
 }
 
@@ -600,7 +628,11 @@ fn random_programs_run_as_specified() {
         let io = if i % 4 == 3 { 0x00F0 } else { 0 };
         let program: Vec<u16> = (0..256)
             .map(|_| {
-                let word = (next() as u16 & window) | io;
+                let mut word = (next() as u16 & window) | io;
+                // Three HLTs in four become opcode 0, NOP with its other bits set, so programs run longer.
+                if word >> 12 == 0xF && next() % 4 != 0 {
+                    word &= 0x0FFF;
+                }
                 match (i % 3, next() % 4) {
                     (0, 0) => 0x4000 | word & 0x1FFF,
                     (0, 1 | 2) => 0x6000 | word & 0x0FFF,
@@ -608,20 +640,23 @@ fn random_programs_run_as_specified() {
                 }
             })
             .collect();
-        calls += program.iter().filter(|&&w| w >> 12 == 0xC).count();
-        pointers += program
-            .iter()
-            .filter(|&&w| matches!(w >> 12, 0x4 | 0x5))
-            .count();
         let mut run = Run::new(&program);
         for cycle in 1..=128usize {
             run.key = ((cycle as u64 / 3 + i).wrapping_mul(0x9E37_79B9) >> 8) as u8;
             run.cycle();
+            // Counted as executed: IR is loaded and the next cycle executes it.
+            if run.state.t && !run.state.h {
+                match run.state.ir >> 12 {
+                    0xC => calls += 1,
+                    0x4 | 0x5 => pointers += 1,
+                    _ => {}
+                }
+            }
         }
     }
     assert!(
-        calls > 1000 && pointers > 3000,
-        "{calls} CALLs, {pointers} LDR and STR"
+        calls > 400 && pointers > 1500,
+        "{calls} CALLs, {pointers} LDR and STR executed"
     );
 }
 
