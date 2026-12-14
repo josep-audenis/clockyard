@@ -137,6 +137,7 @@ by hand: change the script, run it, and commit both.
 |--------|--------|
 | `node scripts/reference-cpu.mjs` | `examples/reference-cpu.clockyard.json`, `examples/catch.clockyard.json` |
 | `node scripts/reference-cpu-2.mjs` | `examples/reference-cpu-2.clockyard.json`, `examples/catch-2.clockyard.json` |
+| `node scripts/reference-cpu-3.mjs` | `examples/reference-cpu-3.clockyard.json`, `examples/multiply.clockyard.json` |
 | `node scripts/challenges.mjs` | `challenges/`, but not its README: the challenges, their benches, solutions and starters |
 | `node scripts/benchmarks.mjs` | `benchmarks/*-1k.clockyard.json` (`--all` writes every size to the ignored `benchmarks/generated/`) |
 | `node scripts/licenses.mjs` | `apps/web/public/third-party-licenses.txt` |

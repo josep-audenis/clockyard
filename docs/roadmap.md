@@ -900,6 +900,10 @@ conflicts named, then Reference CPU 3, then challenges 17 and 18.
 Increment 1, bus conflicts named (ADR 0044), is built: a warning for
 each bus whose enabled buffers disagree once settled, naming them with
 their values, kept through a run, at about 5% of `bus-1k`'s ticks.
+Increment 2, Reference CPU 3 (ADR 0045), is built: four registers on two
+tri-state read buses, its own instruction set and assembler, held to a
+model after every cycle, and the `multiply` example. Next: increment 3,
+challenges 17 and 18.
 
 Rough edges still open, each by design (ADR 0040):
 

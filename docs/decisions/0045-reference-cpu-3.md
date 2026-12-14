@@ -384,6 +384,9 @@ What there is to build on:
    - **Playwright** opens it from the Examples list, runs it until
      Halted lights and reads cycle 100, `8F` on the two digits and 143
      on `OUT`. It is in the layout and wiring tests with the others.
+   - **`docs/simulation-model.md`** names no CPU, so it is unchanged;
+     the README, `examples/README.md`, `CONTRIBUTING.md`'s generated
+     files, the about page and the roadmap list the third CPU.
 
 ## Alternatives considered
 

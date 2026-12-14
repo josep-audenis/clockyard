@@ -5,7 +5,7 @@
     "name": "Multiply",
     "createdAt": "2026-12-14T12:00:00.000Z",
     "modifiedAt": "2026-12-14T12:00:00.000Z",
-    "notes": "Multiply, on Reference CPU 3 (docs/reference-cpu-3.md): 13 × 11 by shifts and adds, the product on the hex digits and OUT, then a halt. Press Run: it halts after 100 cycles with 8F (143).\n\nR0 holds the multiplicand, doubled each round; R1 the multiplier, halved each round, its low bit going to C; R2 the product; R3 the rounds left, 8 down to 0. Each round adds R0 to R2 when the bit was 1.\n\nStep it one instruction at a time (two cycles each) and watch R2 grow: 13, 39, 143. To multiply other numbers, select the ROM, change the first two LDIs and Assemble; a product over 255 shows its low byte."
+    "notes": "Multiply, on Reference CPU 3 (docs/reference-cpu-3.md): 13 × 11 by shifts and adds, the product on the hex digits and OUT, then a halt. Set the speed to 100 Hz or more, choose Run until Halted lights and press Run: it stops at cycle 100 with 8F (143).\n\nR0 holds the multiplicand, doubled each round; R1 the multiplier, halved each round, its low bit going to C; R2 the product; R3 the rounds left, 8 down to 0. Each round adds R0 to R2 when the bit was 1.\n\nRun until Fetch steps it one instruction at a time (two cycles each): watch R2 grow, 13, 39, 143. To multiply other numbers, select the ROM, change the first two LDIs and Assemble; a product over 255 shows its low byte."
   },
   "circuit": {
     "components": [
