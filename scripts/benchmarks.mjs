@@ -1,10 +1,11 @@
 // Benchmark circuits (ADR 0030), generated as project files so they scale with a parameter and stay in step with the
-// format. Five families, each at about 1,000, 10,000 and 50,000 parts:
+// format. Six families, each at about 1,000, 10,000 and 50,000 parts:
 //   chain     a line of NOT gates from one switch to one LED
 //   fanout    one switch driving many NOT gates, each with its LED
 //   adder     a ripple adder of full-adder instances, one bit per row
 //   counters  8-bit ripple counters of D flip-flops, all on one clock
 //   cpu       copies of the reference CPU as a component: 4, 34 and 160 copies
+//   bus       groups of 8-bit registers on shared buses, one enabled at a time by a counter and a decoder (ADR 0044)
 //
 //   node scripts/benchmarks.mjs           writes the 1,000-part sizes to benchmarks/ (committed)
 //   node scripts/benchmarks.mjs --all     writes every size to benchmarks/generated/ (ignored by git)
@@ -24,9 +25,10 @@ const wire = (id, from, to) => {
   };
   return { id, from: end(from), to: end(to) };
 };
-const document = (name, circuit, definitions = []) => ({
+// `bus` needs format 13 (the tri-state buffer, 3-input gates); the other families stay at 11, as committed.
+const document = (name, circuit, definitions = [], version = 11) => ({
   format: "clockyard",
-  version: 11,
+  version,
   metadata: {
     name,
     createdAt: "2026-11-16T12:00:00.000Z",
@@ -117,6 +119,53 @@ function counters(n) {
   return { components, wires };
 }
 
+/**
+ * About `n` parts (ADR 0044): one clock, a 3-bit ripple counter and a decoder of eight 3-input ANDs, then groups of
+ * eight 8-bit registers, each behind a tri-state buffer on its group's bus, and a register reading the bus. Decoder
+ * line k enables register k of every group, so each bus changes driver every cycle and, once settled, has one driver.
+ * Odd registers invert each cycle and even ones hold 0, so two drivers at once would disagree and the bus read `X`.
+ */
+function bus(n) {
+  const groups = Math.floor((n - 15) / 21);
+  const components = [part("clk", "clock", 0, 0)];
+  const wires = [];
+  // The counter as in `counters`: bit b's NOT gives its inverse to the decoder.
+  for (let b = 0; b < 3; b++) {
+    components.push(part(`q${b}`, "dff", 6 + b * 8, 0), part(`n${b}`, "not", 6 + b * 8, 5));
+    wires.push(
+      wire(`d${b}`, `n${b}.out`, `q${b}.d`),
+      wire(`f${b}`, `q${b}.q`, `n${b}.in`),
+      wire(`k${b}`, b === 0 ? "clk.out" : `q${b - 1}.q`, `q${b}.clk`),
+    );
+  }
+  for (let k = 0; k < 8; k++) {
+    components.push(part(`e${k}`, "and", 6 + k * 6, 12, { inputCount: 3 }));
+    ["a", "b", "c"].forEach((port, b) => wires.push(wire(`e${k}${port}`, (k >> b) & 1 ? `q${b}.q` : `n${b}.out`, `e${k}.${port}`)));
+  }
+  for (let g = 0; g < groups; g++) {
+    const [x0, y0] = [Math.floor(g / 25) * 110, 24 + (g % 25) * 14];
+    for (let k = 0; k < 8; k++) {
+      const [r, t, x] = [`g${g}r${k}`, `g${g}t${k}`, x0 + k * 12];
+      components.push(part(r, "dff", x, y0, { width: 8 }), part(t, "tri", x + 6, y0 + 6, { width: 8 }));
+      wires.push(
+        wire(`${r}k`, "clk.out", `${r}.clk`),
+        wire(`${t}i`, `${r}.q`, `${t}.in`),
+        wire(`${t}e`, `e${k}.out`, `${t}.en`),
+        wire(`${t}o`, `${t}.out`, `g${g}b.d`),
+      );
+      if (k % 2) {
+        components.push(part(`g${g}n${k}`, "not", x, y0 + 6, { width: 8 }));
+        wires.push(wire(`${r}d`, `g${g}n${k}.out`, `${r}.d`), wire(`${r}f`, `${r}.q`, `g${g}n${k}.in`));
+      } else {
+        wires.push(wire(`${r}d`, `${r}.q`, `${r}.d`));
+      }
+    }
+    components.push(part(`g${g}b`, "dff", x0 + 96, y0, { width: 8 }));
+    wires.push(wire(`g${g}bk`, "clk.out", `g${g}b.clk`));
+  }
+  return { components, wires };
+}
+
 /** `copies` instances of the reference CPU, made a component: its ROM, RAM, devices and clock run inside each. */
 function cpu(copies) {
   const reference = example("reference-cpu");
@@ -145,13 +194,15 @@ function build(family, size) {
     const { circuit, definitions } = adder(SIZES[size]);
     return document(name, circuit, definitions);
   }
+  // At about 300 bytes a part, 50,000 parts of bus would be 15 MB, past Import's 10 MB: that size is held to 32,000.
+  if (family === "bus") return document(name, bus(size === "50k" ? 32000 : SIZES[size]), [], 13);
   // 50,000 parts of counters, with three wires a bit, would pass Import's 10 MB limit (a finding of its own, in
   // docs/performance.md): that size is held to 44,000.
   const parts = family === "counters" && size === "50k" ? 44000 : SIZES[size];
   return document(name, { chain, fanout, counters }[family](parts));
 }
 
-const FAMILIES = ["chain", "fanout", "adder", "counters", "cpu"];
+const FAMILIES = ["chain", "fanout", "adder", "counters", "cpu", "bus"];
 const all = process.argv.includes("--all");
 const check = process.argv.includes("--check");
 const dir = all ? "benchmarks/generated" : "benchmarks";

@@ -20,6 +20,8 @@ const PLACES: Record<string, { drag: [number, number]; toggle?: [number, number]
   adder: { drag: [1, 7], toggle: [1, 1], switch: "Switch 2" },
   counters: { drag: [8, 2] },
   cpu: { drag: [1, 1] },
+  // Opens framed at 25% about its middle, so its top left is off screen: group 37's first register, mid-sheet.
+  bus: { drag: [112, 194] },
 };
 
 export type Row = {
