@@ -17,6 +17,7 @@ is written to `benchmarks/generated/` (not committed) by `node scripts/benchmark
 | `adder` | a ripple adder: per bit two switches, a full-adder instance and an LED | 1,000 / 10,000 / 50,000 parts |
 | `counters` | 8-bit ripple counters of D flip-flops on one clock | 1,000 / 10,000 / 44,000 parts |
 | `cpu` | copies of the reference CPU, made a component | 4 / 34 / 160 copies |
+| `bus` | 8-bit registers behind tri-state buffers on shared buses, one enabled at a time (ADR 0044) | 1,000 / 10,000 / 32,000 parts |
 
 "Parts" are the parts on the sheet. "Nets" in the tables below are the engine's nets: one per primitive that drives
 a value, once instances are expanded, plus ground. LEDs drive nothing, so `fanout` has about half as many nets as
@@ -773,6 +774,43 @@ per second for the first, 9,994 to 10,017 for the second. ADR 0036 item 6 asked 
 **Natively,** `examples/bench` run on the two files in turn, six times each: medians of about 709,000 ticks per
 second for the first CPU and 587,000 for the second, 83%. That is what the added parts cost, and about what their
 share of the nets would say. Both are far above what the 10,000 setting asks (20,000 ticks per second).
+
+## Buses (ADR 0044)
+
+The `bus` family has one clock, a 3-bit ripple counter and a decoder of eight 3-input ANDs, then groups of eight 8-bit
+registers, each behind a tri-state buffer on its group's bus, and a ninth register reading the bus. Decoder line k
+enables register k of every group, so each bus changes driver every cycle and has one driver once settled. Odd
+registers invert each cycle and even ones hold 0, so the bus carries both `0x00` and `0xFF`. A test checks, each
+cycle, that exactly one decoder line is on, that it is a different line from the last cycle's, and that a bus never
+reads `X`; values alone would not catch two drivers, since two even registers agree. At about 300 bytes a part, 50,000 parts would pass Import's 10 MB, so that size is held to 32,000
+(9.2 MB).
+
+**Before the conflict check** (ADR 0044 step 2), natively: `examples/bench` on the three sizes, three runs in one
+session, each a median of five. Measured 2026-12-14 on the Intel Core i7-13700H above, Rust 1.99.1, other work
+running:
+
+| Benchmark | Nets | Load, ms (span of the three medians) | Ticks per second (the three medians) |
+|---|---:|---:|---:|
+| bus-1k | 1028 | 13.3–16.0 | 14,259 / 18,067 / 18,123 |
+| bus-10k | 10466 | 139.7–155.6 | 1,577 / 1,755 / 1,706 |
+| bus-50k (32,000 parts) | 33522 | 473.4–525.6 | 466 / 429 / 431 |
+
+Three more runs of the committed 1,000-part files in the same session, for scale: `bus-1k` 14,000 to 15,400 ticks per
+second, `counters-1k` 87,000 to 97,000, `cpu-1k` 49,000 to 57,000. So a bus circuit ticks about six times slower than
+`counters` at about the same number of nets. Part of that is the two-word path every circuit with a tri-state buffer
+takes (ADR 0035), which was about a third slower when everything took it; probably more of the gap is in this circuit's own
+work (every register and every bus changes each cycle, and the counter's ripple passes through the decoder to 368
+enables). It is not looked into further here.
+
+**In the browser,** `bus-1k` alone through `bench/browser.bench.ts`, the same day: opens in 4.9 s, of which 3.7 s is
+routing (each of its 46 buses joins eight buffers' outputs to a register's input) and 0.9 s drawing; a drag draws in 30 ms and syncs in 2.5 ms;
+panning holds 60 fps; the clock runs at about 1,400 cycles per second at the 10,000 setting; the autosave takes 55 ms.
+It opens framed at 25% about the sheet's middle, so the drag takes a register there, not the counter at the top left.
+`benchmarks/browser-baseline.json` has no `bus` row yet: `bench-check.mjs` skips a circuit the baseline lacks, and a
+baseline is made from one whole `pnpm bench` run.
+
+Step 3 compares its check against this family in interleaved pairs, as the ADR 0035 section above does; this table is
+the record of where it starts, not that comparison.
 
 ## Earlier measurements
 

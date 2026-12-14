@@ -81,3 +81,35 @@ fn every_cpu_copy_runs_its_program_as_the_reference_cpu_does_alone() {
     // It moved: a CPU whose clock did not reach it would sit at one address.
     assert!(seen.len() > 1, "{seen:?}");
 }
+
+#[test]
+fn each_bus_has_one_driver_a_cycle_and_never_reads_unknown() {
+    let mut sim = load("bus");
+    let net = |sim: &Simulator, part: &str, port: &str| sim.port_nets()[part][port] as usize;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut lines = Vec::new();
+    for cycle in 0..16 {
+        assert_eq!(sim.tick(2), None);
+        let enabled: Vec<u32> = (0..8)
+            .filter(|k| value(&sim, &format!("e{k}"), "out") == 1)
+            .collect();
+        assert_eq!(enabled.len(), 1, "cycle {cycle}: {enabled:?}");
+        lines.extend(enabled);
+        for g in [0, 45] {
+            let bus = net(&sim, &format!("g{g}b"), "d");
+            assert_eq!(sim.unknown()[bus], 0, "group {g}, cycle {cycle}");
+            seen.insert(sim.nets()[bus]);
+        }
+    }
+    // The driver changes every cycle and every line takes its turn: a stuck counter would fail here.
+    assert!(lines.windows(2).all(|w| w[0] != w[1]), "{lines:?}");
+    assert_eq!(
+        lines
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        8
+    );
+    // Inverting and holding registers both drove it.
+    assert_eq!(seen, [0x00, 0xff].into());
+}
