@@ -19,6 +19,10 @@ runs the same here unless it holds a word with one of those opcodes, which
 the assembler never wrote for it. It also means Reference CPU 2 is not a
 solution to challenge 10, which checks that those opcodes do nothing.
 
+[Reference CPU 3](reference-cpu-3.md) (ADR 0045, designed) keeps this
+CPU's return stack and has four registers and an instruction set of its
+own.
+
 ## Machine
 
 Added to the reference CPU's:

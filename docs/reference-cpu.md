@@ -9,7 +9,9 @@ to change the instruction set.
 A second CPU, [Reference CPU 2](reference-cpu-2.md) (ADR 0036), is this
 one with eleven more instructions under
 the opcodes `0xD` and `0xF`, which do nothing here. This CPU stays as it
-is; that page says what differs.
+is; that page says what differs. A third, [Reference CPU 3](reference-cpu-3.md)
+(ADR 0045, designed), has four registers and an instruction set of its
+own.
 
 ## Machine
 
