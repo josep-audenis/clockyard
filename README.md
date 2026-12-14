@@ -68,8 +68,9 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
   open it on its own sheet and reuse it anywhere.
 - **Devices.** A keyboard, push buttons, seven-segment displays and a pixel
   screen, mapped into a CPU's memory.
-- **Two reference CPUs.** 8-bit machines built from Clockyard parts, each with
-  its own assembly language and an assembler in the ROM inspector.
+- **Three reference CPUs.** 8-bit machines built from Clockyard parts, each with
+  its own assembly language and an assembler in the ROM inspector; the third
+  has four registers on two tri-state buses.
 - **Games on real hardware.** Catch and Catch 2 run on the reference CPUs,
   through the simulated components.
 - **Waveforms.** Record signals over time and read any tick with a cursor.
@@ -111,7 +112,7 @@ pnpm dev
 ```
 
 `pnpm dev` builds the WASM engine and starts Vite at <http://localhost:5173>.
-Open **Learn → Examples** and pick anything from an AND gate to Catch 2.
+Open **Learn → Examples** and pick anything from an AND gate to Multiply.
 
 | Command | What it does |
 |---|---|
@@ -191,7 +192,7 @@ clockyard/
 | [Project brief](docs/brief.md) | Product vision and engineering instructions |
 | [Architecture](docs/architecture.md) | Components, boundaries, data flow |
 | [Simulation model](docs/simulation-model.md) | Signals, settling, clocks, determinism |
-| [Reference CPU](docs/reference-cpu.md) · [Reference CPU 2](docs/reference-cpu-2.md) | The bundled computers and their instruction sets |
+| [Reference CPU](docs/reference-cpu.md) · [Reference CPU 2](docs/reference-cpu-2.md) · [Reference CPU 3](docs/reference-cpu-3.md) | The bundled computers and their instruction sets |
 | [Roadmap](docs/roadmap.md) | Phases and acceptance criteria |
 | [Decisions](docs/decisions/) | Architecture decision records |
 

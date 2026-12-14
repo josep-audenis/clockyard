@@ -1734,6 +1734,23 @@ test("memory-mapped I/O demo: the shipped CPU program shows the key held on the 
   await expect(contents).not.toContainText(/0xFF[\s\S]*0xFF/); // byte 0x41 only
 });
 
+test("Multiply on Reference CPU 3 runs to its halt with 143, 0x8F, on the hex digits and OUT (ADR 0045)", async ({ page }) => {
+  await page.goto("/");
+  await openTab(page, "Learn");
+  await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Multiply" }).click();
+  await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue(/^Multiply, on Reference CPU 3/, BIG_EXAMPLE);
+  await expect(counter(page)).toHaveText("Cycle 0, clock low");
+  await page.getByLabel("Speed").selectOption("1000");
+  await page.getByLabel("Run until").selectOption({ label: "Until LED Halted lights" });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(readout(page, "LED Halted")).toHaveText("LED Halted: on", { timeout: 30_000 });
+  await expect(page.locator(".status-live")).toContainText("Stopped: LED Halted lit.");
+  await expect(counter(page)).toHaveText(/^Cycle 100,/);
+  await expect(readout(page, "Seven-segment High")).toHaveText("Seven-segment High: 127 (0x7F)"); // 8
+  await expect(readout(page, "Seven-segment Low")).toHaveText("Seven-segment Low: 113 (0x71)"); // F
+  await expect(readout(page, "LED Output")).toHaveText("LED Output: 143 (0x8F)");
+});
+
 test("game demo: in Catch the first block is caught, a miss halts the run, and an arrow held moves the paddle (ADR 0023)", async ({ page }) => {
   // The game runs in real time: about 3 s a block at full speed, three times that or more in a busy
   // headless browser. The checks are outcomes, not the moment a key lands, so only the budget is long.

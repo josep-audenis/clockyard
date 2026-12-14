@@ -623,5 +623,47 @@ const document = {
   definitions: [...blocks, register("reg4", "Register 4", 4)],
 };
 
+// Multiply (ADR 0045 item 7): the same sheet with docs/reference-cpu-3.md's "Multiply" program in its ROM.
+const multiplySource = [
+  "; 13 × 11 by shifts and adds: the product, modulo 256, on HEX and OUT.",
+  "        LDI R0, 13      ; multiplicand",
+  "        LDI R1, 11      ; multiplier",
+  "        LDI R2, 0       ; product",
+  "        LDI R3, 8       ; rounds left",
+  "loop:   SHR R1          ; the low bit goes to C",
+  "        JNC skip",
+  "        ADD R2, R0",
+  "skip:   SHL R0",
+  "        SBI R3, 1",
+  "        JNZ loop",
+  "        ST R2, 0xFC     ; HEX",
+  "        OUT R2",
+  "        HLT",
+  "",
+].join("\n");
+/** `multiplySource` as crates/asm assembles it, as the specification lists it; crates/sim-core/tests/cpu3.rs checks both. */
+const MULTIPLY = [0x100d, 0x140b, 0x1800, 0x1c08, 0x6408, 0xb407, 0x6801, 0x6007, 0x8c01, 0xb204, 0x38fc, 0xe800, 0xf000];
+const multiply = {
+  ...document,
+  metadata: {
+    name: "Multiply",
+    createdAt: "2026-12-14T12:00:00.000Z",
+    modifiedAt: "2026-12-14T12:00:00.000Z",
+    notes:
+      "Multiply, on Reference CPU 3 (docs/reference-cpu-3.md): 13 × 11 by shifts and adds, the product on the hex digits and OUT, then a halt. Set the speed to 100 Hz or more, choose Run until Halted lights and press Run: it stops at cycle 100 with 8F (143).\n\nR0 holds the multiplicand, doubled each round; R1 the multiplier, halved each round, its low bit going to C; R2 the product; R3 the rounds left, 8 down to 0. Each round adds R0 to R2 when the bit was 1.\n\nRun until Fetch steps it one instruction at a time (two cycles each): watch R2 grow, 13, 39, 143. To multiply other numbers, select the ROM, change the first two LDIs and Assemble; a product over 255 shows its low byte.",
+  },
+  circuit: {
+    ...sheet,
+    components: sheet.components.map((c) =>
+      c.id === "rom" ? { ...c, props: { ...c.props, data: MULTIPLY, source: multiplySource } } : c,
+    ),
+  },
+};
+
 if (import.meta.main === undefined) throw new Error("this script needs Node 22.18 or 24.2 or later");
-if (import.meta.main) emit("reference-cpu-3.mjs", [["reference-cpu-3", document]]);
+if (import.meta.main) {
+  emit("reference-cpu-3.mjs", [
+    ["reference-cpu-3", document],
+    ["multiply", multiply],
+  ]);
+}

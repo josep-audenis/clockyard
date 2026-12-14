@@ -9,7 +9,7 @@ import { parseDocument } from "./file";
 
 initSync({ module: readFileSync(new URL("../generated/sim-wasm/sim_wasm_bg.wasm", import.meta.url)) });
 
-const EXAMPLES = ["reference-cpu", "catch", "reference-cpu-2", "catch-2", "reference-cpu-3"];
+const EXAMPLES = ["reference-cpu", "catch", "reference-cpu-2", "catch-2", "reference-cpu-3", "multiply"];
 const FIXTURE = new URL("./fixtures/cpu-wiring.json", import.meta.url);
 
 /** The example's ports grouped by the net the engine puts them on, each group and the list sorted; and its diagnostics. */

@@ -660,9 +660,9 @@ fn random_programs_run_as_specified() {
     );
 }
 
-#[test]
-fn the_shipped_program_is_its_source_as_assembled_and_shows_the_key_held() {
-    let document: Value = serde_json::from_str(&example("reference-cpu-3")).expect("valid");
+/// An example's program ROM: its words, checked to be its source as assembled, in Reference CPU 3's set.
+fn shipped(name: &str) -> Vec<u16> {
+    let document: Value = serde_json::from_str(&example(name)).expect("valid");
     let rom = document["circuit"]["components"]
         .as_array()
         .expect("components")
@@ -678,6 +678,32 @@ fn the_shipped_program_is_its_source_as_assembled_and_shows_the_key_held() {
         .collect();
     assert_eq!(words, assemble(source));
     assert_eq!(rom["props"]["isa"], "cpu3");
+    words
+}
+
+#[test]
+fn multiply_halts_after_100_cycles_with_143_on_hex_and_out() {
+    let words = shipped("multiply");
+    // The words docs/reference-cpu-3.md lists.
+    assert_eq!(
+        words,
+        [
+            0x100D, 0x140B, 0x1800, 0x1C08, 0x6408, 0xB407, 0x6801, 0x6007, 0x8C01, 0xB204, 0x38FC,
+            0xE800, 0xF000
+        ]
+    );
+    let mut run = Run::new(&words);
+    assert_eq!(run.run(1_000), 100, "50 instructions, two cycles each");
+    let s = &run.state;
+    assert!(s.h);
+    assert_eq!((s.hex, s.out), (143, 143));
+    // R0 doubled eight times, so 0; R1 halved to 0; the product; no rounds left.
+    assert_eq!(s.r, [0, 0, 143, 0]);
+}
+
+#[test]
+fn the_shipped_program_is_its_source_as_assembled_and_shows_the_key_held() {
+    let words = shipped("reference-cpu-3");
     let mut run = Run::new(&words);
     for key in [0x41, 0x00, 0xE7] {
         run.key = key;

@@ -372,6 +372,22 @@ What there is to build on:
      cycles per second, 99.7% of the first CPU's. Natively about 367,000
      ticks per second, 47% of the first CPU's (`docs/performance.md`).
 
+   *As built (step 4):*
+   - **`examples/multiply.clockyard.json`** is the CPU's sheet with the
+     specification's program in its ROM, written by
+     `scripts/reference-cpu-3.mjs` beside the CPU's own file, as Catch 2
+     is beside Reference CPU 2; `--check` holds both.
+   - **The native test** checks that its words are its source as
+     assembled and the thirteen the specification lists, then runs it
+     on the circuit and the model together: it halts after 100 cycles
+     with 143 on `HEX` and `OUT` and `R0` to `R3` at 0, 0, 143 and 0.
+   - **Playwright** opens it from the Examples list, runs it until
+     Halted lights and reads cycle 100, `8F` on the two digits and 143
+     on `OUT`. It is in the layout and wiring tests with the others.
+   - **`docs/simulation-model.md`** names no CPU, so it is unchanged;
+     the README, `examples/README.md`, `CONTRIBUTING.md`'s generated
+     files, the about page and the roadmap list the third CPU.
+
 ## Alternatives considered
 
 - **Reference CPU 2 with registers added,** a superset again. Its

@@ -1,7 +1,7 @@
 # Reference CPU 3: specification
 
-Status: **built** (ADR 0045, accepted); the multiplication example
-comes next. The circuit, `examples/reference-cpu-3.clockyard.json`, is
+Status: **built** (ADR 0045, accepted), with the `multiply` example
+(see Multiply). The circuit, `examples/reference-cpu-3.clockyard.json`, is
 held to a model written from this page: native tests run the same
 programs on both, compare them after every clock cycle and check that
 each bus has exactly one driver (`crates/sim-core/tests/cpu3.rs`). The
@@ -260,8 +260,7 @@ loop:   LDR R0, [R1]    ; the key held
 
 ## Multiply
 
-The target of ADR 0045, shipped in the `multiply` example once the
-circuit exists: two bytes multiplied by shifts and adds, the product
+The target of ADR 0045, shipped in the `multiply` example: two bytes multiplied by shifts and adds, the product
 modulo 256 written to `HEX` and `OUT`, then a halt. Each round looks at
 the multiplier's low bit, adds the multiplicand to the product if it is
 1, then doubles the multiplicand and halves the multiplier. All four

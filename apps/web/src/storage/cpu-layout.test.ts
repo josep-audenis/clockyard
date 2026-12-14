@@ -16,7 +16,7 @@ const MIN_ZOOM = 0.25;
 type Box = { x0: number; y0: number; x1: number; y1: number };
 const within = (b: Box, r: Box) => b.x0 >= r.x0 && b.y0 >= r.y0 && b.x1 <= r.x1 && b.y1 <= r.y1;
 
-test.each(["reference-cpu", "catch", "reference-cpu-2", "catch-2", "reference-cpu-3"])("%s is laid out in regions that hold everything", (name) => {
+test.each(["reference-cpu", "catch", "reference-cpu-2", "catch-2", "reference-cpu-3", "multiply"])("%s is laid out in regions that hold everything", (name) => {
   const parsed = parseDocument(readFileSync(new URL(`../../../../examples/${name}.clockyard.json`, import.meta.url), "utf8"));
   if (!parsed.ok) throw new Error(parsed.error);
   const { circuit, definitions } = parsed.document;
