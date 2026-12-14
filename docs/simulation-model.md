@@ -560,7 +560,8 @@ certain edge loads known data, or Reset.
   alone, or its warnings (`unsettled`, then each `busConflict`). A load
   reports its first settle's error if it has one, else its last settle's
   warnings. `tick` stops at an error and otherwise returns the last
-  tick's warnings with the conflicts earlier ticks saw (above).
+  tick's warnings with the conflicts earlier ticks saw (above), and
+  `tick_until` carries that list in the field that held one report.
   `sim-wasm`'s load puts `unsettled` and `busConflict` in its runtime
   list beside `unstable`, so the next settle's report replaces them
   rather than doubling them.
