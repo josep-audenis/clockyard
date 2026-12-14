@@ -12,15 +12,16 @@ the machine, the instruction word, its thirteen instructions and their
 flags, the I/O, the timing, the status outputs and the assembly language
 (its Catch section is about the first CPU's own example).
 This page gives only what is added, and the one thing that differs.
-[Reference CPU 3](reference-cpu-3.md) (ADR 0045, designed) keeps this
-CPU's return stack and has four registers and an instruction set of its
-own.
 
 **What differs.** On the reference CPU, opcodes `0xD` and `0xF` do nothing.
 Here they are the new instructions. So a program for the reference CPU
 runs the same here unless it holds a word with one of those opcodes, which
 the assembler never wrote for it. It also means Reference CPU 2 is not a
 solution to challenge 10, which checks that those opcodes do nothing.
+
+[Reference CPU 3](reference-cpu-3.md) (ADR 0045, designed) keeps this
+CPU's return stack and has four registers and an instruction set of its
+own.
 
 ## Machine
 

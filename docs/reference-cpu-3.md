@@ -24,13 +24,14 @@ and programs for this one do not run there.
   `0xFE`, `SDATA` at `0xFD`, `HEX` at `0xFC`, `0xF0`–`0xFB` reading 0 and
   ignoring writes, and the screen and digits they drive. Every load and
   store here reaches them as `LDA` and `STA` do there, `LDR` and `STR`
-  included.
+  included, with the register stored where that page writes `A`
+  (`SPTR ← r`).
 - **The timing:** two clock cycles an instruction, fetch then execute,
   the halted state, and the instruction step, as the reference CPU's
   Timing section gives them. After reset and `2k` cycles, exactly `k`
   instructions have executed (fewer if one was `HLT`).
 - **The status outputs,** Fetch and Halted, as there.
-- **The return stack of Reference CPU 2:** `SP`, sixteen stack bytes,
+- **The return stack of Reference CPU 2:** a 4-bit `SP`, sixteen stack bytes,
   `CALL n` and `RET`, with every rule of that page's "Call and return":
   the `PC` pushed is the address after the `CALL`, `SP` wraps, and
   nothing checks it. The registers and flags pass through both.
@@ -104,8 +105,8 @@ modulo 256.
 | `0xB` | cond 3, `n` | `JC n` | if `C`: `PC ← n` | – | – |
 | `0xB` | cond 4, `n` | `JNC n` | if not `C`: `PC ← n` | – | – |
 | `0xB` | cond 5–15 | (reserved) | nothing, as `NOP`: never taken | – | – |
-| `0xC` | `n` | `CALL n` | push `PC`, then `PC ← n` | – | – |
-| `0xD` | – | `RET` | pop into `PC` | – | – |
+| `0xC` | `n` | `CALL n` | `STACK[SP] ← PC`, `SP ← SP + 1`, `PC ← n` | – | – |
+| `0xD` | – | `RET` | `SP ← SP − 1`, `PC ← STACK[SP]` | – | – |
 | `0xE` | `r` | `OUT r` | `OUT ← r` | – | – |
 | `0xF` | – | `HLT` | `H ← 1` | – | – |
 
@@ -118,6 +119,8 @@ modulo 256.
   `n`), unsigned, before the subtraction; else `C ← 0`. So `CMP r, r`
   and `SUB r, r` set both `Z` and `C`, and after `CPI r, n`, `JNC`
   jumps exactly when `r < n`.
+- **Several steps in a row** happen in that order: `CALL` writes
+  `STACK` at the old `SP`, `RET` reads it at the new one.
 - **`and`, `or`, `xor`** work on each of the eight bits.
 - **Two operands from one register:** with `r = s` both read the same
   value, as it was before the instruction. `ADD R1, R1` doubles `R1`;
@@ -166,22 +169,50 @@ numbers in decimal, `0x` hex or `0b` binary from 0 to 255, labels where a
 number goes, every error reported with its line. What differs:
 
 - **Registers** are written `R0` to `R3`, in any case (`r2` is `R2`).
-  In this set they are register names, never labels: `R1:` is an error.
-- **Operands** are separated by a comma, with or without spaces around
-  it. Each instruction takes the operands its row shows, in that order:
-  - a register: `MOV R0, R1`, `SHL R2`, `OUT R3`;
+  In this set they are register names, never labels: `R1:` and `r1:` are
+  errors. Only these four are reserved: `R4:` is an ordinary label.
+- **Operands** follow the mnemonic and are separated by commas, with or
+  without spaces around them. Each is the text between two commas (or the
+  mnemonic and a comma, or a comma and the line's end), spaces trimmed,
+  and none may be empty: `ADD R1,,R2`, `ADD ,R1` and `SHL R1,` are errors.
+  A label may touch its instruction as on the reference CPU:
+  `loop:LDR R1,[R2]`.
+- **An operand's kind** is decided by its text alone:
+  - `R0` to `R3`, in any case: a register;
+  - `[`, a register, `]`, with spaces allowed inside (`[ R1 ]`): a
+    register in brackets;
+  - anything else: a number or a label, as on the reference CPU. So
+    `R4` is a label, and `JMP R4` jumps to it if it is defined.
+- **Each instruction takes** the operands its row shows, in that order:
+  - a register: `SHL R2`, `OUT R3`;
+  - two registers: `MOV R0, R1`, `ADD R2, R0`, `CMP R1, R1`;
   - a register then a number or label: `LDI R0, 13`, `LD R1, 0xFF`,
     `ST R2, total`;
   - a register then a register in brackets: `LDR R1, [R2]`,
     `STR R0, [R3]`;
-  - a number or label alone: `JMP loop`, `CALL draw`;
+  - a number or label: `JMP loop`, `CALL draw`;
   - nothing: `NOP`, `RET`, `HLT`.
-- **Errors**, beside the reference CPU's: an operand of the wrong kind
-  (a number where a register goes, `ADD R1, 5`; a register where a
-  number goes, `JMP R1`; a register without brackets for `LDR` and
-  `STR`), with what the instruction takes; a missing comma; and `R0` to
-  `R3` used as a label.
-- **Disassembly** writes each word as the assembler would read it. A
+- **Errors**, beside the reference CPU's, each with its line. They are
+  checked in this order, and only the first for an instruction is given:
+  1. **The count:** too few or too many operands for the mnemonic, saying
+     how many it takes and of what kind: "LDI takes a register and a
+     number or label". `LDI 5`, `ADD R1 R2` (one operand, since there is
+     no comma) and `SHL R1, R2` are this error.
+  2. **The text of an operand:** empty, or brackets that are not a
+     register in brackets (`[R1`, `R1]`, `[5]`, `[loop]`, `[[R1]]`):
+     "[5] is not a register in brackets".
+  3. **The kind of an operand,** each in turn: a number or label where a
+     register goes (`ADD R1, 5`), a register where a number or label goes
+     (`JMP R1`), a register in brackets anywhere but the second operand of
+     `LDR` and `STR` (`LD R0, [R1]`, `MOV R0, [R1]`), or a register
+     without brackets there (`LDR R1, R2`): "ADD takes a register as its
+     second operand, not 5".
+  4. **The value:** a number out of range, or a label that is not
+     defined, as on the reference CPU.
+  5. `R0` to `R3` used as a label.
+- **Disassembly** writes each word as the assembler would read it:
+  mnemonics and registers in upper case, numbers and jump targets in
+  decimal, one space after a comma (`LDI R0, 13`, `JNZ 4`). A
   word the assembler would not write, one with bits set that its
   instruction ignores, is shown as its instruction with the raw word in
   a comment, `SHL R1 ; 0x6517`, and a reserved word as `NOP` with the
@@ -203,7 +234,7 @@ loop:   LDR R2, [R1]
         ADI R1, 1
         CPI R1, 8       ; Z once the pointer reaches 8
         JNZ loop
-        OUT R0
+        OUT R0          ; the sum, modulo 256
         HLT
 ```
 
