@@ -3074,7 +3074,8 @@ function StatusBar() {
   const details = useRef<HTMLDialogElement>(null);
   const detailsId = useId();
   const describe = (d: (typeof diagnostics)[number]) => {
-    const parts = components.filter((c) => d.ids.includes(c.id)).map((c) => partName(components, c));
+    // A bus conflict's message names its buffers, with their values, already (ADR 0044).
+    const parts = d.code === "busConflict" ? [] : components.filter((c) => d.ids.includes(c.id)).map((c) => partName(components, c));
     return `${PLAIN[d.code] ?? d.message}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
   };
   const problems: { text: string; count: number; ids: string[] }[] = [];

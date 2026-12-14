@@ -125,7 +125,10 @@ What the engine and the editor have today:
      item 3, before it sends them. It knows a bus by its message without
      the " at tick N" suffix: the message names every buffer by its path,
      so it is one per bus, where lifted IDs are not (two buses inside one
-     instance both lift to it).
+     instance both lift to it). (Amended in step 4: a conflict that
+     lasted to the end of one chunk comes from the engine without its
+     tick, so if it ends in a later chunk it carries that chunk's last
+     tick, the latest the worker knows it at, not the tick it came at.)
    - No new control. Pausing a run at a conflict is left out (see
      Alternatives).
 

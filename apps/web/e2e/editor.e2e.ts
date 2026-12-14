@@ -450,6 +450,90 @@ test("the shared bus example: one source enabled shows its value, both show X wh
   await expect(readout(page, "LED Bus")).toHaveText("LED Bus: 0xZZ");
 });
 
+test("two sources enabled on the shared bus are named in the problems dialog, selected together, and kept while running (ADR 0044)", async ({ page }) => {
+  await page.goto("/");
+  await openTab(page, "Learn");
+  await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Shared bus" }).click();
+  await expect(status(page)).toContainText("Settled");
+  const at = await grid(page);
+  const value = page.getByLabel("Value");
+  await click(page, at(2.5, 1)); // A
+  await expect(value).toBeFocused();
+  await value.fill("0x5A");
+  await value.press("Enter");
+  await click(page, at(1, 5)); // Enable A
+  await expect(readout(page, "LED Bus")).toHaveText("LED Bus: 90 (0x5A)");
+  await expect(status(page)).not.toContainText("warning");
+  // B is 0: both enabled, they disagree, and both are named with what they drive.
+  await click(page, at(1, 15)); // Enable B
+  const said = "tri-state buffers buffer-a (0x5A) and buffer-b (0x00) drive one bus at once; it reads X where they differ";
+  await expect(status(page)).toContainText("Settled, 1 warning");
+  await expect(status(page)).toContainText(said);
+  await page.getByRole("button", { name: "Details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Problems on this sheet" });
+  await expect(dialog.getByRole("listitem")).toHaveText([`${said}Select`]);
+  await dialog.getByRole("button", { name: "Select" }).click();
+  await expect(page.getByText("2 items selected.")).toBeVisible();
+  // A run with no clock settles nothing new: the conflict stands, and its warning stays.
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(status(page)).toContainText("Running");
+  await expect(status(page)).toContainText(said);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(status(page)).toContainText("Settled, 1 warning");
+  // One disabled: nothing to report.
+  await click(page, at(1, 15));
+  await expect(readout(page, "LED Bus")).toHaveText("LED Bus: 90 (0x5A)");
+  await expect(status(page)).not.toContainText("warning");
+});
+
+test("one select on both enables, one through a NOT, moves the bus between sources with no conflict (ADR 0044)", async ({ page }) => {
+  // S enables TA at once and TB through N, a delta later: the bus changes hands each flip, overlapping for a delta one way.
+  const part = (id: string, kind: string, x: number, y: number, label?: string) => ({ id, kind, position: { x, y }, rotation: 0, props: label ? { label } : {} });
+  const wire = (id: string, from: [string, string], to: [string, string]) => ({ id, from: { component: from[0], port: from[1] }, to: { component: to[0], port: to[1] } });
+  const bus = {
+    format: "clockyard",
+    version: 13,
+    metadata: { name: "A select", createdAt: "2026-12-14T10:00:00Z", modifiedAt: "2026-12-14T10:00:00Z" },
+    circuit: {
+      components: [
+        part("a", "switch", 0, 0, "A"),
+        part("b", "switch", 0, 10, "B"),
+        part("s", "switch", 0, 20, "S"),
+        part("n", "not", 6, 20),
+        part("ta", "tri", 8, 0),
+        part("tb", "tri", 8, 10),
+        part("l", "led", 20, 4, "Bus"),
+      ],
+      junctions: [],
+      wires: [
+        wire("w1", ["a", "out"], ["ta", "in"]),
+        wire("w2", ["b", "out"], ["tb", "in"]),
+        wire("w3", ["s", "out"], ["ta", "en"]),
+        wire("w4", ["s", "out"], ["n", "in"]),
+        wire("w5", ["n", "out"], ["tb", "en"]),
+        wire("w6", ["ta", "out"], ["l", "in"]),
+        wire("w7", ["tb", "out"], ["l", "in"]),
+      ],
+    },
+    definitions: [],
+  };
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Tri-state buffer", exact: true })).toBeVisible();
+  await page.locator('[data-testid="import-file"]').setInputFiles({ name: "select.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bus)) });
+  await expect(page.getByLabel("Project name")).toHaveValue("A select");
+  await expect(status(page)).toContainText("Settled");
+  await expect(readout(page, "LED Bus")).toHaveText("LED Bus: off");
+  const at = await grid(page);
+  await click(page, at(1, 1)); // A on; B stays off
+  await expect(readout(page, "LED Bus")).toHaveText("LED Bus: off");
+  for (const lit of ["on", "off", "on"]) {
+    await click(page, at(1, 21)); // S
+    await expect(readout(page, "LED Bus")).toHaveText(`LED Bus: ${lit}`);
+    await expect(status(page)).toContainText("Settled");
+    await expect(status(page)).not.toContainText("warning");
+  }
+});
+
 test("invalid and unstable circuits are reported and recover", async ({ page }) => {
   await page.goto("/");
   const at = await grid(page);
