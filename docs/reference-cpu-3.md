@@ -1,12 +1,13 @@
 # Reference CPU 3: specification
 
-Status: **designed; assembler and model built, circuit not yet** (ADR
-0045, accepted). The assembler (`crates/asm`, `cpu3`) and the program
-editor's instruction set choice are built, and a model written from this
-page (`crates/sim-core/tests/common/cpu3.rs`) is held to results worked
-out by hand. The circuit comes next, and native tests will hold it to the
-model after every clock cycle, as for the first two. Change this page
-first to change the instruction set.
+Status: **built** (ADR 0045, accepted); the multiplication example
+comes next. The circuit, `examples/reference-cpu-3.clockyard.json`, is
+held to a model written from this page: native tests run the same
+programs on both, compare them after every clock cycle and check that
+each bus has exactly one driver (`crates/sim-core/tests/cpu3.rs`). The
+assembler (`crates/asm`, `cpu3`) and the program editor's instruction
+set choice are built. Change this page first to change the instruction
+set.
 
 Reference CPU 3 is an 8-bit CPU with four registers in place of the
 accumulator, and an instruction set of its own. It keeps much of the

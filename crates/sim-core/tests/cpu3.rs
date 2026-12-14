@@ -1,15 +1,179 @@
 //! Reference CPU 3 (ADR 0045) against its specification, `docs/reference-cpu-3.md`.
 //!
-//! `Model` (`common/cpu3.rs`) is written from that page, apart from the first two CPUs' models. No
-//! circuit exists yet (ADR 0045 step 3), so these tests hold the model to results worked out by hand
-//! from the page; step 3 runs the same programs on the circuit too and compares them every cycle.
+//! `Model` (`common/cpu3.rs`) is written from that page, apart from the first two CPUs' models: it is the
+//! independent reference. Every test runs its program on the model and on
+//! `examples/reference-cpu-3.clockyard.json` together, one clock cycle at a time, and after every cycle
+//! compares what the sheet shows (its register LEDs, the phase, the stack and its pointer, the RAM and the
+//! devices) with the model's state. Each cycle also checks the buses: each has exactly one buffer enabled, and
+//! nothing on the sheet is unknown or in conflict. The results the tests assert were worked out by hand from
+//! the page.
 
 mod common;
 
 use common::cpu3::{Model, State};
+use common::{description, example, value};
+use serde_json::{Value, json};
+use sim_core::Simulator;
+
+/// The example with `program` in its ROM, loaded without warnings.
+fn cpu(program: &[u16]) -> Simulator {
+    let mut document: Value =
+        serde_json::from_str(&example("reference-cpu-3")).expect("valid project file");
+    let rom = document["circuit"]["components"]
+        .as_array_mut()
+        .expect("components")
+        .iter_mut()
+        .find(|c| c["id"] == "rom")
+        .expect("the program ROM");
+    rom["props"]["data"] = json!(program);
+    let (sim, warnings) =
+        Simulator::load(&description(&document.to_string())).expect("valid circuit");
+    assert_eq!(warnings, vec![], "the CPU loads without warnings");
+    sim
+}
+
+/// Seven-segment patterns of the hex digits (segment a on bit 0), as the first page shows them.
+const HEX_DIGITS: [u32; 16] = [
+    0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, 0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71,
+];
+
+/// What the sheet shows. Fetch must agree with T and H, the digits with HEX, each bus LED with the register its
+/// field names, and each decoder must enable exactly one buffer. No bit anywhere may be unknown.
+fn read(sim: &Simulator) -> State {
+    // Every net is known but a disabled buffer's own output, which drives nothing; the bus it feeds must be known.
+    let drivers = sim.net_drivers();
+    let buses = sim.bus_drivers();
+    let buffer = |n: usize| drivers[n].is_some_and(|d| d.starts_with("ta") || d.starts_with("tb"));
+    let unknown: Vec<_> = (0..drivers.len())
+        .filter(|&n| sim.unknown()[n] != 0 && !(buffer(n) && !buses.contains_key(&(n as u32))))
+        .map(|n| (n, drivers[n]))
+        .collect();
+    assert!(unknown.is_empty(), "every net is known: {unknown:?}");
+    assert_eq!(buses.len(), 2, "two buses");
+    let led = |id: &str| {
+        assert!(sim.port_nets().contains_key(id), "the sheet has {id}");
+        value(sim, id, "in")
+    };
+    let t = value(sim, "t/r", "q") == 1;
+    let h = led("haltled") == 1;
+    assert_eq!(led("fetchled") == 1, !t && !h, "Fetch = ¬T ∧ ¬H");
+    let hex = value(sim, "hex/r", "q");
+    let digits = (value(sim, "hexhigh", "seg"), value(sim, "hexlow", "seg"));
+    let shown = (
+        HEX_DIGITS[(hex >> 4) as usize],
+        HEX_DIGITS[(hex & 0xF) as usize],
+    );
+    assert_eq!(digits, shown, "the digits show HEX {hex:02X}");
+    let bytes = |id: &str| -> Vec<u8> {
+        let words = sim
+            .memory(id)
+            .unwrap_or_else(|| panic!("the sheet has {id}"));
+        words.iter().map(|&w| w as u8).collect()
+    };
+    let ir = led("irled") as u16;
+    let r: [u8; 4] = std::array::from_fn(|k| led(&format!("r{k}led")) as u8);
+    for (bus, decoder, field) in [
+        ("busaled", "da", ir >> 10 & 3),
+        ("busbled", "db", ir >> 8 & 3),
+    ] {
+        let lines: Vec<u32> = (0..4)
+            .map(|k| value(sim, &format!("{decoder}{k}"), "out"))
+            .collect();
+        let mut one = [0; 4];
+        one[usize::from(field)] = 1;
+        assert_eq!(lines, one, "{decoder}: one line, for field {field}");
+        assert_eq!(
+            led(bus) as u8,
+            r[usize::from(field)],
+            "{bus} carries R{field}"
+        );
+    }
+    State {
+        pc: led("pcled") as u8,
+        ir,
+        r,
+        out: led("outled") as u8,
+        z: led("zled") == 1,
+        c: led("cled") == 1,
+        t,
+        h,
+        sp: led("spled") as u8,
+        stack: bytes("stack").try_into().expect("16 stack bytes"),
+        ram: bytes("ram"),
+        sptr: value(sim, "sptr/r", "q") as u8,
+        hex: hex as u8,
+        screen: bytes("screen"),
+    }
+}
+
+/// The model and the circuit, run together: after reset and after every cycle they must agree.
+struct Run {
+    model: Model,
+    sim: Simulator,
+    cycles: usize,
+}
+
+impl std::ops::Deref for Run {
+    type Target = Model;
+    fn deref(&self) -> &Model {
+        &self.model
+    }
+}
+
+impl std::ops::DerefMut for Run {
+    fn deref_mut(&mut self) -> &mut Model {
+        &mut self.model
+    }
+}
+
+impl Run {
+    fn new(program: &[u16]) -> Run {
+        let run = Run {
+            model: Model::new(program),
+            sim: cpu(program),
+            cycles: 0,
+        };
+        assert_eq!(read(&run.sim), run.model.state, "after reset");
+        run
+    }
+
+    /// One clock cycle on both, with the model's key held on the keyboard. No diagnostic: a bus conflict would be one.
+    fn cycle(&mut self) {
+        self.cycles += 1;
+        self.sim
+            .set_input("key", u32::from(self.model.key))
+            .expect("the keyboard");
+        assert_eq!(self.sim.step_cycle(), vec![], "settles, no bus in conflict");
+        self.model.cycle();
+        assert_eq!(
+            read(&self.sim),
+            self.model.state,
+            "after cycle {}",
+            self.cycles
+        );
+    }
+
+    /// Runs until halted, at most `limit` cycles; the cycles it took. Three more follow a halt, where nothing may
+    /// change.
+    fn run(&mut self, limit: usize) -> usize {
+        let mut cycles = 0;
+        while !self.model.state.h && cycles < limit {
+            self.cycle();
+            cycles += 1;
+        }
+        if self.model.state.h {
+            let halted = self.model.state.clone();
+            for _ in 0..3 {
+                self.cycle();
+                assert_eq!(self.model.state, halted, "halted: nothing changes");
+            }
+        }
+        cycles
+    }
+}
 
 fn assemble(source: &str) -> Vec<u16> {
-    asm::cpu3::assemble(source).unwrap_or_else(|e| panic!("{e:?}"))
+    asm::cpu3::assemble(source).unwrap_or_else(|e| panic!("{source} assembles: {e:?}"))
 }
 
 /// The state once `source` has halted, within 10,000 cycles.
@@ -18,20 +182,29 @@ fn halted(source: &str) -> State {
 }
 
 fn halted_with(source: &str, key: u8) -> State {
-    let mut model = Model::new(&assemble(source));
-    model.key = key;
-    model.run(10_000);
-    assert!(model.state.h, "halts");
-    model.state
+    let mut run = Run::new(&assemble(source));
+    run.key = key;
+    run.run(10_000);
+    assert!(run.state.h, "{source} halts");
+    run.state.clone()
 }
 
 /// The state after `cycles` cycles of `words`.
 fn after(words: &[u16], cycles: usize) -> State {
-    let mut model = Model::new(words);
+    let mut run = Run::new(words);
     for _ in 0..cycles {
-        model.cycle();
+        run.cycle();
     }
-    model.state
+    run.state.clone()
+}
+
+/// Stores that put `bytes` at their addresses first, through R0.
+fn seeded(bytes: &[(u8, u8)], source: &str) -> String {
+    let stores: String = bytes
+        .iter()
+        .map(|(at, byte)| format!("LDI R0, {byte}\nST R0, {at}\n"))
+        .collect();
+    format!("{stores}{source}")
 }
 
 const MULTIPLY: &str = "        LDI R0, 13      ; multiplicand
@@ -51,9 +224,9 @@ skip:   SHL R0
 
 #[test]
 fn the_multiplication_halts_with_143_after_100_cycles() {
-    let mut model = Model::new(&assemble(MULTIPLY));
-    assert_eq!(model.run(1_000), 100);
-    let s = &model.state;
+    let mut run = Run::new(&assemble(MULTIPLY));
+    assert_eq!(run.run(1_000), 100);
+    let s = &run.state;
     assert_eq!((s.hex, s.out, s.r[2]), (143, 143, 143));
     // 13 shifted left eight times, 11 shifted right to 0, the count at 0.
     assert_eq!((s.r[0], s.r[1], s.r[3]), (0, 0, 0));
@@ -68,31 +241,29 @@ fn the_multiplication_halts_with_143_after_100_cycles() {
 
 #[test]
 fn the_sum_through_a_pointer_adds_the_eight_bytes() {
+    let table: Vec<(u8, u8)> = (0..8).zip([1, 2, 3, 4, 5, 6, 7, 200]).collect();
     let source = "LDI R0, 0\nLDI R1, 0\nloop: LDR R2, [R1]\nADD R0, R2\nADI R1, 1\nCPI R1, 8\nJNZ loop\nOUT R0\nHLT";
-    let mut model = Model::new(&assemble(source));
-    model.state.ram[..8].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 200]);
-    model.run(10_000);
+    let s = halted(&seeded(&table, source));
     // 228, modulo 256.
-    assert_eq!(model.state.out, 228);
-    assert_eq!(model.state.r[1], 8);
+    assert_eq!((s.out, s.r[1]), (228, 8));
 }
 
 #[test]
 fn the_key_loop_shows_the_key_held_on_hex_and_out() {
-    let mut model = Model::new(&assemble(
+    let mut run = Run::new(&assemble(
         "loop: LD R0, 0xFF\nST R0, 0xFC\nOUT R0\nJMP loop",
     ));
-    model.key = 0x41;
+    run.key = 0x41;
     for _ in 0..8 {
-        model.cycle();
+        run.cycle();
     }
-    assert_eq!((model.state.hex, model.state.out), (0x41, 0x41));
-    model.key = 0x82;
+    assert_eq!((run.state.hex, run.state.out), (0x41, 0x41));
+    run.key = 0x82;
     for _ in 0..8 {
-        model.cycle();
+        run.cycle();
     }
     assert_eq!(
-        (model.state.hex, model.state.out, model.state.pc),
+        (run.state.hex, run.state.out, run.state.pc),
         (0x82, 0x82, 0)
     );
 }
@@ -205,10 +376,8 @@ fn a_shift_moves_one_bit_and_puts_the_bit_it_drops_in_c() {
 fn two_operands_from_one_register_read_its_value_from_before() {
     assert_eq!(halted("LDI R1, 21\nADD R1, R1\nHLT").r[1], 42);
     // LDR R1, [R1] loads the byte R1 pointed at.
-    let mut model = Model::new(&assemble("LDI R1, 5\nLDR R1, [R1]\nHLT"));
-    model.state.ram[5] = 99;
-    model.run(100);
-    assert_eq!(model.state.r[1], 99);
+    let s = halted(&seeded(&[(5, 99)], "LDI R1, 5\nLDR R1, [R1]\nHLT"));
+    assert_eq!(s.r[1], 99);
     // STR R2, [R2] stores the pointer at itself.
     assert_eq!(halted("LDI R2, 7\nSTR R2, [R2]\nHLT").ram[7], 7);
 }
@@ -290,19 +459,21 @@ fn a_word_runs_as_the_assemblers_whatever_its_ignored_bits_hold() {
         (0x5900, 0x59FF), // STR ignores n
         (0x6807, 0x6BF7), // SHL ignores s and bits 7-4
         (0x6801, 0x68F1), // a register operation ignores bits 7-4
-        (0xC005, 0xCF05), // CALL ignores bits 11-8
+        (0xC009, 0xCF09), // CALL ignores bits 11-8
         (0xE800, 0xEBFF), // OUT ignores s and n
         (0xD000, 0xDFFF), // RET
         (0x0000, 0x0FFF), // NOP
     ];
-    // Registers and RAM seeded so each instruction has something to work on.
+    // RAM and registers set up so each instruction has something to work on: RAM[3] = 0x55, RAM[5] = 0x66,
+    // R0 to R3 = 7, 3, 5, 2; then the word, then HLT at 9.
     let run = |word: u16| {
-        let mut model = Model::new(&[0x1007, 0x1403, 0x1805, 0x1C02, word, 0xF000]);
-        model.state.ram[3] = 0x55;
-        model.state.ram[5] = 0x66;
-        model.key = 0x21;
-        model.run(100);
-        model.state
+        let program = [
+            0x1055, 0x3003, 0x1066, 0x3005, 0x1007, 0x1403, 0x1805, 0x1C02, word, 0xF000,
+        ];
+        let mut run = Run::new(&program);
+        run.key = 0x21;
+        run.run(100);
+        run.state.clone()
     };
     for (written, other) in pairs {
         let (a, b) = (run(written), run(other));
@@ -321,12 +492,164 @@ fn a_word_runs_as_the_assemblers_whatever_its_ignored_bits_hold() {
 
 #[test]
 fn a_halted_cpu_keeps_everything() {
-    let mut model = Model::new(&assemble("LDI R0, 3\nST R0, 0xFC\nHLT\nLDI R0, 9"));
-    model.run(100);
-    let halted = model.state.clone();
+    let mut run = Run::new(&assemble("LDI R0, 3\nST R0, 0xFC\nHLT\nLDI R0, 9"));
+    run.run(100);
+    let halted = run.state.clone();
     for _ in 0..10 {
-        model.cycle();
+        run.cycle();
     }
-    assert_eq!(model.state, halted);
+    assert_eq!(run.state, halted);
     assert!(!halted.t);
+}
+
+#[test]
+fn every_pair_of_registers_reads_and_writes_as_its_fields_say() {
+    // R0 to R3 hold 1, 2, 4, 8, and RAM[k] holds 0x10 + k: then MOV, ADD, CMP, LDR and STR on the pair (r, s),
+    // r = s included. Each register is r once in four and s once in four.
+    for r in 0..4 {
+        for s in 0..4 {
+            let source = format!(
+                "LDI R0, 1\nLDI R1, 2\nLDI R2, 4\nLDI R3, 8\nADD R{r}, R{s}\nCMP R{r}, R{s}\nMOV R{r}, R{s}\nSTR R{r}, [R{s}]\nLDR R{r}, [R{s}]\nOUT R{r}\nHLT"
+            );
+            let table: Vec<(u8, u8)> = (0..16).map(|k| (k, 0x10 + k)).collect();
+            let state = halted(&seeded(&table, &source));
+            // MOV left R{r} = R{s}'s value, v; STR wrote v at v; LDR read it back.
+            let v = [1u8, 2, 4, 8][s] * if r == s { 2 } else { 1 };
+            assert_eq!(
+                (state.out, state.ram[usize::from(v)]),
+                (v, v),
+                "r = {r}, s = {s}"
+            );
+        }
+    }
+}
+
+#[test]
+fn each_register_points_at_ram_and_at_every_device() {
+    for p in 0..4 {
+        let q = (p + 1) % 4;
+        // R{p} points; R{q} carries the value.
+        let source = format!(
+            "LDI R{p}, 0xFE\nLDI R{q}, 9\nSTR R{q}, [R{p}]\nLDI R{p}, 0xFD\nLDI R{q}, 0x81\nSTR R{q}, [R{p}]\nLDI R{p}, 0xFC\nLDI R{q}, 0x5A\nSTR R{q}, [R{p}]\nLDI R{p}, 0xFF\nLDR R{q}, [R{p}]\nOUT R{q}\nLDI R{p}, 0x30\nSTR R{q}, [R{p}]\nLDI R{p}, 0xFD\nLDR R{q}, [R{p}]\nHLT"
+        );
+        let state = halted_with(&source, 0x42);
+        assert_eq!(
+            (
+                state.sptr,
+                state.screen[9],
+                state.hex,
+                state.out,
+                state.ram[0x30],
+                state.r[q]
+            ),
+            (9, 0x81, 0x5A, 0x42, 0x42, 0x81),
+            "R{p}"
+        );
+    }
+}
+
+#[test]
+fn routines_nest_sixteen_deep_and_the_seventeenth_writes_over_the_oldest() {
+    let nest = |depth: usize| {
+        let mut source = String::from("CALL f0\nOUT R0\nHLT\n");
+        for i in 0..depth - 1 {
+            source += &format!("f{i}: CALL f{}\nRET\n", i + 1);
+        }
+        source + &format!("f{}: ADI R0, 1\nRET\n", depth - 1)
+    };
+    let state = halted(&nest(16));
+    assert_eq!((state.out, state.sp), (1, 0));
+    assert_eq!(state.stack[..3], [1, 4, 6]);
+    // Seventeen: the innermost call stores over the return to the top, so the program never gets back there.
+    let mut run = Run::new(&assemble(&nest(17)));
+    run.run(3_000);
+    assert!(!run.state.h);
+}
+
+#[test]
+fn a_call_at_the_last_address_stores_0_and_a_call_to_itself_stores_the_address_after_it() {
+    let mut rom = vec![0u16; 256];
+    rom[0] = 0xB0FF; // JMP 255
+    rom[255] = 0xC010; // CALL 16
+    rom[16] = 0xF000;
+    let mut run = Run::new(&rom);
+    run.run(100);
+    assert_eq!((run.state.stack[0], run.state.sp, run.state.pc), (0, 1, 17));
+    let mut run = Run::new(&assemble("NOP\nNOP\nhere: CALL here"));
+    run.run(200);
+    assert_eq!(run.state.stack, [3; 16]);
+}
+
+#[test]
+fn random_programs_run_as_specified() {
+    // xorshift64: a fixed seed, so every run checks the same programs.
+    let mut seed: u64 = 0x2545_F491_4F6C_DD1D;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let (mut calls, mut pointers) = (0, 0);
+    for i in 0..200u64 {
+        // 256 raw words, reserved encodings and ignored bits included. Operands: any value in even programs;
+        // 0x00-0x0F when i % 4 == 1, so stores, loads, jumps and calls meet near the start; 0xF0-0xFF when
+        // i % 4 == 3, so the devices are met often. One program in three is mostly register operations and loads
+        // and stores through a register, which random opcodes alone would meet one word in six.
+        let window = if i % 2 == 0 { 0xFFFF } else { 0xFF0F };
+        let io = if i % 4 == 3 { 0x00F0 } else { 0 };
+        let program: Vec<u16> = (0..256)
+            .map(|_| {
+                let word = (next() as u16 & window) | io;
+                match (i % 3, next() % 4) {
+                    (0, 0) => 0x4000 | word & 0x1FFF,
+                    (0, 1 | 2) => 0x6000 | word & 0x0FFF,
+                    _ => word,
+                }
+            })
+            .collect();
+        calls += program.iter().filter(|&&w| w >> 12 == 0xC).count();
+        pointers += program
+            .iter()
+            .filter(|&&w| matches!(w >> 12, 0x4 | 0x5))
+            .count();
+        let mut run = Run::new(&program);
+        for cycle in 1..=128usize {
+            run.key = ((cycle as u64 / 3 + i).wrapping_mul(0x9E37_79B9) >> 8) as u8;
+            run.cycle();
+        }
+    }
+    assert!(
+        calls > 1000 && pointers > 3000,
+        "{calls} CALLs, {pointers} LDR and STR"
+    );
+}
+
+#[test]
+fn the_shipped_program_is_its_source_as_assembled_and_shows_the_key_held() {
+    let document: Value = serde_json::from_str(&example("reference-cpu-3")).expect("valid");
+    let rom = document["circuit"]["components"]
+        .as_array()
+        .expect("components")
+        .iter()
+        .find(|c| c["id"] == "rom")
+        .expect("the program ROM");
+    let source = rom["props"]["source"].as_str().expect("its source");
+    let words: Vec<u16> = rom["props"]["data"]
+        .as_array()
+        .expect("its words")
+        .iter()
+        .map(|w| w.as_u64().expect("a word") as u16)
+        .collect();
+    assert_eq!(words, assemble(source));
+    assert_eq!(rom["props"]["isa"], "cpu3");
+    let mut run = Run::new(&words);
+    for key in [0x41, 0x00, 0xE7] {
+        run.key = key;
+        for _ in 0..16 {
+            run.cycle();
+        }
+        assert_eq!((run.state.hex, run.state.out), (key, key));
+    }
+    assert!(!run.state.h);
 }

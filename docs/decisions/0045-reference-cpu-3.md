@@ -333,6 +333,40 @@ What there is to build on:
      a register to the devices, every jump condition, the stack, words
      with ignored bits set, and the reserved encodings.
 
+   *As built (step 3):*
+   - **The control ROM** is addressed by the opcode, `sel`, `Z`, `C` and
+     Execute: 11 bits, 2,048 words of 19 lines. `sel` is bits 3–0 for
+     opcodes 0–7 and bits 11–8 for 8–F, chosen by bit 15 alone; a word
+     that uses neither is repeated over all sixteen. A jump's condition is
+     worked out in the ROM from `Z` and `C`, so no gate decides it. With
+     Execute in the address, the word is 0 outside the execute cycle, and
+     no line needs an AND with the phase: seven gates fewer than the
+     first CPU's way, and Reference CPU 2's `CALL` and `RET` gates go too.
+   - **`MOV` and `LDI`** take one path: `W` is the ALU's `B` (bus `B`, or
+     `n`), so `MOV` needs no input of its own on the write multiplexer.
+   - **The data address multiplexer** (`n`, or bus `B` for `LDR` and
+     `STR`) is in the ALU region, beside `B`, which takes the same two:
+     Memory and I/O then keeps the first CPU's wiring, with `addr` where
+     it had `n`.
+   - **Twelve regions,** not eight: the ADR's, with the registers split
+     into Registers (the four, their write enables and the eight buffers)
+     and Decoders (two 2-to-4 decoders of gates, each with its own split
+     of `IR`'s high byte), and Reference CPU 2's Logic unit and Shifts,
+     and Write and Z (`W`, and `Z` from an 8-input NOR). 134 parts.
+   - **Tests** (`crates/sim-core/tests/cpu3.rs`): every program runs on
+     the circuit and the model, compared after every cycle. Each cycle
+     also checks that each decoder enables exactly one buffer, that each
+     bus LED shows the register its field names, that no net but a
+     disabled buffer's own output is unknown, and that the cycle reports
+     no diagnostic, a bus conflict included. Added to step 2's: the
+     sixteen `r`, `s` pairs, each register as a pointer to RAM and every
+     device, the stack's corner cases, 200 random programs and the
+     example's program. Corrupting one decoder wire fails them.
+   - **Speed:** at the 10,000 setting, the three CPUs in turn in one
+     browser session, four rounds: medians of 10,013, 10,019 and 9,983
+     cycles per second, 99.7% of the first CPU's. Natively about 367,000
+     ticks per second, 47% of the first CPU's (`docs/performance.md`).
+
 ## Alternatives considered
 
 - **Reference CPU 2 with registers added,** a superset again. Its

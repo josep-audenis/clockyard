@@ -775,6 +775,23 @@ per second for the first, 9,994 to 10,017 for the second. ADR 0036 item 6 asked 
 second for the first CPU and 587,000 for the second, 83%. That is what the added parts cost, and about what their
 share of the nets would say. Both are far above what the 10,000 setting asks (20,000 ticks per second).
 
+## Reference CPU 3 (ADR 0045)
+
+Reference CPU 3 is 134 parts and 483 nets, with two buses of four tri-state buffers each, so it runs on the four-state
+path (ADR 0035). Each CPU ran an endless loop that reads the key: the first CPU's example program on the first two, as
+above, and Reference CPU 3's own example program, which reads `KEY` and writes `HEX` through two registers used as
+pointers.
+
+**In the browser,** at the 10,000 setting, the three were imported and run in turn in one session, four rounds, reading
+the cycle counter 5 s apart after 2 s of running. All three held the setting: 9,976 to 10,048 cycles per second for the
+first, 9,952 to 10,059 for the second, 9,868 to 10,009 for the third. Medians 10,013, 10,019 and 9,983: the third is
+99.7% of the first, where ADR 0045 item 6 asks for 95%.
+
+**Natively,** `examples/bench` on the three files, six runs, each a median of five, measured 2026-12-14: medians of
+about 781,000 ticks per second for the first CPU, 685,000 for the second (88%) and 367,000 for the third (47%). The
+third has 63% more nets than the first, and every settle of a circuit with a buffer takes the two-word path and checks
+its buses for conflicts (ADR 0044). It is still eighteen times what the 10,000 setting asks.
+
 ## Buses (ADR 0044)
 
 The `bus` family has one clock, a 3-bit ripple counter and a decoder of eight 3-input ANDs, then groups of eight 8-bit
