@@ -502,8 +502,10 @@ chunks of one frame) keeps, for each bus, a conflict seen at any settle
 of the call. A conflict that lasts to the call's last settle is
 reported as that settle found it; one that has ended is reported as it
 was first seen, with the tick it came at added to its message (" at
-tick 41"). That is the one case where a warning outlives what it
-reports: otherwise a conflict that lasts one clock phase of each
+tick 41"). That tick is the engine's virtual time (Clocks and virtual
+time, above), not a tick's place in the call, so the worker's chunks
+agree on it. Keeping an ended conflict is the one case where a warning
+outlives what it reports: otherwise a conflict that lasts one clock phase of each
 instruction would come and go between frames. An error still ends the
 call and comes alone.
 

@@ -102,7 +102,11 @@ What the engine and the editor have today:
      chunks of a frame keep, for each bus, a conflict seen at any settle
      of the call. One that lasts to the call's last settle is reported
      as that settle found it. One that has ended stays in the report as
-     it was first seen, with the tick it came at ("at tick 41"). This is the exception to "reported while it lasts": a
+     it was first seen, with the tick it came at ("at tick 41").
+     (Amended in step 1: that tick is the engine's virtual time, the
+     count of ticks `docs/simulation-model.md` defines, not a tick's
+     place in the call, so the worker's chunks agree on it.) This is the
+     exception to "reported while it lasts": a
      run ticks many times a frame, and a conflict that lasts one clock
      phase of each instruction would otherwise be missed.
    - `tick_until` carries the list in the field that held one report.
