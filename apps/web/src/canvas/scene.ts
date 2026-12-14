@@ -342,8 +342,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     placeView();
 
     const culprits = new Set(
-      // Errors, and the parts a loop left at X: its error gives way to a warning at the next settle (ADR 0035).
-      [...(loaded?.diagnostics ?? []), ...runtime].filter((d) => d.severity === "error" || d.code === "unsettled").flatMap((d) => d.ids),
+      // Errors, the parts a loop left at X (its error gives way to a warning at the next settle, ADR 0035), and the
+      // buffers of a bus in conflict (ADR 0044).
+      [...(loaded?.diagnostics ?? []), ...runtime]
+        .filter((d) => d.severity === "error" || d.code === "unsettled" || d.code === "busConflict")
+        .flatMap((d) => d.ids),
     );
     const selected = new Set(selection);
     // A value is shown only once the engine has reported on the current document.

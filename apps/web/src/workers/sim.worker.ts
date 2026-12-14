@@ -1,5 +1,6 @@
 import init, { assemble, check, disassemble, Engine } from "../generated/sim-wasm/sim_wasm.js";
 import type { Command, Diagnostic, Result, Stopped } from "../simulation/protocol";
+import { mergeChunks } from "../simulation/conflicts";
 import { notePresses } from "../simulation/presses";
 
 const reply = (result: Result, transfer: Transferable[] = []) => postMessage(result, { transfer });
@@ -79,7 +80,8 @@ function slice() {
   run.last = now;
   let ticks = Math.floor(run.owed);
   run.owed -= ticks;
-  let diagnostics: Diagnostic[] = [];
+  // Each chunk's report, merged before it is sent, so a bus in conflict in any chunk of the frame is named (ADR 0044).
+  const chunks: { diagnostics: Diagnostic[]; time: number }[] = [];
   const ran = ticks > 0 && hasCircuit;
   try {
     while (hasCircuit && ticks > 0 && performance.now() - now < BUDGET_MS) {
@@ -88,6 +90,7 @@ function slice() {
       // While the loaded circuit lacks the LED (an edit removed it, or the circuit has errors for now), the run goes on
       // plainly; it waits for the LED again as soon as a load has it, so the choice is never lost.
       const until = run.until && ports[run.until] ? run.until : null;
+      let diagnostics: Diagnostic[];
       if (until) {
         // Stops at the exact tick the LED lights, wherever the chunks fall (ADR 0019).
         const result = JSON.parse(engine.tick_until(count, until)) as { rose: boolean; diagnostics: Diagnostic[] };
@@ -99,6 +102,7 @@ function slice() {
       } else {
         diagnostics = JSON.parse(engine.tick(count)) as Diagnostic[];
       }
+      chunks.push({ diagnostics, time: engine.time() });
       // A loop that does not settle pauses the run (ADR 0017). The warning that its X remains does not (ADR 0035).
       if (diagnostics.some((d) => d.severity === "error")) {
         pause();
@@ -111,7 +115,7 @@ function slice() {
     reply({ type: "error", message: String(error), running: false });
     return;
   }
-  if (ran) state(diagnostics);
+  if (ran) state(mergeChunks(chunks));
   if (run) run.timer = setTimeout(slice, SLICE_MS);
 }
 

@@ -1797,7 +1797,10 @@ impl Simulator {
             let mut ids: Vec<String> = buffers.into_iter().map(|(id, _)| id).collect();
             ids.sort_unstable();
             ids.dedup();
-            let warning = Diagnostic::warning(Code::BusConflict, message, ids);
+            let warning = Diagnostic {
+                bus: Some(r),
+                ..Diagnostic::warning(Code::BusConflict, message, ids)
+            };
             self.conflicts.push((r, warning));
         }
     }

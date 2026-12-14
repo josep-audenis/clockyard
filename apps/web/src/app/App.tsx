@@ -48,7 +48,7 @@ import { withContents } from "../editor/blueprints";
 import { BINDING, bindingName } from "../editor/buttons";
 import { deleteRefusal, liveDefinitions, liveWatches, mainCircuit, MAX_WATCHES, useEditor } from "../editor/store";
 import { assemble, check, connectEngine, control, disassemble, readMemory, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
-import type { AsmError, Report } from "../simulation/protocol";
+import type { AsmError, Diagnostic, Report } from "../simulation/protocol";
 import { WAVE_STRIDE } from "../simulation/protocol";
 import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "../storage/file";
 import { benchOf, CHALLENGES, findChallenge, reportText, starterDocument, type ChallengeEntry } from "../storage/challenges";
@@ -2799,6 +2799,22 @@ function Readout() {
   );
 }
 
+/**
+ * A bus conflict in the sheet's words (ADR 0044): the engine names each buffer by its document ID, or its instance's
+ * ID and the path inside, which for a part placed in the editor is a UUID. Each is named as the sheet names that part.
+ */
+function conflictText(components: CircuitComponent[], d: Diagnostic): string {
+  let text = d.message.replace(/^tri-state buffers /, "");
+  for (const id of d.ids) {
+    const part = components.find((c) => c.id === id);
+    if (!part) continue;
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Only where a buffer is named: first, or after ", " or " and ", and before its value or its path.
+    text = text.replace(new RegExp(`(?<=^|, | and )${escaped}(?= \\(|/)`, "g"), () => partName(components, part));
+  }
+  return `${text}.`;
+}
+
 // Plain sentences for the status bar; the engine's messages name opaque IDs, which the canvas highlights instead.
 const PLAIN: Record<string, string> = {
   outputToOutput: "Outputs are wired together.",
@@ -3067,13 +3083,17 @@ function StatusBar() {
                     : ["Settled", "ok"];
   const first = errors[0] ?? unsettled ?? diagnostics[0];
   // Name the labelled parts involved; unlabelled ones are highlighted on the canvas.
-  const named = first
-    ? components.filter((c) => c.props.label && first.ids.includes(c.id)).map((c) => partName(components, c))
-    : [];
+  // A bus conflict names its buffers in its own sentence.
+  const named =
+    first && first.code !== "busConflict"
+      ? components.filter((c) => c.props.label && first.ids.includes(c.id)).map((c) => partName(components, c))
+      : [];
   // Every problem, in plain words: one row per distinct problem, with how often it occurs and the items it is about.
   const details = useRef<HTMLDialogElement>(null);
   const detailsId = useId();
   const describe = (d: (typeof diagnostics)[number]) => {
+    // A bus conflict names its buffers, with their values, in its own sentence (ADR 0044).
+    if (d.code === "busConflict") return conflictText(components, d);
     const parts = components.filter((c) => d.ids.includes(c.id)).map((c) => partName(components, c));
     return `${PLAIN[d.code] ?? d.message}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
   };
@@ -3100,7 +3120,7 @@ function StatusBar() {
             refusal ||
             why ||
           (first &&
-        `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${PLAIN[first.code] ?? first.message}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||
+        `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${first.code === "busConflict" ? conflictText(components, first) : (PLAIN[first.code] ?? first.message)}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||
           (clocked && !running && time > 0 && !empty ? "Clock paused." : null);
 
   // Said once, for what shows only on the canvas: time moved by Step or Reset, another sheet opened.

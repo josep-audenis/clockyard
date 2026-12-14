@@ -53,7 +53,13 @@ family, with its ticks per second before the check in
 conflict (`busConflict`), every settle reports a list, a call that
 settles many times keeps a conflict that ended with its tick, and
 `sim-wasm`'s load puts it in the runtime list; the check costs about 5%
-on `bus-1k`.
+on `bus-1k`. Step 4 is done, and with it increment 1: the worker merges
+a frame's chunks, the canvas highlights the buffers named, the problems
+dialog lists each conflict by its message, and the target in
+Playwright: on the *Shared bus* example both sources enabled are named,
+selected together and kept while running, and a select driving both
+enables, one through a NOT, moves the bus with no warning. Next is
+increment 2, Reference CPU 3, with its own ADR.
 
 ## Phase 0 — Foundation ✅
 
@@ -875,6 +881,9 @@ two biggest examples 15 s to open. The keyboard test's `?` dialog
 (ADR 0032) failed once and did not recur in 12 loaded runs. Phase 8,
 a computer with registers, is planned in ADR 0043 (accepted): bus
 conflicts named, then Reference CPU 3, then challenges 17 and 18.
+Increment 1, bus conflicts named (ADR 0044), is built: a warning for
+each bus whose enabled buffers disagree once settled, naming them with
+their values, kept through a run, at about 5% of `bus-1k`'s ticks.
 
 Rough edges still open, each by design (ADR 0040):
 

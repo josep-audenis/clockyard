@@ -405,6 +405,10 @@ pub struct Diagnostic {
     pub message: String,
     /// The document IDs it points at, for the editor to highlight.
     pub ids: Vec<String>,
+    /// For a `busConflict`, which bus: the same for one bus while the circuit stays loaded, whichever buffers disagree
+    /// and whatever they drive, so the editor can merge reports by bus as the engine does (ADR 0044).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bus: Option<u32>,
 }
 
 impl Diagnostic {
@@ -414,6 +418,7 @@ impl Diagnostic {
             code,
             message,
             ids,
+            bus: None,
         }
     }
 
@@ -428,6 +433,7 @@ impl Diagnostic {
             code,
             message,
             ids,
+            bus: None,
         }
     }
 }
