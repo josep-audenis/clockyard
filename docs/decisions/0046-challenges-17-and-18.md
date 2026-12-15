@@ -124,7 +124,7 @@ What exists to build on:
      the pointer. That is all four registers and the addressing mode the
      first two CPUs lack. A program for those CPUs could not write at an
      address held in a register at all. The terms wrap past 255 from the
-     twelfth, so `ADD`'s carry is met and ignored.
+     fourteenth, so `ADD`'s carry is met and ignored.
    - **The check cannot see a pointer.** A program can write all 32 terms
      with `ST` to fixed addresses and stop at n by comparing a count
      (about 4 words a term, 128 in all, which fits in the ROM). It passes.
@@ -276,13 +276,35 @@ What exists to build on:
      compares the cut CPU with the model after every cycle. It runs both
      examples' programs, three from the specification (a sum through a
      pointer; loads and stores through registers to `KEY`, `HEX`, `SPTR`
-     and `SDATA`; nested calls) and 40 random programs of 128 cycles.
+     and `SDATA`; two calls in a row) and 40 random programs of 128 cycles.
      Each cycle it checks that `bus_drivers` finds two buses, that each
      decoder enables one line, that each bus carries its register, that
      no step reports anything (so no bus conflict), and that every port
      is known except the buffers' outputs. Inside an instance
      `net_drivers` names only the instance, so the test finds nets by
      their ports.
+
+   *As built (step 4):*
+   - **The reference program** is not the loop of item 6. With all four
+     registers in use (two terms, the pointer, n) there is none left for
+     the `MOV` of a swap. So `R0` and `R1` take turns: each is written,
+     then moves two terms on with `ADD`. The loop is unrolled by two and
+     ends when `CMP R2, R3` finds the pointer at n. That is about five
+     instructions a term. `challenges.rs` holds the budget to twice the
+     model's count for 32 terms, rounded up to a hundred: 800 cycles.
+   - **The words** sit beside the source in `scripts/cpu-runs.mjs`. The
+     scripts have no assembler for Reference CPU 3, so `challenges.rs`
+     holds them to `asm::cpu3` and checks the ROM's `isa` is `cpu3`.
+     `program()` in `computer.mjs` now passes `isa` on.
+   - **Too few, tested from n = 2.** The reference with its count one
+     less fails the first run with n at least 2. With n = 1 its count
+     starts at 0, and it writes until the count wraps, which fails too
+     but for "too many". The test checks "too few" on the runs from 2.
+   - **Playwright:** challenge 18's starter and solution go through Check
+     now, beside 16's, rather than in step 5.
+   - **From step 3's review:** `cpu3.rs` no longer exempts the buffers'
+     `out` ports from the known check. Each is its bus's net, so every
+     port must read known.
 
 ## Alternatives considered
 

@@ -26,7 +26,8 @@ writes them, and `pnpm verify` fails if they are out of date.
 - `benches/cpu3`: the `program` bench round Reference CPU 3 (ADR 0046), its
   CPU cut from the example sheet's own parts, its register file, buses and
   stack inside it, and its slot's ROM set to Reference CPU 3's instruction
-  set, for challenge 18.
+  set, for challenge 18. Its solution, `solutions/18-table`, writes each
+  term through a pointer in `R2`; the expected bytes are the sequence itself.
 - `solutions/10-cpu`, `11-program` and `12-display` are those benches with
   the reference part in the slot: the reference CPU cut along its memory
   boundary, a program that sums 1 to the key, and the screen interface. A
@@ -63,6 +64,7 @@ holds the cut CPU and the display, on their benches, to the same model of
 | `15-stack` | `clk`, `push`, `pop`, `din[8]` → `top[8]`, `sp[4]`: 16 bytes pushed and popped | gates, dff, split, merge, ram (4-bit register and full adder provided) |
 | `16-drawing` | `addr[8]` → `word[16]`: a program for Reference CPU 2 that draws | rom (Reference CPU 2 provided on the bench) |
 | `17-register-file` | `clk`, `we`, `wsel[2]`, `rsel[2]`, `d[8]` → `q[8]`: four registers on one bus | gates, dff, split, merge, tri (8-bit register provided) |
+| `18-table` | `addr[8]` → `word[16]`: a program for Reference CPU 3 that writes Fibonacci terms through a pointer | rom (Reference CPU 3 provided on the bench) |
 
 A clocked challenge changes its data inputs with `clk` low, and nothing
 else in the step that raises `clk`, so every edge samples settled inputs.

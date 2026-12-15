@@ -750,24 +750,17 @@ fn bench(program: &[u16]) -> Simulator {
 }
 
 /// What the bench holds: the CPU's registers and stack inside the `cpu` instance, the bench's LEDs on its
-/// outputs, and the memories and device registers on the bench sheet. As on the sheet, each decoder enables
-/// one buffer, each bus carries the register its field names, and nothing is unknown but a disabled buffer's
-/// own output.
+/// outputs, and the memories and device registers on the bench sheet. Every port reads known, the buses
+/// included: a buffer's `out` port is its bus's net, not the buffer's own. As on the sheet, each decoder enables
+/// one buffer and each bus carries the register its field names.
 fn read_bench(sim: &Simulator) -> State {
-    // Every port reads a known value but a buffer's output: a port of the bus, checked below for its value. (Inside an instance a net's driver is named by the instance alone, so
-    // nets are found by their ports.)
+    // Inside an instance a net's driver is named by the instance alone, so nets are found by their ports.
     let buses = sim.bus_drivers();
-    let buffer = |id: &str| {
-        let id = id.strip_prefix("cpu/").unwrap_or(id);
-        id.len() == 3 && (id.starts_with("ta") || id.starts_with("tb"))
-    };
     let unknown: Vec<_> = sim
         .port_nets()
         .iter()
         .flat_map(|(id, ports)| ports.iter().map(move |(port, &net)| (id, port, net)))
-        .filter(|&(id, port, net)| {
-            sim.unknown()[net as usize] != 0 && !(buffer(id) && port == "out")
-        })
+        .filter(|&(_, _, net)| sim.unknown()[net as usize] != 0)
         .map(|(id, port, _)| format!("{id}.{port}"))
         .collect();
     assert!(unknown.is_empty(), "every net is known: {unknown:?}");

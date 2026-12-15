@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computers, program } from "./computer.mjs";
 import { register as pieceRegister } from "./cpu-pieces.mjs";
-import { cpuRuns, DIAGONAL, displayRuns, DRAW_CYCLES, drawRuns, programRuns, SUM } from "./cpu-runs.mjs";
+import { cpuRuns, DIAGONAL, displayRuns, DRAW_CYCLES, drawRuns, FIBONACCI, FIBONACCI_WORDS, programRuns, SUM, TABLE_CYCLES, tableRuns } from "./cpu-runs.mjs";
 import { assemble as assemble2 } from "./reference-cpu-2.mjs";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -926,6 +926,31 @@ const INSTRUCTIONS_2 = [
   "F8 CALL n: push PC, PC = n",
   "F9 RET: pop PC",
 ].join("\n");
+// Reference CPU 3's (docs/reference-cpu-3.md), for challenge 18: r and s name registers R0 to R3.
+const INSTRUCTIONS_3 = [
+  "0 NOP: nothing",
+  "1 LDI r, n: r = n",
+  "2 LD r, n: r = RAM[n]",
+  "3 ST r, n: RAM[n] = r",
+  "4 LDR r, [s]: r = RAM[s]",
+  "5 STR r, [s]: RAM[s] = r",
+  "6 register operations, op in bits 3-0:",
+  "  0 MOV r, s: r = s",
+  "  1 ADD r, s: r = r + s",
+  "  2 SUB r, s: r = r - s",
+  "  3, 4, 5 AND r, s / OR r, s / XOR r, s: r = r and, or, xor s",
+  "  6 CMP r, s: the flags of r - s, r kept",
+  "  7, 8 SHL r / SHR r: r shifted left or right one bit, C = the bit shifted out",
+  "7 ADI r, n: r = r + n",
+  "8 SBI r, n: r = r - n",
+  "9 CPI r, n: the flags of r - n, r kept",
+  "A ANI r, n: r = r and n",
+  "B JMP n / JZ n / JNZ n / JC n / JNC n: PC = n, always or if Z, not Z, C, not C",
+  "C CALL n: push PC, PC = n",
+  "D RET: pop PC",
+  "E OUT r: out = r",
+  "F HLT: halt",
+].join("\n");
 const benchChallenges = [
   {
     file: "10-cpu",
@@ -998,6 +1023,29 @@ const benchChallenges = [
     ].join("\n\n"),
     parts: ["rom"],
     runs: drawRuns,
+  },
+  {
+    file: "18-table",
+    slot: "cpu3",
+    title: "Table",
+    // The reference: the last two terms in R0 and R1, written in turn through the pointer in R2.
+    reference: program(FIBONACCI_WORDS, FIBONACCI, "cpu3"),
+    text: [
+      "Write a program for Reference CPU 3 that fills a table. It reads a number n from 1 to 32 at address 0xFF and writes the first n terms of the Fibonacci sequence, modulo 256, " +
+        `at RAM 0 to n - 1, then halts within ${TABLE_CYCLES.toLocaleString("en")} clock cycles. RAM[0] and RAM[1] are 1, and each term after is the sum of the two before it: ` +
+        "1, 1, 2, 3, 5, 8, 13, ... 233, then 121, as 377 wraps past 255. The check reads RAM 0 to 47: the terms, then zeros.",
+      "Keep the address of the next term in a register and write through it with STR. The check reads only RAM and whether the CPU halted, so it cannot see the pointer: " +
+        "a program that writes each term with ST to a fixed address and stops at n passes too.",
+      "Open Program, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 3's instruction set, so Assemble reads that language.",
+      `The instructions, by opcode:\n${INSTRUCTIONS_3}`,
+      "r and s are registers, R0 to R3, and n is a number, such as 16 or 0xFF: LDR R0, [R1] loads the byte R1 points at. RAM[n] is a byte of memory you can use, for n from 0 to 0xEF; " +
+        "every byte and register starts at 0, and so do Z and C. Additions and subtractions wrap. Every instruction that writes a register sets Z when the value is 0, else clears it. " +
+        "ADD, ADI, SUB, SBI, CMP, CPI, SHL and SHR write C: 1 when an addition carries, or when a subtraction or comparison borrows nothing (r at least the other); the bit shifted out for a shift. " +
+        "Every other instruction keeps C. CALL and RET keep the registers and flags; the return addresses go on a stack of their own, 16 deep.",
+      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program fill RAM.",
+    ].join("\n\n"),
+    parts: ["rom"],
+    runs: tableRuns,
   },
 ];
 for (const c of benchChallenges) {

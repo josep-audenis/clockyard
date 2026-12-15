@@ -575,4 +575,4 @@ export const computers = {
   cpu3: { sheet: benchSheet("cpu3"), reference: null, empty: plain(programDefinition([], undefined, "cpu3")), given: [], owned: [benchCpu3, ...benchBlocks, benchReg4] },
 };
 /** The `program` component with `data` in its ROM, and `source` as the program editor shows it. */
-export const program = (data, source) => plain(programDefinition(data, source));
+export const program = (data, source, isa) => plain(programDefinition(data, source, isa));

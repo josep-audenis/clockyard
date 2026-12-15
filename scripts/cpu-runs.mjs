@@ -274,3 +274,57 @@ export const drawRuns = [1, 2, 7, 8, 16].map((n) => {
     ],
   };
 });
+
+// Challenge 18 (ADR 0046): a program for Reference CPU 3 that writes the first n Fibonacci terms, modulo 256, at
+// RAM 0 to n - 1, n from the key. The expected bytes are the sequence itself, not a model's run. There is no
+// assembler for Reference CPU 3 in these scripts: the words beside the source are crates/asm's, and
+// crates/sim-core/tests/challenges.rs holds them to it and runs them on Reference CPU 3's model.
+export const FIBONACCI = [
+  "; Writes the first n Fibonacci terms, modulo 256, at RAM 0 to n - 1, n from 1 to 32 at KEY, then halts.",
+  "; R0 and R1 hold the next two terms, each in turn two terms on; R2 points where the next goes; R3 is n.",
+  "",
+  "        LDI R3, 0xFF",
+  "        LDR R3, [R3]    ; KEY: how many terms",
+  "        LDI R0, 1",
+  "        LDI R1, 1",
+  "        LDI R2, 0",
+  "loop:   STR R0, [R2]",
+  "        ADI R2, 1",
+  "        CMP R2, R3      ; all n written?",
+  "        JZ done",
+  "        ADD R0, R1      ; R0 two terms on",
+  "        STR R1, [R2]",
+  "        ADI R2, 1",
+  "        CMP R2, R3",
+  "        JZ done",
+  "        ADD R1, R0      ; R1 two terms on",
+  "        JMP loop",
+  "done:   HLT",
+].join("\n");
+export const FIBONACCI_WORDS = [
+  0x1cff, 0x4f00, 0x1001, 0x1401, 0x1800, 0x5200, 0x7801, 0x6b06, 0xb110, 0x6101, 0x5600, 0x7801, 0x6b06, 0xb110, 0x6401,
+  0xb005, 0xf000,
+];
+
+/** Cycles a run allows: twice the reference program's count for 32 terms, rounded up to a hundred, as for 16. */
+export const TABLE_CYCLES = 800;
+
+/** RAM 0 to 47 once the first `n` terms are written: the terms, then zeros. */
+export function terms(n) {
+  const bytes = Array(48).fill(0);
+  for (let k = 0; k < n; k++) bytes[k] = k < 2 ? 1 : (bytes[k - 1] + bytes[k - 2]) % 256;
+  return Object.fromEntries(bytes.map((b, i) => [i, b]));
+}
+
+/** A run of challenge 18: the key, then cycles until the CPU halts, then RAM 0 to 47; four more change nothing. */
+export const tableRuns = [1, 2, 3, 13, 32].map((n) => {
+  const memory = { ram: terms(n) };
+  return {
+    name: `${n} term${n > 1 ? "s" : ""}`,
+    steps: [
+      { set: { key: n }, cycles: 2, expect: { fetch: 1, halt: 0 } },
+      { cycles: TABLE_CYCLES, until: "halt", memory },
+      { cycles: 4, expect: { halt: 1, fetch: 0 }, memory },
+    ],
+  };
+});

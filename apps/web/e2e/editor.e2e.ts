@@ -2552,3 +2552,18 @@ test("challenge 16: the starter never halts, and the reference drawing passes ev
   await challenge(page).getByRole("button", { name: "Check" }).click();
   await expect(checked(page)).toHaveText("Passed all 5 runs, 15 steps: 1 pixel; 2 pixels; 7 pixels; 8 pixels; 16 pixels.", BENCH_CHECK);
 });
+
+test("challenge 18: the starter never halts, and the reference table passes every run on Reference CPU 3 (ADR 0046)", async ({ page }) => {
+  test.slow();
+  await page.goto("/");
+  await openTab(page, "Learn");
+  await challenges(page).getByRole("button", { name: "18. Table" }).click();
+  await expect(challenge(page)).toContainText("Write a program for Reference CPU 3 that fills a table");
+  await challenge(page).getByRole("button", { name: "Check" }).click();
+  await expect(checked(page)).toHaveText("Run 1 term, step 2 of 3 failed. With key = 1: halt should be 1 but is 0; RAM byte 0 should be 1 but is 0.", BENCH_CHECK);
+
+  await page.locator('[data-testid="import-file"]').setInputFiles(solution("18-table"));
+  await expect(page.getByLabel("Project name")).toHaveValue("Table: solution");
+  await challenge(page).getByRole("button", { name: "Check" }).click();
+  await expect(checked(page)).toHaveText("Passed all 5 runs, 15 steps: 1 term; 2 terms; 3 terms; 13 terms; 32 terms.", BENCH_CHECK);
+});
