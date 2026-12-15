@@ -1,0 +1,114 @@
+{
+  "title": "Register file",
+  "text": "Build a register file like Reference CPU 3's, with one bus: four 8-bit registers, R0 to R3, each starting at 0. At a rising edge of clk with we 1, register wsel takes d, and the other three keep their values; with we 0 nothing changes. q is always register rsel. Reference CPU 3 decodes wsel into four lines, each ANDed with we to load one register, and decodes rsel into four more, each enabling one tri-state buffer from its register onto the bus; it has two such buses, for two registers at once, and this has one. An 8-bit register with a load input is provided, and tri-state buffers are allowed. q is checked only while the four registers hold different values, so a read that enables two buffers reads X. The check reads q, not how it is chosen: gates that choose it pass too.",
+  "definition": "regfile",
+  "inputs": [
+    {
+      "name": "clk",
+      "width": 1
+    },
+    {
+      "name": "we",
+      "width": 1
+    },
+    {
+      "name": "wsel",
+      "width": 2
+    },
+    {
+      "name": "rsel",
+      "width": 2
+    },
+    {
+      "name": "d",
+      "width": 8
+    }
+  ],
+  "outputs": [
+    {
+      "name": "q",
+      "width": 8
+    }
+  ],
+  "parts": [
+    "not",
+    "and",
+    "nand",
+    "or",
+    "nor",
+    "xor",
+    "xnor",
+    "dff",
+    "split",
+    "merge",
+    "tri"
+  ],
+  "steps": [
+    {"set":{"we":1,"wsel":0,"d":60},"expect":{}},
+    {"set":{"clk":1},"expect":{}},
+    {"set":{"clk":0},"expect":{}},
+    {"set":{"wsel":1,"d":165},"expect":{}},
+    {"set":{"clk":1},"expect":{}},
+    {"set":{"clk":0},"expect":{}},
+    {"set":{"wsel":2,"d":90},"expect":{}},
+    {"set":{"clk":1},"expect":{"q":60}},
+    {"set":{"clk":0},"expect":{"q":60}},
+    {"set":{"wsel":3,"d":195},"expect":{"q":60}},
+    {"set":{"clk":1},"expect":{"q":60}},
+    {"set":{"clk":0},"expect":{"q":60}},
+    {"set":{"we":0},"expect":{"q":60}},
+    {"set":{"rsel":0},"expect":{"q":60}},
+    {"set":{"rsel":1},"expect":{"q":165}},
+    {"set":{"rsel":2},"expect":{"q":90}},
+    {"set":{"rsel":3},"expect":{"q":195}},
+    {"set":{"rsel":2},"expect":{"q":90}},
+    {"set":{"rsel":1},"expect":{"q":165}},
+    {"set":{"rsel":0},"expect":{"q":60}},
+    {"set":{"rsel":3},"expect":{"q":195}},
+    {"set":{"wsel":1,"d":255,"rsel":1},"expect":{"q":165}},
+    {"set":{"clk":1},"expect":{"q":165}},
+    {"set":{"clk":0},"expect":{"q":165}},
+    {"set":{"clk":1},"expect":{"q":165}},
+    {"set":{"clk":0},"expect":{"q":165}},
+    {"set":{"rsel":2,"wsel":2,"we":1,"d":150},"expect":{"q":90}},
+    {"set":{"clk":1},"expect":{"q":150}},
+    {"set":{"clk":0},"expect":{"q":150}},
+    {"set":{"we":0},"expect":{"q":150}},
+    {"set":{"rsel":3,"wsel":3,"we":1,"d":15},"expect":{"q":195}},
+    {"set":{"clk":1},"expect":{"q":15}},
+    {"set":{"d":240,"wsel":0},"expect":{"q":15}},
+    {"set":{"clk":0},"expect":{"q":15}},
+    {"set":{"we":0},"expect":{"q":15}},
+    {"set":{"rsel":0},"expect":{"q":60}},
+    {"set":{"rsel":3},"expect":{"q":15}},
+    {"set":{"wsel":0,"d":129,"we":1,"rsel":1},"expect":{"q":165}},
+    {"set":{"clk":1},"expect":{"q":165}},
+    {"set":{"clk":0},"expect":{"q":165}},
+    {"set":{"rsel":0,"we":0},"expect":{"q":129}},
+    {"set":{"wsel":1,"d":36,"we":1},"expect":{"q":129}},
+    {"set":{"clk":1},"expect":{"q":129}},
+    {"set":{"clk":0},"expect":{"q":129}},
+    {"set":{"we":0},"expect":{"q":129}},
+    {"set":{"wsel":1,"d":66},"expect":{"q":129}},
+    {"set":{"clk":1},"expect":{"q":129}},
+    {"set":{"we":1},"expect":{"q":129}},
+    {"set":{"clk":0},"expect":{"q":129}},
+    {"set":{"we":0,"rsel":1},"expect":{"q":36}},
+    {"set":{"wsel":0,"d":24},"expect":{"q":36}},
+    {"set":{"clk":1},"expect":{"q":36}},
+    {"set":{"clk":0},"expect":{"q":36}},
+    {"set":{"wsel":1,"d":25},"expect":{"q":36}},
+    {"set":{"clk":1},"expect":{"q":36}},
+    {"set":{"clk":0},"expect":{"q":36}},
+    {"set":{"wsel":2,"d":26},"expect":{"q":36}},
+    {"set":{"clk":1},"expect":{"q":36}},
+    {"set":{"clk":0},"expect":{"q":36}},
+    {"set":{"wsel":3,"d":27},"expect":{"q":36}},
+    {"set":{"clk":1},"expect":{"q":36}},
+    {"set":{"clk":0},"expect":{"q":36}},
+    {"set":{"rsel":0},"expect":{"q":129}},
+    {"set":{"rsel":1},"expect":{"q":36}},
+    {"set":{"rsel":2},"expect":{"q":150}},
+    {"set":{"rsel":3},"expect":{"q":15}}
+  ]
+}

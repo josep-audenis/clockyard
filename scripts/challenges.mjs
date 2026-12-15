@@ -475,6 +475,86 @@ function stackSteps(ops) {
   });
 }
 
+/** The 8-bit register challenge 17 provides: Reference CPU 3's own, d, en and clk to q. */
+const reg8 = pieceRegister("reg8", "8-bit register", 8);
+
+/**
+ * Challenge 17 (ADR 0046): four registers, one written at a time, read onto one bus. Reference CPU 3's way: a 2-to-4
+ * decoder of wsel, each line ANDed with we, loads one register; one of rsel enables one buffer onto q.
+ */
+function regfile() {
+  const k4 = [0, 1, 2, 3];
+  // Line k of a decoder of `split`'s two bits: bit i itself where k has it, else its NOT.
+  const term = (k, i, split, not) => ((k >> i) & 1 ? `${split}.f${i}` : `${not}${i}.out`);
+  return {
+    id: "regfile",
+    name: "Register file",
+    circuit: {
+      components: [
+        ...pins([["clk", 1], ["we", 1], ["wsel", 2], ["rsel", 2], ["d", 8]], [["q", 8]], 64),
+        part("ws", "split", 8, 4, { fields: [1, 1] }),
+        part("rs", "split", 8, 12, { fields: [1, 1] }),
+        ...[0, 1].flatMap((i) => [part(`nw${i}`, "not", 14, 2 + 4 * i), part(`nr${i}`, "not", 14, 26 + 4 * i)]),
+        ...k4.map((k) => part(`ld${k}`, "and", 20, k * 8, { inputCount: 3 })),
+        ...k4.map((k) => chip(`r${k}`, "reg8", 32, k * 8)),
+        ...k4.map((k) => part(`rd${k}`, "and", 40, 34 + k * 6)),
+        ...k4.map((k) => part(`t${k}`, "tri", 52, k * 8, { width: 8 })),
+      ],
+      junctions: [],
+      wires: wires([
+        ["wsel.out", "ws.in"],
+        ["rsel.out", "rs.in"],
+        ...[0, 1].flatMap((i) => [
+          [`ws.f${i}`, `nw${i}.in`],
+          [`rs.f${i}`, `nr${i}.in`],
+        ]),
+        ...k4.flatMap((k) => [
+          // Write: we and line k of wsel load register k at the edge.
+          ["we.out", `ld${k}.a`],
+          [term(k, 0, "ws", "nw"), `ld${k}.b`],
+          [term(k, 1, "ws", "nw"), `ld${k}.c`],
+          ["d.out", `r${k}.d`],
+          [`ld${k}.out`, `r${k}.en`],
+          ["clk.out", `r${k}.clk`],
+          // Read: line k of rsel puts register k on the bus.
+          [term(k, 0, "rs", "nr"), `rd${k}.a`],
+          [term(k, 1, "rs", "nr"), `rd${k}.b`],
+          [`r${k}.q`, `t${k}.in`],
+          [`rd${k}.out`, `t${k}.en`],
+          [`t${k}.out`, "q.in"],
+        ]),
+      ]),
+    },
+  };
+}
+
+/**
+ * Challenge 17's steps, from a model of the register file, as `stackSteps`. q is expected only while the four hold
+ * different values, so a read that enables two buffers meets bits that differ and reads X there (ADR 0046 item 2).
+ */
+function regfileSteps(ops) {
+  const inputs = { we: 0, wsel: 0, rsel: 0, d: 0 };
+  const regs = [0, 0, 0, 0];
+  const distinct = () => new Set(regs).size === 4;
+  let read = false;
+  const expect = () => {
+    read ||= distinct();
+    if (!read) return {};
+    if (!distinct()) throw new Error(`the registers must differ while q is read: ${regs}`);
+    return { q: regs[inputs.rsel] };
+  };
+  return ops.flatMap((op) => {
+    if (op !== P && !op.high) {
+      Object.assign(inputs, op);
+      return [{ set: op, expect: expect() }];
+    }
+    if (inputs.we) regs[inputs.wsel] = inputs.d;
+    const rise = { set: { clk: 1 }, expect: expect() };
+    if (op.high) Object.assign(inputs, op.high);
+    return [rise, ...(op.high ? [{ set: op.high, expect: expect() }] : []), { set: { clk: 0 }, expect: expect() }];
+  });
+}
+
 function aluSteps() {
   const edges = [
     [0, 0, 0],
@@ -688,6 +768,58 @@ const challenges = [
     definition: decoder(),
     // Every byte, so each line is checked against all the others.
     steps: Array.from({ length: 256 }, (_, hi) => ({ set: { hi }, expect: { y: hi >= 0xf0 ? 1 << (hi - 0xf0) : 0 } })),
+  },
+  {
+    file: "17-register-file",
+    title: "Register file",
+    text: "Build a register file like Reference CPU 3's, with one bus: four 8-bit registers, R0 to R3, each starting at 0. At a rising edge of clk with we 1, register wsel takes d, and the other three keep their values; with we 0 nothing changes. q is always register rsel. Reference CPU 3 decodes wsel into four lines, each ANDed with we to load one register, and decodes rsel into four more, each enabling one tri-state buffer from its register onto the bus; it has two such buses, for two registers at once, and this has one. An 8-bit register with a load input is provided, and tri-state buffers are allowed. q is checked only while the four registers hold different values, so a read that enables two buffers reads X. The check reads q, not how it is chosen: gates that choose it pass too.",
+    parts: [...GATES, "dff", "split", "merge", "tri"],
+    definition: regfile(),
+    given: [reg8],
+    steps: regfileSteps([
+      // One value to each register; q is checked once all four differ.
+      { we: 1, wsel: 0, d: 0x3c },
+      P,
+      { wsel: 1, d: 0xa5 },
+      P,
+      { wsel: 2, d: 0x5a },
+      P,
+      { wsel: 3, d: 0xc3 },
+      P,
+      { we: 0 },
+      // Each read back, both ways round.
+      ...[0, 1, 2, 3, 2, 1, 0, 3].map((rsel) => ({ rsel })),
+      // we 0: an edge changes nothing.
+      { wsel: 1, d: 0xff, rsel: 1 },
+      ...pulses(2),
+      // A register written while it is read: the old value before the edge, the new one after.
+      { rsel: 2, wsel: 2, we: 1, d: 0x96 },
+      P,
+      { we: 0 },
+      // d and wsel changed while clk is high during a write: only what they were at the edge lands.
+      { rsel: 3, wsel: 3, we: 1, d: 0x0f },
+      { high: { d: 0xf0, wsel: 0 } },
+      { we: 0 },
+      { rsel: 0 },
+      { rsel: 3 },
+      // A write to R0 read through R1, then R0.
+      { wsel: 0, d: 0x81, we: 1, rsel: 1 },
+      P,
+      { rsel: 0, we: 0 },
+      // A write to R1, so every wsel has been written while q is checked: a register that also loads on another line
+      // shows it in the reads below.
+      { wsel: 1, d: 0x24, we: 1 },
+      P,
+      { we: 0 },
+      // we rising while clk is high is no edge.
+      { wsel: 1, d: 0x42 },
+      { high: { we: 1 } },
+      { we: 0, rsel: 1 },
+      // An edge with we 0 at every wsel, then every register read: none changed, and a register that loads without
+      // its line, or on every edge, shows it.
+      ...[0, 1, 2, 3].flatMap((wsel) => [{ wsel, d: 0x18 + wsel }, P]),
+      ...[0, 1, 2, 3].map((rsel) => ({ rsel })),
+    ]),
   },
   {
     file: "15-stack",
