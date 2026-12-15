@@ -92,7 +92,15 @@ is done, and with it increment 3 and Phase 8: the about page lists eighteen
 challenges and Phase 8, the README counts them, and the target in
 Playwright: challenge 18's starter fails and its solution passes through
 the Check button, and challenge 17's file with a read decoder that enables
-two buffers fails with `0xXX` on `q`. What follows Phase 8 is not planned.
+two buffers fails with `0xXX` on `q`.
+
+**Phase 9 — planned** (ADR 0047): a 16-bit computer, and stepping one
+delta. Three increments, each with its own ADR: stepping one delta (the
+brief's single simulation event step), its rule in
+`docs/simulation-model.md` first and held to a whole settle by a property
+test; Reference CPU 4, a 16-bit CPU on 16-bit instruction words, with a
+third `isa` value; and challenges 19 and 20 on what it adds. Next:
+increment 1, stepping one delta, with its own ADR.
 
 ## Phase 0 — Foundation ✅
 
@@ -923,7 +931,8 @@ model after every cycle, and the `multiply` example. Increment 3,
 challenges 17 and 18 (ADR 0046), is built: a register file on one bus,
 checked with its mismatch's width, and a program for Reference CPU 3 that
 writes Fibonacci terms through a pointer, on a `cpu3` bench. Phase 8 is
-done.
+done. Phase 9, a 16-bit computer and stepping one delta, is planned in
+ADR 0047 (accepted).
 
 Rough edges still open, each by design (ADR 0040):
 
@@ -964,5 +973,5 @@ widths above 32 (ADR 0014); the program editor for ROMs
 other than 16 bits wide (ADR 0019: each machine needs its own assembler),
 and Make component on a pass-through whose output reaches the selection's
 edge through an inside junction, which still joins it to the input pin
-(ADR 0040); and the items ADR 0043 leaves out of Phase 8, such as a 16-bit
-CPU, several clocks, Markdown in notes and a guided tutorial.
+(ADR 0040); and the items ADR 0047 leaves out of Phase 9, such as several
+clocks, Markdown in notes, a character display and a guided tutorial.
