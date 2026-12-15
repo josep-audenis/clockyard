@@ -1,6 +1,6 @@
 # 0048. Stepping one delta
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-15
 - Depends on: ADR 0047 item 2.1 (Phase 9, increment 1); ADRs 0017, 0026,
   0033, 0035, 0038, 0044; brief §5.4; `docs/simulation-model.md`

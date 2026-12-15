@@ -99,8 +99,11 @@ delta. Three increments, each with its own ADR: stepping one delta (the
 brief's single simulation event step), its rule in
 `docs/simulation-model.md` first and held to a whole settle by a property
 test; Reference CPU 4, a 16-bit CPU on 16-bit instruction words, with a
-third `isa` value; and challenges 19 and 20 on what it adds. Next:
-increment 1, stepping one delta, with its own ADR.
+third `isa` value; and challenges 19 and 20 on what it adds. Increment 1,
+stepping one delta, is designed in ADR 0048 (accepted): with Deltas on, an
+input change or a tick holds its settle, Next delta runs one round of it,
+and every other command finishes it first. Four steps: the rule, the
+engine, the worker, the editor.
 
 ## Phase 0 — Foundation ✅
 
