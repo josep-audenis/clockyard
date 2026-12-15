@@ -70,7 +70,7 @@ fn refusal(report: Report) -> String {
 }
 
 #[test]
-fn there_are_sixteen_challenges() {
+fn there_are_seventeen_challenges() {
     assert_eq!(
         all(),
         [
@@ -390,8 +390,8 @@ fn plausible_wrong_circuits_fail() {
     Mutant::new("15-stack")
         .rewire(("ad2", "a"), ("spr", "q"))
         .fails();
-    // The register file (ADR 0046 item 7): a write that ignores we, wsel's two bits swapped, and a register that loads
-    // on every edge.
+    // The register file (ADR 0046 item 7): a write that ignores we, line 1 decoding wsel 2, a register that loads on
+    // every we, and one that also loads on wsel 1 (line 3 with bit 0 in place of bit 1).
     Mutant::new("17-register-file")
         .rewire(("ld2", "a"), ("ws", "f1"))
         .fails();
@@ -401,6 +401,9 @@ fn plausible_wrong_circuits_fail() {
         .fails();
     Mutant::new("17-register-file")
         .rewire(("r3", "en"), ("we", "out"))
+        .fails();
+    Mutant::new("17-register-file")
+        .rewire(("ld3", "c"), ("ws", "f0"))
         .fails();
 }
 

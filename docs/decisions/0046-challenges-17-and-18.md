@@ -233,21 +233,26 @@ What exists to build on:
      15 allows `dff` for its `reg4`. A user can therefore build a register
      from flip-flops rather than use the one provided; the check reads
      behaviour, so both pass.
-   - **The steps:** 62, from a model in `scripts/challenges.mjs`
+   - **The steps:** 66, from a model in `scripts/challenges.mjs`
      (`regfileSteps`). `q` is expected from step 8, once all four
      registers differ, and the model throws if a later step would read
-     `q` while two are equal. An edge with `we` at 0 comes at every
-     `wsel`, then every register is read once more: without those, a
-     write that ignored `we` for R2 alone passed.
+     `q` while two are equal. The rule they follow: once `q` is checked,
+     every `wsel` gets a write with `we` at 1 and an edge with `we` at 0,
+     and every register is read after both. Without the edges at `we` 0,
+     a write that ignored `we` for R2 alone passed; without a later write
+     to R1, a register that also loaded on `wsel` 1 passed (the review
+     found it).
    - **The solution** loads each register from a 3-input AND (`we` and
      the two `wsel` terms) and reads through four 8-bit buffers onto
      `q`.
    - **Native tests:** the solution passes and the starter fails. A write
-     that ignores `we`, `wsel`'s bits swapped, and a register loaded on
-     every `we` fail. A read line that enables two buffers fails with one
+     that ignores `we`, line 1 decoding `wsel` 2, a register loaded on
+     every `we`, and one that also loads on `wsel` 1 fail. A read line that enables two buffers fails with one
      mismatch on `q`, width 8, its unknown bits `X`.
    - **Playwright:** challenge 17 joins 13 to 15 in the test that fails
-     each starter and passes each solution through Check.
+     each starter and passes each solution through Check. Its starter's
+     `q` is wired to nothing, so it reads ground, a known 0; the width in
+     the browser is left to step 5's miswired file, as item 7 says.
 
 ## Alternatives considered
 

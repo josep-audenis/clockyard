@@ -2524,7 +2524,8 @@ test("challenges 13 to 15 and 17: each starter fails and each solution passes (A
     ["13. Instruction decoder", "13-decoder", "Instruction decoder", 256, /^Step 241 of 256 failed\. With hi = /],
     ["14. Shifter", "14-shifter", "Shifter", 512, /^Step 2 of 512 failed\. With A = 1, right = 0: /],
     ["15. Stack", "15-stack", "Stack", 115, /^Step 6 of 115 failed\. .*sp should be 1 but is 0\.$/],
-    ["17. Register file", "17-register-file", "Register file", 62, /^Step 8 of 62 failed\. .*q should be 60 but is /],
+    // Nothing is wired to the starter's q, which reads ground: 0, not Z.
+    ["17. Register file", "17-register-file", "Register file", 66, /^Step 8 of 66 failed\. .*q should be 60 but is 0\.$/],
   ] as const) {
     await openTab(page, "Learn");
     await challenges(page).getByRole("button", { name: button }).click();

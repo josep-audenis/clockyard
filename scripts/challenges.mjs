@@ -806,6 +806,11 @@ const challenges = [
       { wsel: 0, d: 0x81, we: 1, rsel: 1 },
       P,
       { rsel: 0, we: 0 },
+      // A write to R1, so every wsel has been written while q is checked: a register that also loads on another line
+      // shows it in the reads below.
+      { wsel: 1, d: 0x24, we: 1 },
+      P,
+      { we: 0 },
       // we rising while clk is high is no edge.
       { wsel: 1, d: 0x42 },
       { high: { we: 1 } },
