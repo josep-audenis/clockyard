@@ -2538,6 +2538,21 @@ test("challenges 13 to 15 and 17: each starter fails and each solution passes (A
   }
 });
 
+test("challenge 17: a read decoder that enables two buffers shows its X in hex at the pin's width (ADR 0046)", async ({ page }) => {
+  // Line 0 of the read decoder also enables R1's buffer: reading R0 (0x3C) and R1 (0x00) together, every nibble differs.
+  const document = JSON.parse(readFileSync(solution("17-register-file"), "utf8")) as CircuitDocument;
+  const file = document.definitions!.find((d) => d.id === "regfile")!;
+  const wire = file.circuit.wires.find((w) => "component" in w.to && w.to.component === "t1" && w.to.port === "en")!;
+  wire.from = { component: "rd0", port: "out" };
+  await page.goto("/");
+  const buffer = Buffer.from(JSON.stringify(document));
+  await page.locator('[data-testid="import-file"]').setInputFiles({ name: "17-two-buffers.clockyard.json", mimeType: "application/json", buffer });
+  await expect(page.getByLabel("Project name")).toHaveValue("Register file: solution");
+  await openTab(page, "Learn");
+  await challenge(page).getByRole("button", { name: "Check" }).click();
+  await expect(checked(page)).toHaveText("Step 8 of 66 failed. With clk = 1, we = 1, wsel = 2, rsel = 0, d = 90: q should be 60 but is 0xXX.");
+});
+
 test("challenge 16: the starter never halts, and the reference drawing passes every run on Reference CPU 2 (ADR 0041)", async ({ page }) => {
   test.slow();
   await page.goto("/");

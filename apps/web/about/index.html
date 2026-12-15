@@ -347,7 +347,7 @@
           <div class="wrap">
             <h3 id="l4">Challenges</h3>
             <p class="layer-lede narrow">
-              Sixteen challenges climb from an inverter to a CPU of your own, a program for it and its screen, then to the pieces of the second CPU: a decoder, a shifter, a stack, and a program that draws through a routine. Each asks for a component with named pins. <em>Check</em> runs it on a test bench inside the
+              Eighteen challenges climb from an inverter to a CPU of your own, a program for it and its screen, then to the pieces of the second CPU: a decoder, a shifter, a stack, and a program that draws through a routine. The last two are the third CPU's: a register file on one bus, and a program that fills a table through a pointer. Each asks for a component with named pins. <em>Check</em> runs it on a test bench inside the
               engine, and any circuit built from the allowed parts that behaves correctly passes. When one fails, you see which step failed, the inputs
               it set, and which outputs were wrong.
             </p>
@@ -368,6 +368,8 @@
               <li data-challenge="14-shifter"><span>Shifter</span><small><span class="visually-hidden">Parts: </span>gates, splitters, mergers</small></li>
               <li data-challenge="15-stack"><span>Stack</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers, RAM, a 4-bit register, a full adder</small></li>
               <li data-challenge="16-drawing"><span>Drawing</span><small><span class="visually-hidden">Parts: </span>assembly, in the second CPU's ROM</small></li>
+              <li data-challenge="17-register-file"><span>Register file</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers, tri-state buffers, an 8-bit register</small></li>
+              <li data-challenge="18-table"><span>Table</span><small><span class="visually-hidden">Parts: </span>assembly, in the third CPU's ROM</small></li>
             </ol>
             <p class="ladder-note">Under each name, the parts it allows. A rung turns green here once you pass it in this browser. Open them from <em>Challenges</em> in the editor's parts panel. The CPU's own ALU is region 8 of Fig. 5.</p>
             <div class="checks">
@@ -512,8 +514,9 @@
               <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 5</span><span class="pt">The sandbox: devices, a game, links, challenges, waveforms, examples, components from other files</span></li>
               <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 6</span><span class="pt">Projects saved in the browser, autosave, a component library, challenge progress, benchmarks, editing a running circuit, the CPU challenges, tri-state buses and a second CPU</span></li>
               <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 7</span><span class="pt">Push buttons, gates of up to eight inputs, notes on the canvas, CPUs laid out to read, rough edges closed, challenges 13 to 16, and a project others can join</span></li>
+              <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 8</span><span class="pt">Bus conflicts named, a third CPU with four registers on two buses, and challenges 17 and 18</span></li>
             </ol>
-            <p class="note">Pre-alpha, as of November 2026. Phases 0 to 7 are done; Phase 8, a computer with registers, is next. The <a href="https://github.com/josep-audenis/clockyard/blob/main/docs/roadmap.md">roadmap</a> has the details.</p>
+            <p class="note">Pre-alpha, as of December 2026. Phases 0 to 8 are done; what comes next is not yet planned. The <a href="https://github.com/josep-audenis/clockyard/blob/main/docs/roadmap.md">roadmap</a> has the details.</p>
           </section>
         </div>
       </section>
