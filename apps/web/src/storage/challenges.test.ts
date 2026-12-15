@@ -26,8 +26,8 @@ test("a report reads as the step and values it names", () => {
         { name: "B", value: 1 },
       ],
       mismatches: [
-        { name: "Y", expected: 0, got: 1 },
-        { name: "C", expected: 1, got: 0 },
+        { name: "Y", expected: 0, got: 1, width: 1 },
+        { name: "C", expected: 1, got: 0, width: 1 },
       ],
     },
     inverter,
@@ -62,16 +62,16 @@ test("a challenge with a bench gets it projected, and its reports name the run a
       step: 0,
       inputs: [{ name: "key", value: 0 }],
       mismatches: [
-        { name: "halt", expected: 1, got: 0 },
-        { name: "ram[16]", expected: 7, got: 0 },
-        { name: "screen[3]", expected: 129, got: 0 },
+        { name: "halt", expected: 1, got: 0, width: 1 },
+        { name: "ram[16]", expected: 7, got: 0, width: 8 },
+        { name: "screen[3]", expected: 129, got: 0, width: 8 },
       ],
     },
     cpu,
   );
   expect(failed).toBe("Run Store and load, step 1 of 3 failed. With key = 0: halt should be 1 but is 0; RAM byte 16 should be 7 but is 0; screen byte 3 should be 129 but is 0.");
   // A run that set nothing says nothing of inputs.
-  expect(reportText({ result: "failed", run: "Devices", step: 0, inputs: [], mismatches: [{ name: "out", expected: 3, got: 0 }] }, cpu)).toBe(
+  expect(reportText({ result: "failed", run: "Devices", step: 0, inputs: [], mismatches: [{ name: "out", expected: 3, got: 0, width: 8 }] }, cpu)).toBe(
     "Run Devices, step 1 of 3 failed. out should be 3 but is 0.",
   );
 });
