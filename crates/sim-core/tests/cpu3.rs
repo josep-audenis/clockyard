@@ -714,3 +714,188 @@ fn the_shipped_program_is_its_source_as_assembled_and_shows_the_key_held() {
     }
     assert!(!run.state.h);
 }
+
+// --- The cut CPU on its bench (ADR 0046) ------------------------------------------------
+
+/// `challenges/benches/cpu3.clockyard.json` with `program` in the ROM of its `program` slot, loaded
+/// without warnings. The slot's ROM is set to Reference CPU 3's instruction set.
+fn bench(program: &[u16]) -> Simulator {
+    let path = format!(
+        "{}/../../challenges/benches/cpu3.clockyard.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let mut document: Value = serde_json::from_str(&text).expect("valid project file");
+    let slot = document["definitions"]
+        .as_array_mut()
+        .expect("definitions")
+        .iter_mut()
+        .find(|d| d["id"] == "program")
+        .expect("the program slot");
+    let rom = slot["circuit"]["components"]
+        .as_array_mut()
+        .expect("components")
+        .iter_mut()
+        .find(|c| c["id"] == "rom")
+        .expect("the slot's ROM");
+    assert_eq!(
+        rom["props"]["isa"], "cpu3",
+        "the slot assembles Reference CPU 3"
+    );
+    rom["props"]["data"] = json!(program);
+    let (sim, warnings) =
+        Simulator::load(&description(&document.to_string())).expect("valid circuit");
+    assert_eq!(warnings, vec![], "the bench loads without warnings");
+    sim
+}
+
+/// What the bench holds: the CPU's registers and stack inside the `cpu` instance, the bench's LEDs on its
+/// outputs, and the memories and device registers on the bench sheet. As on the sheet, each decoder enables
+/// one buffer, each bus carries the register its field names, and nothing is unknown but a disabled buffer's
+/// own output.
+fn read_bench(sim: &Simulator) -> State {
+    // Every port reads a known value but a buffer's output: a port of the bus, checked below for its value. (Inside an instance a net's driver is named by the instance alone, so
+    // nets are found by their ports.)
+    let buses = sim.bus_drivers();
+    let buffer = |id: &str| {
+        let id = id.strip_prefix("cpu/").unwrap_or(id);
+        id.len() == 3 && (id.starts_with("ta") || id.starts_with("tb"))
+    };
+    let unknown: Vec<_> = sim
+        .port_nets()
+        .iter()
+        .flat_map(|(id, ports)| ports.iter().map(move |(port, &net)| (id, port, net)))
+        .filter(|&(id, port, net)| {
+            sim.unknown()[net as usize] != 0 && !(buffer(id) && port == "out")
+        })
+        .map(|(id, port, _)| format!("{id}.{port}"))
+        .collect();
+    assert!(unknown.is_empty(), "every net is known: {unknown:?}");
+    assert_eq!(buses.len(), 2, "two buses");
+    let q = |id: &str| value(sim, id, "q");
+    let led = |id: &str| value(sim, id, "in");
+    let t = q("cpu/t/r") == 1;
+    let h = led("halt") == 1;
+    assert_eq!(h, q("cpu/h/r") == 1, "the halt pin shows H");
+    assert_eq!(led("fetch") == 1, !t && !h, "Fetch = ¬T ∧ ¬H");
+    let ir = (q("cpu/irh/r") << 8 | q("cpu/irl/r")) as u16;
+    let r: [u8; 4] = std::array::from_fn(|k| q(&format!("cpu/r{k}/r")) as u8);
+    // Each bus, read at a buffer's output port, which is the bus's net.
+    for ((part, port), decoder, field) in [
+        (("cpu/ta0", "out"), "da", ir >> 10 & 3),
+        (("cpu/tb0", "out"), "db", ir >> 8 & 3),
+    ] {
+        let lines: Vec<u32> = (0..4)
+            .map(|k| value(sim, &format!("cpu/{decoder}{k}"), "out"))
+            .collect();
+        let mut one = [0; 4];
+        one[usize::from(field)] = 1;
+        assert_eq!(lines, one, "{decoder}: one line, for field {field}");
+        assert_eq!(
+            value(sim, part, port) as u8,
+            r[usize::from(field)],
+            "the bus at {part}.{port} carries R{field}"
+        );
+    }
+    let bytes = |id: &str| -> Vec<u8> {
+        let words = sim
+            .memory(id)
+            .unwrap_or_else(|| panic!("the bench has {id}"));
+        words.iter().map(|&w| w as u8).collect()
+    };
+    State {
+        pc: q("cpu/pcr/r") as u8,
+        ir,
+        r,
+        out: led("out") as u8,
+        z: q("cpu/z/r") == 1,
+        c: q("cpu/c/r") == 1,
+        t,
+        h,
+        sp: q("cpu/sp/r") as u8,
+        stack: bytes("cpu/stack").try_into().expect("16 stack bytes"),
+        ram: bytes("ram"),
+        sptr: q("sptr/r") as u8,
+        hex: q("hex/r") as u8,
+        screen: bytes("screen"),
+    }
+}
+
+/// The program run on the bench and on the model, a cycle at a time, the clock a switch set to 1, then to 0,
+/// with the key set while it is low, as a challenge's steps do it. No step reports anything, a bus conflict
+/// included.
+fn check_bench(program: &[u16], cycles: usize, keys: impl Fn(usize) -> u8) {
+    let mut sim = bench(program);
+    let mut model = Model::new(program);
+    assert_eq!(read_bench(&sim), model.state, "after reset");
+    for cycle in 1..=cycles {
+        model.key = keys(cycle);
+        for (id, value) in [("key", u32::from(model.key)), ("clk", 1), ("clk", 0)] {
+            assert_eq!(
+                sim.set_input(id, value).expect("a switch"),
+                vec![],
+                "settles"
+            );
+        }
+        model.cycle();
+        assert_eq!(
+            read_bench(&sim),
+            model.state,
+            "after cycle {cycle} of {program:04X?}"
+        );
+    }
+}
+
+#[test]
+fn the_cut_cpu_on_its_bench_runs_as_specified() {
+    // The examples' programs and the specification's, run to their halt and past it.
+    check_bench(&shipped("multiply"), 110, |_| 0);
+    check_bench(&shipped("reference-cpu-3"), 60, |cycle| (cycle * 7) as u8);
+    for source in [
+        &seeded(
+            &[
+                (0, 1),
+                (1, 2),
+                (2, 3),
+                (3, 4),
+                (4, 5),
+                (5, 6),
+                (6, 7),
+                (7, 200),
+            ],
+            "LDI R0, 0\nLDI R1, 0\nloop: LDR R2, [R1]\nADD R0, R2\nADI R1, 1\nCPI R1, 8\nJNZ loop\nOUT R0\nHLT",
+        ),
+        "LDI R1, 0xFF\nLDR R0, [R1]\nLDI R2, 0xFC\nSTR R0, [R2]\nLDI R3, 0xFE\nLDI R0, 9\nSTR R0, [R3]\nLDI R2, 0xFD\nLDI R0, 0x81\nSTR R0, [R2]\nLDR R1, [R2]\nOUT R1\nHLT",
+        "LDI R0, 5\nCALL twice\nCALL twice\nOUT R0\nHLT\ntwice: ADD R0, R0\nRET",
+    ] {
+        check_bench(&assemble(source), 250, |_| 0x83);
+    }
+    // Random words, as `random_programs_run_as_specified` makes them, fewer: a bench cycle is two settles.
+    let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for i in 0..40u64 {
+        let window = if i % 2 == 0 { 0xFFFF } else { 0xFF0F };
+        let io = if i % 4 == 3 { 0x00F0 } else { 0 };
+        let program: Vec<u16> = (0..256)
+            .map(|_| {
+                let mut word = (next() as u16 & window) | io;
+                if word >> 12 == 0xF && next() % 4 != 0 {
+                    word &= 0x0FFF;
+                }
+                match (i % 3, next() % 4) {
+                    (0, 0) => 0x4000 | word & 0x1FFF,
+                    (0, 1 | 2) => 0x6000 | word & 0x0FFF,
+                    _ => word,
+                }
+            })
+            .collect();
+        let keys =
+            move |cycle: usize| ((cycle as u64 / 3 + i).wrapping_mul(0x9E37_79B9) >> 8) as u8;
+        check_bench(&program, 128, keys);
+    }
+}

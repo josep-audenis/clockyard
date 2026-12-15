@@ -23,6 +23,10 @@ writes them, and `pnpm verify` fails if they are out of date.
   CPU cut the same way, with the return stack inside it, for challenge 16.
   Its solution, `solutions/16-drawing`, is a program that calls a routine once
   a pixel; the expected screens are the picture itself.
+- `benches/cpu3`: the `program` bench round Reference CPU 3 (ADR 0046), its
+  CPU cut from the example sheet's own parts, its register file, buses and
+  stack inside it, and its slot's ROM set to Reference CPU 3's instruction
+  set, for challenge 18.
 - `solutions/10-cpu`, `11-program` and `12-display` are those benches with
   the reference part in the slot: the reference CPU cut along its memory
   boundary, a program that sums 1 to the key, and the screen interface. A
