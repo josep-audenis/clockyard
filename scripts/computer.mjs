@@ -3,10 +3,13 @@
 // wires one of each to a RAM, a key and a screen. scripts/challenges.mjs writes them to files.
 //
 // The CPU's insides are those of scripts/reference-cpu.mjs, part for part; crates/sim-core/tests/cpu.rs
-// holds both circuits to the same model of docs/reference-cpu.md.
+// holds both circuits to the same model of docs/reference-cpu.md. Reference CPU 2's cut adds the pieces of
+// scripts/cpu2-pieces.mjs to it; Reference CPU 3's is cut from scripts/reference-cpu-3.mjs's own parts and wires,
+// and crates/sim-core/tests/cpu2.rs and cpu3.rs hold those to their models.
 
 import { blocks, chip, control, field, IO, io, iodec, ones, part, register, wires } from "./cpu-pieces.mjs";
 import { addedPairs, addedParts, CONTROL2, control2, moved } from "./cpu2-pieces.mjs";
+import { components as cpu3Parts, field3, pairs as cpu3Pairs } from "./reference-cpu-3.mjs";
 
 /** Definitions the bench owns carry this prefix (ADR 0034 item 3): a check always takes them from the bench file. */
 export const BENCH = "bench-";
@@ -259,6 +262,88 @@ function cpu2Definition(id, blocksPrefix) {
   return { id, name: "CPU 2", circuit: { components: [...first, ...added], junctions: [], wires: wires([...kept, ...more]) } };
 }
 
+/** The bench's own parts on Reference CPU 3's sheet, and the LEDs and the IR merge that only feeds one: not in its cut. */
+const CPU3_OUTSIDE = new Set([
+  ...["rom", "ram", "iodec", "ios", "nio", "ramwe", "sptren", "hexen", "sdwe", "rd0", "rd1", "rd2", "rd3", "rd4"],
+  ...["sptr", "hex", "key", "screen", "hexsplit", "hexhighrom", "hexlowrom", "hexhigh", "hexlow", "irmerge"],
+  ...["fetchled", "haltled", "irled", "pcled", "outled", "busaled", "busbled", "cled", "zled", "spled"],
+  ...[0, 1, 2, 3].map((k) => `r${k}led`),
+]);
+/** The wires that cross the cut, each to the pin it becomes: the first CPU's cut has the same pins. */
+const CPU3_PINS = {
+  "pcr.q>rom.addr": ["pcr.q", "pc.in"],
+  "rom.out>romsplit.in": ["instr.out", "romsplit.in"],
+  "rd4.out>wm1.b": ["din.out", "wm1.b"],
+  "amux.out>ram.addr": ["amux.out", "addr.in"],
+  "ta0.out>ram.din": ["ta0.out", "dout.in"],
+  [`${field3("ramWe")}>ramwe.a`]: [field3("ramWe"), "we.in"],
+  "outr.q>outled.in": ["outr.q", "out.in"],
+  "fetchg.out>fetchled.in": ["fetchg.out", "fetch.in"],
+  "h.q>haltled.in": ["h.q", "halt.in"],
+  // On the sheet the four buffers of a bus meet at its LED; here at the bus's first reader.
+  ...Object.fromEntries(
+    [0, 1, 2, 3].flatMap((k) => [
+      [`ta${k}.out>busaled.in`, [`ta${k}.out`, "alu.a"]],
+      [`tb${k}.out>busbled.in`, [`tb${k}.out`, "bmux.a"]],
+    ]),
+  ),
+};
+
+/**
+ * Reference CPU 3 cut along its memory boundary (ADR 0046 item 5), with the first CPU's pins: the example sheet's
+ * own parts and wires (scripts/reference-cpu-3.mjs), less the bench's and the LEDs. Each wire to a part left out
+ * becomes a pin's, or goes. The sheet's `pc` register is `pcr` and its `fetch` gate `fetchg`, as in `cpu`, since
+ * the pins have those names; its clock part is the `clk` pin.
+ */
+function cpu3Definition(id, blocksPrefix) {
+  const renamed = { pc: "pcr", fetch: "fetchg" };
+  const end = (spec) => {
+    const [part, port] = spec.split(".");
+    return `${renamed[part] ?? part}.${port}`;
+  };
+  const outside = (spec) => CPU3_OUTSIDE.has(spec.split(".")[0]);
+  const kept = new Map();
+  const used = new Set();
+  for (const [from, to] of cpu3Pairs.map(([a, b]) => [end(a), end(b)])) {
+    const pin = CPU3_PINS[`${from}>${to}`];
+    if (pin) used.add(`${from}>${to}`);
+    const pair = pin ?? (!outside(from) && !outside(to) ? [from, to] : null);
+    if (pair) kept.set(pair.join(">"), pair);
+  }
+  const unused = Object.keys(CPU3_PINS).filter((key) => !used.has(key));
+  if (unused.length > 0) throw new Error(`no wire on Reference CPU 3's sheet for ${unused.join(", ")}`);
+  const components = cpu3Parts
+    .filter((c) => !CPU3_OUTSIDE.has(c.id) && c.id !== "clk")
+    .map((c) => ({
+      ...c,
+      id: renamed[c.id] ?? c.id,
+      ...(c.definition && { definition: blocksPrefix + c.definition }),
+    }));
+  const left = Math.min(...components.map((c) => c.position.x)) - 12;
+  const right = Math.max(...components.map((c) => c.position.x)) + 12;
+  return {
+    id,
+    name: "CPU 3",
+    circuit: {
+      components: [
+        input("clk", left, 0),
+        input("instr", left, 6, 16),
+        input("din", left, 12, 8),
+        output("out", right, 0, 8),
+        output("addr", right, 6, 8),
+        output("dout", right, 12, 8),
+        output("pc", right, 18, 8),
+        output("we", right, 24),
+        output("fetch", right, 28),
+        output("halt", right, 32),
+        ...components,
+      ],
+      junctions: [],
+      wires: wires([...kept.values()]),
+    },
+  };
+}
+
 // --- The screen interface --------------------------------------------------------
 
 /**
@@ -326,13 +411,13 @@ function displayDefinition(registerId) {
 // --- The program ROM as a component -------------------------------------------------
 
 /** A ROM of 256 words of 16 bits between two pins: what challenge 11 asks to be filled in. */
-const programDefinition = (data = [], source) => ({
+const programDefinition = (data = [], source, isa) => ({
   id: "program",
   name: "Program",
   circuit: {
     components: [
       input("addr", 0, 2, 8),
-      part("rom", "rom", 8, 0, { label: "Program", width: 16, ...(data.length > 0 && { data }), ...(source !== undefined && { source }) }),
+      part("rom", "rom", 8, 0, { label: "Program", width: 16, ...(data.length > 0 && { data }), ...(source !== undefined && { source }), ...(isa && { isa }) }),
       output("word", 18, 2, 16),
     ],
     junctions: [],
@@ -353,9 +438,11 @@ const programDefinition = (data = [], source) => ({
  */
 function benchSheet(bench) {
   const own = (id, definition, x, y, props) => chip(id, BENCH + definition, x, y, props);
-  // The cpu2 bench (ADR 0041) is the program bench round Reference CPU 2.
-  const cpuId = bench === "cpu2" ? "cpu2" : "cpu";
-  const slot = bench === "cpu2" ? "program" : bench;
+  // The cpu2 and cpu3 benches (ADRs 0041 and 0046) are the program bench round Reference CPU 2 or 3.
+  const round = bench === "cpu2" || bench === "cpu3";
+  const cpuId = round ? bench : "cpu";
+  const slot = round ? "program" : bench;
+  const cpuLabel = { cpu: "CPU", cpu2: "CPU 2", cpu3: "CPU 3" }[cpuId];
   const mux = (id, x, label) => own(id, "mux8", x, 44, { label });
   const components = [
     part("clk", "switch", 0, 10, { label: "Clock" }),
@@ -363,7 +450,7 @@ function benchSheet(bench) {
     part("zero", "xor", 6, 44),
     part("zero8", "merge", 12, 44, { fields: ones(8) }),
     slot === "program" ? chip("program", "program", 10, 2, { label: "Program" }) : part("rom", "rom", 10, 2, { label: "Program", width: 16 }),
-    slot === "cpu" ? chip("cpu", "cpu", 24, 4, { label: "CPU" }) : own("cpu", cpuId, 24, 4, { label: cpuId === "cpu2" ? "CPU 2" : "CPU" }),
+    slot === "cpu" ? chip("cpu", "cpu", 24, 4, { label: "CPU" }) : own("cpu", cpuId, 24, 4, { label: cpuLabel }),
     part("out", "led", 40, 0, { label: "Output", width: 8 }),
     part("fetch", "led", 40, 6, { label: "Fetch" }),
     part("halt", "led", 40, 10, { label: "Halted" }),
@@ -469,6 +556,8 @@ const benchCpu = plain(cpuDefinition(`${BENCH}cpu`, BENCH));
 /** Reference CPU 2 as the cpu2 bench provides it, and the 4-bit register its stack pointer is. */
 const benchCpu2 = plain(cpu2Definition(`${BENCH}cpu2`, BENCH));
 const benchReg4 = plain(prefixed(BENCH, register("reg4", "Register 4", 4)));
+/** Reference CPU 3 as the cpu3 bench provides it (ADR 0046 item 5). */
+const benchCpu3 = plain(cpu3Definition(`${BENCH}cpu3`, BENCH));
 const cpu = cpuDefinition("cpu", "");
 const display = displayDefinition("reg8");
 const only = (...ids) => benchBlocks.filter((d) => ids.includes(d.id.slice(BENCH.length)));
@@ -482,6 +571,8 @@ export const computers = {
   program: { sheet: benchSheet("program"), reference: null, empty: plain(programDefinition()), given: [], owned: [benchCpu, ...benchBlocks] },
   display: { sheet: benchSheet("display"), reference: plain(display), empty: plain(pinsOnly(display)), given: [block("reg8")], owned: [benchCpu, ...benchBlocks] },
   cpu2: { sheet: benchSheet("cpu2"), reference: null, empty: plain(programDefinition()), given: [], owned: [benchCpu2, ...benchBlocks, benchReg4] },
+  // Its ROM is set to Reference CPU 3's instruction set, so Assemble reads that language (ADR 0046 item 4).
+  cpu3: { sheet: benchSheet("cpu3"), reference: null, empty: plain(programDefinition([], undefined, "cpu3")), given: [], owned: [benchCpu3, ...benchBlocks, benchReg4] },
 };
 /** The `program` component with `data` in its ROM, and `source` as the program editor shows it. */
 export const program = (data, source) => plain(programDefinition(data, source));

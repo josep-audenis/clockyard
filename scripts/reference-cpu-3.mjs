@@ -179,7 +179,7 @@ const reused = [...KEPT, ...KEPT2].map((id) => {
 });
 
 const ROWS = [6, 15, 24, 33];
-const components = [
+export const components = [
   ...reused,
 
   // Control: IR high split into the opcode's low bits and bit 15, sel chosen by bit 15, then the ROM.
@@ -235,7 +235,7 @@ const components = [
 const F = field3;
 const clocked = ["irl", "irh", "pc", "t", "h", "r0", "r1", "r2", "r3", "z", "c", "outr", "sptr", "hex", "sp"];
 const range = (n) => Array.from({ length: n }, (_, i) => i);
-const pairs = [
+export const pairs = [
   // Clock, constants, phase and halt: the first CPU's.
   ["clk.out", "one.a"],
   ["clk.out", "one.b"],

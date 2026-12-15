@@ -254,6 +254,36 @@ What exists to build on:
      `q` is wired to nothing, so it reads ground, a known 0; the width in
      the browser is left to step 5's miswired file, as item 7 says.
 
+   *As built (step 3):*
+   - **No `cpu3-pieces.mjs`.** Reference CPU 3 is not the first CPU with
+     parts added, as Reference CPU 2 is: it drops A, the phase gates and
+     the jump logic. So `computer.mjs` cuts it from the example's own
+     `components` and `pairs`, which `reference-cpu-3.mjs` now exports.
+     The bench's parts (program ROM, RAM, I/O, devices), the LEDs and
+     `irmerge`, which only feeds an LED, stay out. Each wire that crosses
+     the cut maps to the pin it becomes, and the others go. A wire the
+     map names but the sheet lacks stops the script, so the two cannot
+     drift apart. The example sheets do not change.
+   - **Renamed in the cut:** `pc` is `pcr` and `fetch` (the gate) is
+     `fetchg`, as in the first CPU's cut, since the pins have those
+     names. The sheet's clock part is the `clk` pin.
+   - **The buses:** on the sheet the four buffers of a bus meet at its
+     LED. In the cut they meet at the bus's first reader instead: the
+     ALU's `a` for bus A, the B multiplexer's `a` for bus B.
+   - **The slot's ROM** carries `isa: "cpu3"` already: `programDefinition`
+     takes it, and the cpu3 bench's empty program passes it.
+   - **`cpu3.rs`** loads `challenges/benches/cpu3.clockyard.json` and
+     compares the cut CPU with the model after every cycle. It runs both
+     examples' programs, three from the specification (a sum through a
+     pointer; loads and stores through registers to `KEY`, `HEX`, `SPTR`
+     and `SDATA`; nested calls) and 40 random programs of 128 cycles.
+     Each cycle it checks that `bus_drivers` finds two buses, that each
+     decoder enables one line, that each bus carries its register, that
+     no step reports anything (so no bus conflict), and that every port
+     is known except the buffers' outputs. Inside an instance
+     `net_drivers` names only the instance, so the test finds nets by
+     their ports.
+
 ## Alternatives considered
 
 - **A register file with two read ports,** as Reference CPU 3 has. That
