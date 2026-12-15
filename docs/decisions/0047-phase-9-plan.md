@@ -1,6 +1,6 @@
 # 0047. Phase 9: a 16-bit computer, and stepping one delta
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-15
 - Depends on: ADR 0043 (the Phase 8 plan, now built); ADRs 0014, 0018,
   0019, 0026, 0035, 0039, 0045, 0046; brief §2.3, §5.4, §16
