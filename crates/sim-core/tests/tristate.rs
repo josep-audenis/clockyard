@@ -678,6 +678,40 @@ fn a_clock_that_floats_while_a_load_or_a_reset_settles_is_no_edge() {
 }
 
 #[test]
+fn a_mismatch_carries_its_pins_width() {
+    // An 8-bit pin behind a buffer: disabled, every bit floats, and the report says the pin is 8 bits wide (ADR 0046).
+    let definition = json!({
+        "id": "byte",
+        "components": [wide("d", "switch", 8), part("e", "switch"), wide("t", "tri", 8), wide("y", "led", 8)],
+        "connections": wires(&[("d.out", "t.in"), ("e.out", "t.en"), ("t.out", "y.in")]),
+        "inputs": [{ "name": "d", "component": "d" }, { "name": "e", "component": "e" }],
+        "outputs": [{ "name": "y", "component": "y" }],
+    });
+    let description =
+        describe(json!({ "components": [], "connections": [], "definitions": [definition] }));
+    let challenge: Challenge = serde_json::from_value(json!({
+        "definition": "byte",
+        "inputs": [{ "name": "d", "width": 8 }, { "name": "e", "width": 1 }],
+        "outputs": [{ "name": "y", "width": 8 }],
+        "steps": [{ "set": { "d": 7, "e": 0 }, "expect": { "y": 7 } }],
+    }))
+    .unwrap();
+    match check(&description, &challenge) {
+        Report::Failed { mismatches, .. } => assert_eq!(
+            mismatches,
+            [Mismatch {
+                name: "y".into(),
+                expected: 7,
+                got: 0,
+                unknown: 0xFF,
+                width: 8,
+            }]
+        ),
+        other => panic!("expected a failed step, got {other:?}"),
+    }
+}
+
+#[test]
 fn a_challenge_counts_a_floating_or_unknown_output_as_a_mismatch() {
     let definition = json!({
         "id": "gate",
@@ -709,12 +743,16 @@ fn a_challenge_counts_a_floating_or_unknown_output_as_a_mismatch() {
                     name: "y".into(),
                     expected: 0,
                     got: 0,
-                    unknown: 1
+                    unknown: 1,
+                    width: 1,
                 }]
             );
-            // The unknown bits cross as their own field, left out when there are none.
+            // The unknown bits cross as their own field, left out when there are none; the width always (ADR 0046).
             let text = serde_json::to_string(&mismatches).unwrap();
-            assert_eq!(text, r#"[{"name":"y","expected":0,"got":0,"unknown":1}]"#);
+            assert_eq!(
+                text,
+                r#"[{"name":"y","expected":0,"got":0,"unknown":1,"width":1}]"#
+            );
         }
         other => panic!("expected a failed step, got {other:?}"),
     }

@@ -119,7 +119,7 @@ export type Report =
       step: number;
       inputs: { name: string; value: number }[];
       /** `unknown`: the bits of `got` that are not known, X where `got` has a 1 and Z where it has a 0 (ADR 0035). */
-      mismatches: { name: string; expected: number; got: number; unknown?: number }[];
+      mismatches: { name: string; expected: number; got: number; unknown?: number; width: number }[];
     }
   | { result: "refused"; reason: string };
 

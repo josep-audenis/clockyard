@@ -1,6 +1,6 @@
 // The bundled challenges (challenges/, ADR 0025): each challenge, its starter document, and a check's
 // report in words. The engine decides pass or fail; this only names what it reported.
-import { project, type CircuitDocument } from "../editor/document";
+import { hex, project, type CircuitDocument } from "../editor/document";
 import type { Challenge, CircuitDescription, Report } from "../simulation/protocol";
 import { parseDocument } from "./file";
 
@@ -62,20 +62,13 @@ const named = (name: string) => {
 };
 
 /**
- * A value with unknown bits in words (ADR 0035): one bit as `X` or `Z`; a wider one in hex, a digit `Z` if all its
- * bits are Z, `X` if any other is unknown. A known value is its number.
- * shortcut: a mismatch carries no width, so a top digit of fewer than four bits that is all Z reads X here, where
- * `hex` in editor/document.ts would say Z. No challenge allows a tri-state buffer; give mismatches a width when one does.
+ * A value with unknown bits in words (ADR 0035), at the mismatch's width (ADR 0046): one bit as `X` or `Z`; a wider one
+ * in hex as the readout writes it, a digit for every four bits, `Z` if all its bits are Z, `X` if any other is unknown.
+ * A known value is its number.
  */
-export function showUnknown(value: number, unknown = 0): string {
+export function showUnknown(value: number, width: number, unknown = 0): string {
   if (unknown === 0) return String(value);
-  if ((value | unknown) >>> 1 === 0) return value ? "X" : "Z";
-  let digits = "";
-  for (let rest = (value | unknown) >>> 0, shift = 0; rest !== 0; rest >>>= 4, shift += 4) {
-    const [v, u] = [(value >>> shift) & 15, (unknown >>> shift) & 15];
-    digits = (u === 0 ? v.toString(16).toUpperCase() : u === 15 && v === 0 ? "Z" : "X") + digits;
-  }
-  return `0x${digits}`;
+  return width > 1 ? hex(value, width, unknown) : value === 1 ? "X" : "Z";
 }
 
 const assignments = (values: { name: string; value: number }[]) => values.map(({ name, value }) => `${name} = ${value}`).join(", ");
@@ -91,7 +84,7 @@ export function reportText(report: Report, challenge: Challenge): string {
         ? `Passed all ${challenge.runs.length} runs, ${report.steps} steps: ${challenge.runs.map((run) => run.name).join("; ")}.`
         : `Passed, ${report.steps} of ${stepCount(challenge)} steps.`;
     case "failed": {
-      const wrong = report.mismatches.map(({ name, expected, got, unknown }) => `${named(name)} should be ${expected} but is ${showUnknown(got, unknown)}`).join("; ");
+      const wrong = report.mismatches.map(({ name, expected, got, unknown, width }) => `${named(name)} should be ${expected} but is ${showUnknown(got, width, unknown)}`).join("; ");
       // On a bench the run is named, and its steps are counted within it (ADR 0034).
       const steps = challenge.runs?.find((run) => run.name === report.run)?.steps.length ?? challenge.steps.length;
       const where = `${report.run === undefined ? "Step" : `Run ${report.run}, step`} ${report.step + 1} of ${steps} failed.`;

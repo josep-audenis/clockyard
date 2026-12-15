@@ -269,7 +269,7 @@ test("a challenge is checked through the boundary: passed, the first failing ste
     result: "failed",
     step: 0,
     inputs: [{ name: "A", value: 0 }],
-    mismatches: [{ name: "Y", expected: 1, got: 0 }],
+    mismatches: [{ name: "Y", expected: 1, got: 0, width: 1 }],
   });
   expect(JSON.parse(check(JSON.stringify(inverter("nor")), JSON.stringify(challenge)))).toEqual({
     result: "refused",

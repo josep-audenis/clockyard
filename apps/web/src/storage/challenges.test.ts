@@ -76,14 +76,27 @@ test("a challenge with a bench gets it projected, and its reports name the run a
   );
 });
 
-test("a value with unknown bits is written with X and Z digits (ADR 0035)", () => {
-  expect(showUnknown(3)).toBe("3");
-  expect(showUnknown(1, 1)).toBe("X");
-  expect(showUnknown(0, 1)).toBe("Z");
-  // 0xF known, then a digit all Z, then one with a single X bit.
-  expect(showUnknown(0x10f, 0x1f0)).toBe("0xXZF");
-  const failed = reportText({ result: "failed", step: 0, inputs: [], mismatches: [{ name: "Y", expected: 1, got: 1, unknown: 1 }] }, inverter);
+test("a value with unknown bits is written with X and Z digits at its width (ADR 0035, ADR 0046)", () => {
+  expect(showUnknown(3, 8)).toBe("3");
+  // One bit.
+  expect(showUnknown(1, 1, 1)).toBe("X");
+  expect(showUnknown(0, 1, 1)).toBe("Z");
+  // Two bits: all Z is Z, not X; one bit X is X.
+  expect(showUnknown(0, 2, 3)).toBe("0xZ");
+  expect(showUnknown(2, 2, 3)).toBe("0xX");
+  // Four bits, one unknown: a digit, not a 1-bit value.
+  expect(showUnknown(0, 4, 1)).toBe("0xX");
+  // Eight bits: leading digits kept. Only bit 0 unknown reads 0x0X, its digit's other bits being known; nothing driven
+  // reads 0xZZ.
+  expect(showUnknown(6, 8, 1)).toBe("0x0X");
+  expect(showUnknown(0, 8, 1)).toBe("0x0X");
+  expect(showUnknown(0, 8, 0xff)).toBe("0xZZ");
+  // 12 bits: 0xF known, then a digit all Z, then one with a single X bit.
+  expect(showUnknown(0x10f, 12, 0x1f0)).toBe("0xXZF");
+  const failed = reportText({ result: "failed", step: 0, inputs: [], mismatches: [{ name: "Y", expected: 1, got: 1, unknown: 1, width: 1 }] }, inverter);
   expect(failed).toContain("Y should be 1 but is X.");
+  const wide = { result: "failed" as const, step: 0, inputs: [], mismatches: [{ name: "Y", expected: 7, got: 0, unknown: 1, width: 8 }] };
+  expect(reportText(wide, inverter)).toContain("Y should be 7 but is 0x0X.");
 });
 
 test("a bench challenge's text comes in paragraphs, its instructions one to a line; the others are one paragraph (ADR 0040)", () => {

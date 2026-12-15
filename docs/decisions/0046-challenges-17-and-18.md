@@ -206,6 +206,25 @@ What exists to build on:
    5. The Playwright target, the about page, the README's table and the
       roadmap. It closes increment 3, and with it Phase 8.
 
+   *As built (step 1):*
+   - **`Mismatch.width`** is always serialized. A component check takes
+     its output pin's width. A bench run takes the width of the part a
+     name points to, an LED or a memory (`ram[16]` the RAM's word), from
+     the bench's own description, by `ports_shape`.
+   - **`showUnknown(value, width, unknown)`,** in that order, calls the
+     readout's `hex` (`editor/document.ts`) for any width above 1. The
+     report and the canvas's readout now write unknown bits alike, and
+     the shortcut comment about a narrow top digit is gone. A known value
+     is still written in decimal.
+   - **A digit with some bits unknown and the rest known is `X`,** as
+     `hex` has it and item 3 says: an 8-bit value with only bit 0
+     floating reads `0x0X`, not `0x0Z`. A digit reads `Z` only when all
+     its bits float.
+   - **Tests:** `tristate.rs` checks an 8-bit pin's width on a floating
+     output. The bench tests in `challenges.rs` check width 1 for `halt`
+     and 8 for `out`, a RAM byte and a screen byte. `challenges.test.ts`
+     covers widths 1, 2, 4, 8 and 12, and a report at width 8.
+
 ## Alternatives considered
 
 - **A register file with two read ports,** as Reference CPU 3 has. That
