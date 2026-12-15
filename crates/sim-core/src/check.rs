@@ -123,6 +123,8 @@ pub struct Mismatch {
     /// The bits of `got` that are not known (ADR 0035): `X` where `got` has a 1, `Z` where it has a 0.
     #[serde(skip_serializing_if = "is_zero")]
     pub unknown: u32,
+    /// The pin's, LED's or memory word's width in bits, so its unknown bits can be written at it (ADR 0046).
+    pub width: u32,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -317,6 +319,12 @@ fn run_on(computer: &CircuitDescription, challenge: &Challenge) -> Result<Report
         }
         let (mut sim, warnings) =
             Simulator::load(&computer).map_err(|errors| circuit_errors(&errors))?;
+        // Each bench part's width, by ID: an LED's, or a memory's word.
+        let widths: BTreeMap<String, u32> = computer
+            .components
+            .iter()
+            .map(|c| (c.id.clone(), c.ports_shape().map_or(1, |shape| shape.width)))
+            .collect();
         if let Some(d) = warnings.iter().find(|d| d.code == Code::Unstable) {
             return Err(refused(format!(
                 "The circuit did not settle when it started: {}",
@@ -326,7 +334,7 @@ fn run_on(computer: &CircuitDescription, challenge: &Challenge) -> Result<Report
         // What the steps so far set, for the report.
         let mut inputs: BTreeMap<&str, u32> = BTreeMap::new();
         for (step, s) in run.steps.iter().enumerate() {
-            let mismatches = bench_step(&mut sim, s).map_err(|problem| match problem {
+            let mismatches = bench_step(&mut sim, &widths, s).map_err(|problem| match problem {
                 Problem::Fault(what) => {
                     fault(format!("run {}, step {}: {what}", run.name, step + 1))
                 }
@@ -366,7 +374,11 @@ enum Problem {
 }
 
 /// One step on a bench: its switches set, its cycles run, and what differs from what it expects.
-fn bench_step(sim: &mut Simulator, step: &Step) -> Result<Vec<Mismatch>, Problem> {
+fn bench_step(
+    sim: &mut Simulator,
+    widths: &BTreeMap<String, u32>,
+    step: &Step,
+) -> Result<Vec<Mismatch>, Problem> {
     let settle = |result: Result<Vec<crate::Diagnostic>, String>| match result {
         Err(message) => Err(Problem::Fault(message)),
         Ok(report) => match report.into_iter().find(crate::Diagnostic::is_error) {
@@ -394,21 +406,22 @@ fn bench_step(sim: &mut Simulator, step: &Step) -> Result<Vec<Mismatch>, Problem
         }
     }
     let mut mismatches = Vec::new();
-    let mut compare = |name: String, expected: u32, (got, unknown): (u32, u32)| {
+    let mut compare = |name: String, part: &str, expected: u32, (got, unknown): (u32, u32)| {
         if got != expected || unknown != 0 {
             mismatches.push(Mismatch {
                 name,
                 expected,
                 got,
                 unknown,
+                width: widths.get(part).copied().unwrap_or(1),
             });
         }
     };
     if let Some(until) = &step.until {
-        compare(until.clone(), 1, led(sim, until)?);
+        compare(until.clone(), until, 1, led(sim, until)?);
     }
     for (name, &expected) in &step.expect {
-        compare(name.clone(), expected, led(sim, name)?);
+        compare(name.clone(), name, expected, led(sim, name)?);
     }
     for (part, bytes) in &step.memory {
         let (Some(words), Some(unknown)) = (sim.memory(part), sim.memory_unknown(part)) else {
@@ -419,7 +432,7 @@ fn bench_step(sim: &mut Simulator, step: &Step) -> Result<Vec<Mismatch>, Problem
                 return Err(Problem::Fault(format!("{part} has no address {address}")));
             };
             let unknown = unknown.get(address as usize).copied().unwrap_or(0);
-            compare(format!("{part}[{address}]"), expected, (got, unknown));
+            compare(format!("{part}[{address}]"), part, expected, (got, unknown));
         }
     }
     Ok(mismatches)
@@ -592,6 +605,7 @@ fn run(bench: &CircuitDescription, challenge: &Challenge) -> Result<Report, Repo
                     expected,
                     got,
                     unknown,
+                    width: output.width,
                 });
             }
         }
