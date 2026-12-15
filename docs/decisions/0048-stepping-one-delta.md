@@ -170,6 +170,19 @@ What the engine has that matters here:
       on the canvas; the Playwright target; the about page and the
       roadmap. This closes the increment.
 
+   *As built (step 1):* the rule is `docs/simulation-model.md`'s
+   "Stepping one delta", under Execution controls. It also covers what
+   items 2 to 5 leave implicit:
+   - A held settle fixes its edge snapshot, and whether it takes the
+     four-state path, when it starts, as a whole settle does.
+   - `watch` and `watch_wires` finish a held settle first.
+   - A challenge's check is unaffected, since it runs on its own
+     simulator.
+   - A step with nothing held and no clock changes nothing.
+
+   Waveforms gain one line saying a held settle records once, when it
+   ends. Test obligations gain the property test and the chain.
+
 ## Alternatives considered
 
 - **Next delta always available, with no toggle.** It would have to start

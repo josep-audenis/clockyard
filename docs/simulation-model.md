@@ -290,8 +290,8 @@ fit; anything else new or changed starts at 0, and nets still settle from 0, so
 a latch built from gates is not kept. The editor sends a connectivity edit
 (undo and redo too) as such a load, so the circuit keeps running from where it
 was; opening a file, example, project, link or sheet is a plain load from time
-0, and Reset is the way back to 0. A run under way keeps running. Stepping a
-single delta is planned.
+0, and Reset is the way back to 0. A run under way keeps running. A settle
+can also be stepped one delta at a time (below).
 
 *ADR 0038:* **a press between two ticks.** An input change is applied
 between ticks and settled at once, so combinational logic always sees it.
@@ -308,6 +308,61 @@ going (Run or Run until). A reload that sends a
 held button's `1` again keeps the noted tick; Reset sets it to 0, as time
 goes back to 0.
 
+### Stepping one delta
+
+*ADR 0048.* A settle can be **held**: started, with none of its deltas run,
+then run one delta at a time.
+
+- **What holds.** While delta stepping is on, an input change (a switch, a
+  push button, a keyboard key) and a tick start a settle and stop before its
+  first delta. Its dirty components are known; nothing is evaluated yet.
+  The snapshot a flip-flop's edge is read against, and whether the settle
+  takes the four-state path, are fixed then, as when a settle starts.
+- **One delta step** runs the next delta of the held settle, exactly as the
+  whole settle would run it: every dirty component reads the same snapshot,
+  and the writes apply after. A flip-flop or RAM samples in the delta in
+  which its `clk` rises, as always.
+- **The end.** When a delta leaves nothing dirty, the settle ends as a whole
+  settle ends: watched nets are recorded, buses are checked for a conflict,
+  and the report is made. Nothing is held any more.
+- **With nothing held,** one delta step starts the next tick (the clock to
+  its next level, time + 1) and holds it. With no clock there is no next
+  tick: the step changes nothing.
+- **Every other command finishes a held settle first,** by running its
+  remaining deltas at once, then acts:
+
+  | Command | With a settle held |
+  |---------|--------------------|
+  | Step | Finishes it, and stops: no tick. The next Step steps as before |
+  | Run, Run until | Finish it, then run; delta stepping turns off |
+  | Turning delta stepping off | Finishes it |
+  | An edit (`load_keeping`) | Finishes it, then reloads keeping state |
+  | `watch`, `watch_wires` | Finish it, then watch |
+  | Reset | Drops it: the reset settles from all-zero nets |
+  | A plain load | Drops it |
+  | A challenge's check | Unaffected: it runs on its own simulator |
+
+- **Never held:** a load's and a reset's settle, which start from all-zero
+  nets, and their topological pre-pass (Initial state). They are the
+  engine starting up, not a change the user made.
+- **The limit.** A held settle counts its deltas against the same limit as
+  a whole one. The step that reaches the limit runs the marking and
+  clearing rounds at once (A loop that does not settle) and reports
+  `unstable` with the same message and parts. Those rounds are never
+  stepped.
+- **While held,** every net holds its value after the last delta run, and
+  so do flip-flops, memories and the screen. The engine names the parts the
+  next delta evaluates, each once, by top-level ID (a part inside an
+  instance as the instance), and the next delta's number. No conflict is
+  reported until the settle ends, so a bus that floats or clashes for one
+  delta while its enables change (A bus in conflict) shows `Z` or `X` and
+  is never reported. Waveforms record nothing until the end (below).
+- **Equivalence.** A settle run one delta at a time ends in exactly the
+  state, records and report of the same settle run whole. Nothing in a
+  delta depends on whether the settle is held, so this holds by
+  construction; a property test confirms it.
+- A settle that is not held runs as before, with no added work.
+
 ### Waveforms
 
 `watch(nets)` records chosen nets (ADR 0026); a net already watched keeps its
@@ -320,7 +375,8 @@ record. After every settle (a switch
 change, each tick, a reset), a watched net whose value or unknown bits
 differ from its last record gets `(time, value, unknown)`; a later settle at the same tick replaces that
 tick's value, so a net has one value per tick and deltas inside a settle are
-never recorded. Recording happens inside `tick`, so the record after *n* ticks
+never recorded, nor are those of a held settle (ADR 0048), which records
+once, when it ends. Recording happens inside `tick`, so the record after *n* ticks
 does not depend on how the ticks were split into calls. The record keeps the
 last 4,096 ticks (`WAVE_WINDOW`) and the value in force when that window
 starts. A reset clears it, as does a plain load, which starts with nothing
@@ -621,6 +677,13 @@ so the editor can highlight the culprit. Neither category crashes the app.
   conflict; two buffers inside one instance are named by it with their
   paths; `unstable` comes alone; a load that starts in conflict reports
   it once.
+- *ADR 0048:* a settle stepped one delta at a time agrees with the same
+  settle run whole, on random circuits with loops, flip-flops and tri-state
+  buses, after random input changes and ticks: nets, unknown bits, state,
+  records and report, the delta limit included. A chain of *n* NOT gates
+  changes gate *k* in delta *k* and ends after delta *n*. Each command that
+  finishes a held settle leaves what a whole settle would have; Reset and a
+  load drop it. With no clock, a step with nothing held changes nothing.
 - Cascades, fan-out, re-evaluation after toggles.
 - Order independence: shuffling component order at compile time gives
   identical results.

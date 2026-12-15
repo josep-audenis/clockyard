@@ -103,7 +103,9 @@ third `isa` value; and challenges 19 and 20 on what it adds. Increment 1,
 stepping one delta, is designed in ADR 0048 (accepted): with Deltas on, an
 input change or a tick holds its settle, Next delta runs one round of it,
 and every other command finishes it first. Four steps: the rule, the
-engine, the worker, the editor.
+engine, the worker, the editor. Step 1 is done: the rule is in
+`docs/simulation-model.md` (Stepping one delta), with its test
+obligations.
 
 ## Phase 0 — Foundation ✅
 
