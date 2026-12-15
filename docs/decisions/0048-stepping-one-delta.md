@@ -171,17 +171,36 @@ What the engine has that matters here:
       roadmap. This closes the increment.
 
    *As built (step 1):* the rule is `docs/simulation-model.md`'s
-   "Stepping one delta", under Execution controls. It also covers what
-   items 2 to 5 leave implicit:
-   - A held settle fixes its edge snapshot, and whether it takes the
-     four-state path, when it starts, as a whole settle does.
-   - `watch` and `watch_wires` finish a held settle first.
-   - A challenge's check is unaffected, since it runs on its own
+   "Stepping one delta", under Execution controls. Against the items
+   above:
+   - **Numbering (item 8 corrected):** a switch and a clock are
+     primitives, so delta 1 evaluates them. On a chain of *n* NOT gates,
+     gate *k* changes in delta *k* + 1, and the settle ends after delta
+     *n* + 1.
+   - **What holds (item 2 narrowed):** an input change, and the tick a
+     delta step starts. Step's ticks run whole when nothing is held, and
+     so does the switch restore the editor sends after every load.
+   - **Step (item 6 corrected):** with a settle held, Step maps to
+     finishing it, not to `step_cycle`, which would finish and then tick.
+   - **Reports:** whoever finishes a held settle passes its report on
+     first. Run does not tick if it ended `unstable`. The worker finishes
+     explicitly before each command, so `watch`'s and `load_keeping`'s
+     callers need no new return value. `load_keeping` reads `previous`
+     by shared reference and cannot finish it itself.
+   - **An input change while held** finishes the held settle and holds
+     its own. It never joins the held one, whose snapshot predates it.
+   - **The four-state path** is decided as in a whole settle: checked at
+     the start, and switched on by a delta that makes a bit unknown.
+   - **A bus** among the next delta's parts is named by all its buffers.
+   - **No clock:** a step with nothing held changes nothing, time
+     included, unlike a tick.
+   - **Unaffected:** a challenge's check, since it runs on its own
      simulator.
-   - A step with nothing held and no clock changes nothing.
 
    Waveforms gain one line saying a held settle records once, when it
-   ends. Test obligations gain the property test and the chain.
+   ends. Test obligations gain the property test on both paths, the
+   chain, the names, the records, the table and the input change while
+   held.
 
 ## Alternatives considered
 

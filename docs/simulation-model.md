@@ -313,28 +313,47 @@ goes back to 0.
 *ADR 0048.* A settle can be **held**: started, with none of its deltas run,
 then run one delta at a time.
 
-- **What holds.** While delta stepping is on, an input change (a switch, a
-  push button, a keyboard key) and a tick start a settle and stop before its
-  first delta. Its dirty components are known; nothing is evaluated yet.
-  The snapshot a flip-flop's edge is read against, and whether the settle
-  takes the four-state path, are fixed then, as when a settle starts.
-- **One delta step** runs the next delta of the held settle, exactly as the
+- **What holds.** While delta stepping is on, two things start a held
+  settle: an input change (a switch, a push button, a keyboard key), and
+  the tick that a delta step starts (below). Nothing else holds:
+  - Step's ticks, with nothing held, run whole (`step_cycle`);
+  - a load's and a reset's settle, their topological pre-pass (Initial
+    state), and the switch values the editor sends again after a load,
+    plain or keeping state, all run whole. They are the engine starting
+    up, not a change the user made.
+- **Numbering.** A held settle starts with its changed switches or clocks
+  dirty, so **delta 1 evaluates them** and their outputs change in it. On a
+  switch driving a chain of *n* NOT gates, gate *k*'s output changes in
+  delta *k* + 1, and the settle ends after delta *n* + 1.
+- **One delta step** runs the next delta of the held settle exactly as the
   whole settle would run it: every dirty component reads the same snapshot,
   and the writes apply after. A flip-flop or RAM samples in the delta in
-  which its `clk` rises, as always.
+  which its `clk` rises, as always. The snapshot a flip-flop's edge is read
+  against is taken when the settle starts. Whether it takes the four-state
+  path is decided as a whole settle decides it: checked when it starts, and
+  switched on by any delta that makes a bit unknown.
 - **The end.** When a delta leaves nothing dirty, the settle ends as a whole
   settle ends: watched nets are recorded, buses are checked for a conflict,
-  and the report is made. Nothing is held any more.
+  and the report is made, with the warning that a loop's `X` remains if it
+  does. That delta step returns the report. Nothing is held any more.
 - **With nothing held,** one delta step starts the next tick (the clock to
   its next level, time + 1) and holds it. With no clock there is no next
-  tick: the step changes nothing.
-- **Every other command finishes a held settle first,** by running its
-  remaining deltas at once, then acts:
+  tick, and the step changes nothing, time included. This differs from a
+  tick on a circuit with no clock, which moves time on; a delta step only
+  ever runs deltas.
+- **Finishing.** A held settle can be finished: its remaining deltas run at
+  once, and the report is what the input change or tick would have
+  reported had it settled whole. Whoever finishes it passes that report on
+  first, before anything the next command reports. A command never adds
+  dirty components to a held settle, since they would read a snapshot
+  taken before they changed (Edge sampling rule).
 
-  | Command | With a settle held |
-  |---------|--------------------|
-  | Step | Finishes it, and stops: no tick. The next Step steps as before |
-  | Run, Run until | Finish it, then run; delta stepping turns off |
+  | Command, with a settle held | What happens |
+  |-----------------------------|--------------|
+  | An input change | Finishes it, then holds a settle of its own |
+  | A delta step | Runs the next delta |
+  | Step | Finishes it and stops: no tick. The next Step runs `step_cycle` |
+  | Run, Run until | Finish it, then run, unless it ended `unstable`: then nothing ticks. Delta stepping turns off |
   | Turning delta stepping off | Finishes it |
   | An edit (`load_keeping`) | Finishes it, then reloads keeping state |
   | `watch`, `watch_wires` | Finish it, then watch |
@@ -342,25 +361,27 @@ then run one delta at a time.
   | A plain load | Drops it |
   | A challenge's check | Unaffected: it runs on its own simulator |
 
-- **Never held:** a load's and a reset's settle, which start from all-zero
-  nets, and their topological pre-pass (Initial state). They are the
-  engine starting up, not a change the user made.
+  The worker finishes a held settle explicitly before each of these, so
+  every report has a place to go. The engine's other operations also
+  finish one first, as a guard, and put its report before their own.
 - **The limit.** A held settle counts its deltas against the same limit as
   a whole one. The step that reaches the limit runs the marking and
   clearing rounds at once (A loop that does not settle) and reports
   `unstable` with the same message and parts. Those rounds are never
   stepped.
 - **While held,** every net holds its value after the last delta run, and
-  so do flip-flops, memories and the screen. The engine names the parts the
-  next delta evaluates, each once, by top-level ID (a part inside an
-  instance as the instance), and the next delta's number. No conflict is
-  reported until the settle ends, so a bus that floats or clashes for one
-  delta while its enables change (A bus in conflict) shows `Z` or `X` and
-  is never reported. Waveforms record nothing until the end (below).
+  so do flip-flops, memories and the screen. The engine names the next
+  delta's number and the parts it evaluates, each once, by top-level ID: a
+  part inside an instance as the instance, and a bus as every buffer on it
+  (as an `unstable` report names them). No conflict is reported until the
+  settle ends, so a bus that floats or clashes for one delta while its
+  enables change (A bus in conflict) shows `Z` or `X` and is never
+  reported. Waveforms record nothing until the end (below).
 - **Equivalence.** A settle run one delta at a time ends in exactly the
-  state, records and report of the same settle run whole. Nothing in a
-  delta depends on whether the settle is held, so this holds by
-  construction; a property test confirms it.
+  state, records and report of the same settle run whole. A delta reads
+  only the nets, the state and its dirty list, and nothing else changes
+  them between steps, since every command finishes a held settle first.
+  So this holds by construction; a property test confirms it.
 - A settle that is not held runs as before, with no added work.
 
 ### Waveforms
@@ -679,11 +700,15 @@ so the editor can highlight the culprit. Neither category crashes the app.
   it once.
 - *ADR 0048:* a settle stepped one delta at a time agrees with the same
   settle run whole, on random circuits with loops, flip-flops and tri-state
-  buses, after random input changes and ticks: nets, unknown bits, state,
-  records and report, the delta limit included. A chain of *n* NOT gates
-  changes gate *k* in delta *k* and ends after delta *n*. Each command that
-  finishes a held settle leaves what a whole settle would have; Reset and a
-  load drop it. With no clock, a step with nothing held changes nothing.
+  buses, after random input changes and ticks, on the two-state and the
+  four-state path: nets, unknown bits, state, records and report, the delta
+  limit included. On a chain of *n* NOT gates, delta 1 evaluates the
+  switch, gate *k* changes in delta *k* + 1, and the settle ends after
+  delta *n* + 1; each step names the next delta's number and parts, a bus
+  as its buffers. No record changes while a settle is held. Each command in
+  the table does what it says, and passes the held settle's report on
+  first; an input change while held finishes the first settle and holds
+  its own. With no clock, a step with nothing held changes nothing.
 - Cascades, fan-out, re-evaluation after toggles.
 - Order independence: shuffling component order at compile time gives
   identical results.
