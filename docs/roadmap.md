@@ -74,8 +74,8 @@ the 10,000 setting as the first two do (`docs/performance.md`). Step 4
 is done, and with it increment 2: the `multiply` example, 13 × 11 by
 shifts and adds on all four registers, held natively to its 100 cycles
 and to 143 on `HEX` and `OUT`, and the target in Playwright: opened from
-the Examples list, it runs to its halt with `8F` on the digits. Next:
-increment 3, challenges 17 and 18, designed in ADR 0046 (accepted): a
+the Examples list, it runs to its halt with `8F` on the digits. Increment
+3, challenges 17 and 18, is designed in ADR 0046 (accepted): a
 register file of four `reg8`s read onto one bus through tri-state
 buffers, a mismatch that reports its width, and a program for Reference
 CPU 3 that writes the first n Fibonacci terms through a pointer, checked

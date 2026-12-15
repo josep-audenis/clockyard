@@ -2539,10 +2539,11 @@ test("challenges 13 to 15 and 17: each starter fails and each solution passes (A
 });
 
 test("challenge 17: a read decoder that enables two buffers shows its X in hex at the pin's width (ADR 0046)", async ({ page }) => {
-  // Line 0 of the read decoder also enables R1's buffer: reading R0 (0x3C) and R1 (0x00) together, every nibble differs.
+  // Line 0 of the read decoder also enables R1's buffer: reading R0 (0x3C) and R1 (0xA5, written at step 5) together, both nibbles have bits that differ.
   const document = JSON.parse(readFileSync(solution("17-register-file"), "utf8")) as CircuitDocument;
-  const file = document.definitions!.find((d) => d.id === "regfile")!;
-  const wire = file.circuit.wires.find((w) => "component" in w.to && w.to.component === "t1" && w.to.port === "en")!;
+  const file = document.definitions?.find((d) => d.id === "regfile");
+  const wire = file?.circuit.wires.find((w) => "component" in w.to && w.to.component === "t1" && w.to.port === "en");
+  if (!wire) throw new Error("the solution's register file has a wire to t1.en");
   wire.from = { component: "rd0", port: "out" };
   await page.goto("/");
   const buffer = Buffer.from(JSON.stringify(document));

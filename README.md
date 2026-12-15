@@ -57,7 +57,7 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 
 ## Features
 
-> **Status: pre-alpha.** Phases 0–7 are done; Phase 8 is planned.
+> **Status: pre-alpha.** Phases 0–8 are done; what comes next is not yet planned.
 > See the [roadmap](docs/roadmap.md) for what is in and what comes next.
 
 - **Gates to buses.** AND, OR, XOR, NAND, NOR, XNOR, NOT, tri-state buffers,

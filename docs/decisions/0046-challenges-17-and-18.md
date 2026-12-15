@@ -310,7 +310,7 @@ What exists to build on:
    - **Playwright:** challenge 18's starter and solution went in with step
      4. This step adds challenge 17's file with line 0 of the read
      decoder also enabling R1's buffer. Reading R0 (`0x3C`) with R1
-     (`0x00`) differs in both nibbles, so the report says `q should be 60
+     (`0xA5`, written at step 5) differs in both nibbles, so the report says `q should be 60
      but is 0xXX`. The test edits the solution in memory and imports it.
    - **The about page** lists 17 and 18 and a done Phase 8. The README
      counts eighteen challenges. The roadmap marks Phase 8 done.
