@@ -44,7 +44,7 @@ plans for Phase 2 is in.
 computers, rough edges, challenges 13 to 16, and a project others can join
 (ADR 0042), recorded under Next increment.
 
-**Phase 8 — planned** (ADR  0043): bus conflicts named, Reference CPU 3
+**Phase 8 — ✅ done** (ADR  0043): bus conflicts named, Reference CPU 3
 with registers, then challenges 17 and 18. Increment 1, bus conflicts
 named, is designed in ADR 0044 (accepted). Step 1 is done: the rule
 is in `docs/simulation-model.md`. Step 2 is done: a `bus` benchmark
@@ -74,8 +74,8 @@ the 10,000 setting as the first two do (`docs/performance.md`). Step 4
 is done, and with it increment 2: the `multiply` example, 13 × 11 by
 shifts and adds on all four registers, held natively to its 100 cycles
 and to 143 on `HEX` and `OUT`, and the target in Playwright: opened from
-the Examples list, it runs to its halt with `8F` on the digits. Next:
-increment 3, challenges 17 and 18, designed in ADR 0046 (accepted): a
+the Examples list, it runs to its halt with `8F` on the digits. Increment
+3, challenges 17 and 18, is designed in ADR 0046 (accepted): a
 register file of four `reg8`s read onto one bus through tri-state
 buffers, a mismatch that reports its width, and a program for Reference
 CPU 3 that writes the first n Fibonacci terms through a pointer, checked
@@ -87,7 +87,12 @@ solution, starter and tests. Step 3 is done: the `cpu3` bench, Reference
 CPU 3 cut from its example sheet along its memory boundary and held to the
 model after every cycle, with its slot's ROM set to its instruction set. Step 4 is done: challenge 18, a
 program for Reference CPU 3 that writes the first n Fibonacci terms through a
-pointer, on the `cpu3` bench, with its solution, starter and tests.
+pointer, on the `cpu3` bench, with its solution, starter and tests. Step 5
+is done, and with it increment 3 and Phase 8: the about page lists eighteen
+challenges and Phase 8, the README counts them, and the target in
+Playwright: challenge 18's starter fails and its solution passes through
+the Check button, and challenge 17's file with a read decoder that enables
+two buffers fails with `0xXX` on `q`. What follows Phase 8 is not planned.
 
 ## Phase 0 — Foundation ✅
 
@@ -914,8 +919,11 @@ each bus whose enabled buffers disagree once settled, naming them with
 their values, kept through a run, at about 5% of `bus-1k`'s ticks.
 Increment 2, Reference CPU 3 (ADR 0045), is built: four registers on two
 tri-state read buses, its own instruction set and assembler, held to a
-model after every cycle, and the `multiply` example. Increment 3 is designed in ADR 0046:
-challenges 17 and 18.
+model after every cycle, and the `multiply` example. Increment 3,
+challenges 17 and 18 (ADR 0046), is built: a register file on one bus,
+checked with its mismatch's width, and a program for Reference CPU 3 that
+writes Fibonacci terms through a pointer, on a `cpu3` bench. Phase 8 is
+done.
 
 Rough edges still open, each by design (ADR 0040):
 
