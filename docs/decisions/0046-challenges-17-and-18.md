@@ -211,11 +211,13 @@ What exists to build on:
      its output pin's width. A bench run takes the width of the part a
      name points to, an LED or a memory (`ram[16]` the RAM's word), from
      the bench's own description, by `ports_shape`.
-   - **`showUnknown(value, width, unknown)`,** in that order, calls the
-     readout's `hex` (`editor/document.ts`) for any width above 1. The
-     report and the canvas's readout now write unknown bits alike, and
-     the shortcut comment about a narrow top digit is gone. A known value
-     is still written in decimal.
+   - **`showUnknown(value, width, unknown)`** takes the width before
+     `unknown`, not after it as item 3 writes it, so `unknown` keeps its
+     default of 0. With unknown bits it is the readout's `showValue`
+     (`editor/document.ts`; since step 2 it calls it outright), so the
+     report and the canvas's readout write them alike, and the shortcut
+     comment about a narrow top digit is gone. A known value is still
+     written in decimal.
    - **A digit with some bits unknown and the rest known is `X`,** as
      `hex` has it and item 3 says: an 8-bit value with only bit 0
      floating reads `0x0X`, not `0x0Z`. A digit reads `Z` only when all
@@ -224,6 +226,28 @@ What exists to build on:
      output. The bench tests in `challenges.rs` check width 1 for `halt`
      and 8 for `out`, a RAM byte and a screen byte. `challenges.test.ts`
      covers widths 1, 2, 4, 8 and 12, and a report at width 8.
+
+   *As built (step 2):*
+   - **`dff` is allowed,** unlike item 2. The parts check looks inside the
+     provided `reg8` too, and it is built from flip-flops, as challenge
+     15 allows `dff` for its `reg4`. A user can therefore build a register
+     from flip-flops rather than use the one provided; the check reads
+     behaviour, so both pass.
+   - **The steps:** 62, from a model in `scripts/challenges.mjs`
+     (`regfileSteps`). `q` is expected from step 8, once all four
+     registers differ, and the model throws if a later step would read
+     `q` while two are equal. An edge with `we` at 0 comes at every
+     `wsel`, then every register is read once more: without those, a
+     write that ignored `we` for R2 alone passed.
+   - **The solution** loads each register from a 3-input AND (`we` and
+     the two `wsel` terms) and reads through four 8-bit buffers onto
+     `q`.
+   - **Native tests:** the solution passes and the starter fails. A write
+     that ignores `we`, `wsel`'s bits swapped, and a register loaded on
+     every `we` fail. A read line that enables two buffers fails with one
+     mismatch on `q`, width 8, its unknown bits `X`.
+   - **Playwright:** challenge 17 joins 13 to 15 in the test that fails
+     each starter and passes each solution through Check.
 
 ## Alternatives considered
 

@@ -1,6 +1,6 @@
 // The bundled challenges (challenges/, ADR 0025): each challenge, its starter document, and a check's
 // report in words. The engine decides pass or fail; this only names what it reported.
-import { hex, project, type CircuitDocument } from "../editor/document";
+import { project, showValue, type CircuitDocument } from "../editor/document";
 import type { Challenge, CircuitDescription, Report } from "../simulation/protocol";
 import { parseDocument } from "./file";
 
@@ -67,8 +67,7 @@ const named = (name: string) => {
  * A known value is its number.
  */
 export function showUnknown(value: number, width: number, unknown = 0): string {
-  if (unknown === 0) return String(value);
-  return width > 1 ? hex(value, width, unknown) : value === 1 ? "X" : "Z";
+  return unknown === 0 ? String(value) : showValue(value, width, unknown);
 }
 
 const assignments = (values: { name: string; value: number }[]) => values.map(({ name, value }) => `${name} = ${value}`).join(", ");

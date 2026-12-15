@@ -89,7 +89,8 @@ fn there_are_sixteen_challenges() {
             "13-decoder",
             "14-shifter",
             "15-stack",
-            "16-drawing"
+            "16-drawing",
+            "17-register-file"
         ]
     );
 }
@@ -389,6 +390,36 @@ fn plausible_wrong_circuits_fail() {
     Mutant::new("15-stack")
         .rewire(("ad2", "a"), ("spr", "q"))
         .fails();
+    // The register file (ADR 0046 item 7): a write that ignores we, wsel's two bits swapped, and a register that loads
+    // on every edge.
+    Mutant::new("17-register-file")
+        .rewire(("ld2", "a"), ("ws", "f1"))
+        .fails();
+    Mutant::new("17-register-file")
+        .rewire(("ld1", "b"), ("ws", "f1"))
+        .rewire(("ld1", "c"), ("nw0", "out"))
+        .fails();
+    Mutant::new("17-register-file")
+        .rewire(("r3", "en"), ("we", "out"))
+        .fails();
+}
+
+#[test]
+fn a_register_file_that_enables_two_buffers_reads_x_at_the_pins_width() {
+    // Line 0 of the read decoder enables R1's buffer too: reading R0 puts two different bytes on q (ADR 0046 items
+    // 2 and 3).
+    let mutant = Mutant::new("17-register-file").rewire(("t1", "en"), ("rd0", "out"));
+    match check(&mutant.doc, &challenge("17-register-file")) {
+        Report::Failed { mismatches, .. } => {
+            let [m] = &mismatches[..] else {
+                panic!("one mismatch: {mismatches:?}")
+            };
+            assert_eq!((m.name.as_str(), m.width), ("q", 8));
+            assert_ne!(m.unknown, 0, "the bits where R0 and R1 differ are X: {m:?}");
+            assert_eq!(m.got & m.unknown, m.unknown, "X, not Z: {m:?}");
+        }
+        other => panic!("expected a failed step, got {other:?}"),
+    }
 }
 
 #[test]

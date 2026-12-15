@@ -81,7 +81,9 @@ buffers, a mismatch that reports its width, and a program for Reference
 CPU 3 that writes the first n Fibonacci terms through a pointer, checked
 on a new `cpu3` bench. Five steps. Step 1 is done: a check's mismatch
 carries its width, and the report writes unknown bits as the readout
-does (`0x0X`, `0xZZ`).
+does (`0x0X`, `0xZZ`). Step 2 is done: challenge 17, the register file,
+four provided `reg8`s read onto one bus through tri-state buffers, its
+solution, starter and tests.
 
 ## Phase 0 — Foundation ✅
 
