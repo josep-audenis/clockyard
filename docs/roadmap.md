@@ -85,7 +85,9 @@ does (`0x0X`, `0xZZ`). Step 2 is done: challenge 17, the register file,
 four provided `reg8`s read onto one bus through tri-state buffers, its
 solution, starter and tests. Step 3 is done: the `cpu3` bench, Reference
 CPU 3 cut from its example sheet along its memory boundary and held to the
-model after every cycle, with its slot's ROM set to its instruction set.
+model after every cycle, with its slot's ROM set to its instruction set. Step 4 is done: challenge 18, a
+program for Reference CPU 3 that writes the first n Fibonacci terms through a
+pointer, on the `cpu3` bench, with its solution, starter and tests.
 
 ## Phase 0 — Foundation ✅
 

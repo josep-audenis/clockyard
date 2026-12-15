@@ -70,7 +70,7 @@ fn refusal(report: Report) -> String {
 }
 
 #[test]
-fn there_are_seventeen_challenges() {
+fn there_are_eighteen_challenges() {
     assert_eq!(
         all(),
         [
@@ -90,7 +90,8 @@ fn there_are_seventeen_challenges() {
             "14-shifter",
             "15-stack",
             "16-drawing",
-            "17-register-file"
+            "17-register-file",
+            "18-table"
         ]
     );
 }
@@ -1203,5 +1204,145 @@ fn the_drawing_challenge_takes_a_program_without_a_call_and_fails_a_pixel_too_ma
     match report(&drawing("loop: JMP loop"), &c) {
         Report::Failed { mismatches, .. } => assert_eq!(mismatches[0].name, "halt"),
         other => panic!("expected a failed run, got {other:?}"),
+    }
+}
+
+// --- Challenge 18 (ADR 0046) ------------------------------------------------------------
+
+/// `words` run on Reference CPU 3's model with `key` held: the cycles to its halt, and RAM 0 to 47.
+fn tabled(words: &[u16], key: u8) -> (u32, Vec<u8>) {
+    let mut model = common::cpu3::Model::new(words);
+    model.key = key;
+    let mut cycles = 0;
+    while !model.state.h {
+        assert!(cycles < 10_000, "the program halts");
+        model.cycle();
+        cycles += 1;
+    }
+    (cycles, model.state.ram[..48].to_vec())
+}
+
+/// A copy of challenge 18's solution with `source` assembled for Reference CPU 3 into its program ROM.
+fn table(source: &str) -> CircuitDescription {
+    let mut document = solution("18-table");
+    let program = document
+        .definitions
+        .iter_mut()
+        .find(|d| d.id == "program")
+        .unwrap();
+    let rom = program
+        .components
+        .iter_mut()
+        .find(|c| c.kind == "rom")
+        .unwrap();
+    let words = asm::cpu3::assemble(source).unwrap_or_else(|e| panic!("{source} assembles: {e:?}"));
+    rom.data = Some(words.iter().map(|&w| f64::from(w)).collect());
+    document
+}
+
+#[test]
+fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_model() {
+    let c = challenge("18-table");
+    let document: serde_json::Value =
+        serde_json::from_str(&read("solutions/18-table.clockyard.json")).expect("a document");
+    let rom = document["definitions"]
+        .as_array()
+        .expect("definitions")
+        .iter()
+        .find(|d| d["id"] == "program")
+        .and_then(|d| {
+            d["circuit"]["components"]
+                .as_array()?
+                .iter()
+                .find(|c| c["kind"] == "rom")
+        })
+        .expect("the program's ROM");
+    assert_eq!(
+        rom["props"]["isa"], "cpu3",
+        "the ROM assembles Reference CPU 3"
+    );
+    let words: Vec<u16> = rom["props"]["data"]
+        .as_array()
+        .expect("words")
+        .iter()
+        .map(|w| w.as_u64().expect("a word") as u16)
+        .collect();
+    let source = rom["props"]["source"].as_str().expect("its source");
+    assert_eq!(
+        words,
+        asm::cpu3::assemble(source).expect("it assembles"),
+        "the ROM holds its source as assembled"
+    );
+
+    // On the model, each run's key gives the run's bytes, inside its budget.
+    let budget = c.runs[0].steps[1].cycles;
+    let mut longest = 0;
+    for run in &c.runs {
+        assert_eq!(
+            run.steps[1].cycles, budget,
+            "{}: one budget for every run",
+            run.name
+        );
+        let key = run.steps[0].set["key"];
+        let (cycles, ram) = tabled(&words, key as u8);
+        let expected: Vec<u8> = (0..48)
+            .map(|i| run.steps[1].memory["ram"][&i] as u8)
+            .collect();
+        assert_eq!(ram, expected, "{}", run.name);
+        longest = longest.max(cycles);
+    }
+    // Twice the count for 32 terms, rounded up to a hundred (ADR 0046 item 6), and within the cap.
+    assert_eq!(
+        budget,
+        (2 * longest).div_ceil(100) * 100,
+        "the reference takes {longest} cycles"
+    );
+    let total: u32 = c.runs[0].steps.iter().map(|s| s.cycles).sum();
+    assert!(total <= sim_core::check::MAX_RUN_CYCLES, "{total} cycles");
+}
+
+#[test]
+fn the_table_challenge_takes_fixed_addresses_and_fails_a_term_too_many_or_too_few() {
+    let c = challenge("18-table");
+    // Every term by ST to its own address, a count compared with n after each: no pointer at all.
+    let mut fixed = String::from("LDI R3, 0xFF\nLDR R3, [R3]\nLDI R0, 1\nLDI R1, 1\nLDI R2, 0\n");
+    for k in 0..32 {
+        let (term, other) = if k % 2 == 0 {
+            ("R0", "R1")
+        } else {
+            ("R1", "R0")
+        };
+        fixed += &format!("ST {term}, {k}\nADI R2, 1\nCMP R2, R3\nJZ done\nADD {term}, {other}\n");
+    }
+    fixed += "done: HLT";
+    assert_eq!(
+        report(&table(&fixed), &c),
+        Report::Passed { steps: steps(&c) }
+    );
+    // The reference with its count one off each way: a term too many, then one too few.
+    let reference = |n: &str| {
+        format!(
+            "LDI R3, 0xFF\nLDR R3, [R3]\n{n}LDI R0, 1\nLDI R1, 1\nLDI R2, 0\nloop: STR R0, [R2]\nADI R2, 1\nCMP R2, R3\nJZ done\nADD R0, R1\n\
+             STR R1, [R2]\nADI R2, 1\nCMP R2, R3\nJZ done\nADD R1, R0\nJMP loop\ndone: HLT"
+        )
+    };
+    assert_eq!(
+        report(&table(&reference("")), &c),
+        Report::Passed { steps: steps(&c) }
+    );
+    // A term too many fails the first run. A term too few fails the first run with n at least 2: with n = 1 the
+    // count starts at 0 and that program writes terms until the count wraps.
+    let mut from_two = c.clone();
+    from_two.runs.remove(0);
+    for (challenge, change, run) in [
+        (&c, "ADI R3, 1\n", "1 term"),
+        (&from_two, "SBI R3, 1\n", "2 terms"),
+    ] {
+        match report(&table(&reference(change)), challenge) {
+            Report::Failed { run: failed, .. } => {
+                assert_eq!(failed.as_deref(), Some(run), "{change}")
+            }
+            other => panic!("{change}: expected a failed run, got {other:?}"),
+        }
     }
 }
