@@ -1305,7 +1305,7 @@ fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_m
 fn the_table_challenge_takes_fixed_addresses_and_fails_a_term_too_many_or_too_few() {
     let c = challenge("18-table");
     // Every term by ST to its own address, a count compared with n after each: no pointer at all.
-    let mut fixed = String::from("LDI R3, 0xFF\nLDR R3, [R3]\nLDI R0, 1\nLDI R1, 1\nLDI R2, 0\n");
+    let mut fixed = String::from("LD R3, 0xFF\nLDI R0, 1\nLDI R1, 1\nLDI R2, 0\n");
     for k in 0..32 {
         let (term, other) = if k % 2 == 0 {
             ("R0", "R1")

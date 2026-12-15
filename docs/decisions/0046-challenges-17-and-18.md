@@ -124,7 +124,7 @@ What exists to build on:
      the pointer. That is all four registers and the addressing mode the
      first two CPUs lack. A program for those CPUs could not write at an
      address held in a register at all. The terms wrap past 255 from the
-     twelfth, so `ADD`'s carry is met and ignored.
+     fourteenth, so `ADD`'s carry is met and ignored.
    - **The check cannot see a pointer.** A program can write all 32 terms
      with `ST` to fixed addresses and stop at n by comparing a count
      (about 4 words a term, 128 in all, which fits in the ROM). It passes.
