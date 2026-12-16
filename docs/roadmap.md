@@ -108,7 +108,13 @@ engine, the worker, the editor. Step 1 is done: the rule is in
 obligations. Step 2 is done: the engine holds a settle, steps it one
 delta at a time, names the next delta's parts and finishes it, through
 the same code as a whole settle, which a property test on both paths
-holds it to; no change in speed is measurable.
+holds it to; no change in speed is measurable. Step 3 is done: the
+worker turns delta stepping on and off, holds input changes while it is
+on (not the values restored after a load), runs one delta per `delta`
+command and sends the held settle's next delta and parts with each
+state; Step, Run, watching and turning it off finish a held settle and
+pass its report on, and Run starts nothing after one that ended
+unstable.
 
 ## Phase 0 — Foundation ✅
 

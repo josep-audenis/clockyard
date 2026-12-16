@@ -259,16 +259,18 @@ Typed discriminated unions over `postMessage`. No RPC library at first.
 // main → worker
 type Command =
   | { type: "load"; circuit: CircuitDescription }
-  | { type: "setInputs"; values: Record<string, number> } // each 0 to 2^width − 1, in one settle
+  | { type: "setInputs"; values: Record<string, number>; restore?: true } // each 0 to 2^width − 1, in one settle; held while delta stepping is on, unless restored after a load (ADR 0048)
   | { type: "run"; cyclesPerSecond: number; until?: string } // ticks until paused, or until LED `until` lights (ADRs 0017, 0019)
   | { type: "pause" }
-  | { type: "step" }                   // pause, then one clock cycle
+  | { type: "step" }                   // pause, then one clock cycle; with a settle held, finish it instead (ADR 0048)
+  | { type: "deltas"; on: boolean }    // delta stepping on (pauses a run) or off (finishes a held settle) (ADR 0048)
+  | { type: "delta" }                  // one delta of the held settle, or the next tick's first (ADR 0048)
   | { type: "reset" }                  // pause; flip-flops, RAM, clock and time to 0
   | { type: "readMemory"; component: string; count: number } // a memory's first count words (ADRs 0018, 0021: every screen on the sheet, once a frame)
   | { type: "assemble"; request: number; source: string }    // reference-CPU assembly (ADR 0019)
   | { type: "disassemble"; request: number; words: number[] }
   | { type: "check"; request: number; circuit: CircuitDescription; challenge: Challenge; bench?: CircuitDescription } // a bench of its own (ADR 0025), or the challenge's (ADR 0034)
-  | { type: "watch"; wires: string[] } // record these wires' nets, again from every later load (ADR 0026)
+  | { type: "watch"; wires: string[] } // finish a held settle; record these wires' nets, again from every later load (ADR 0026)
   | { type: "readWaves" };             // what is recorded (once a frame while a wire is watched)
 
 // worker → main
@@ -281,7 +283,9 @@ type Result =
       busDrivers: Record<number, string[]>; // bus net → top-level parts owning its buffers (ADRs 0035, 0040)
       diagnostics: Diagnostic[] }
   | { type: "state"; nets: Uint32Array; unknown: Uint32Array; diagnostics: Diagnostic[]; // nets each cut to its width;
-      time: number; running: boolean }   // unknown bits beside them, empty while none (ADR 0035); ticks; whether a run is under way
+      time: number; running: boolean;    // unknown bits beside them, empty while none (ADR 0035); ticks; whether a run is under way
+      stopped?: Stopped; deltas?: true;  // why a run ended by itself (ADR 0021); delta stepping on (ADR 0048)
+      held?: { delta: number; parts: string[] } } // a held settle's next delta and the top-level parts it evaluates (ADR 0048)
   | { type: "memory"; component: string; words: Uint32Array; unknown: Uint32Array } // empty when not a memory; unknown bits, empty while none
   | { type: "assembled"; request: number; words: number[]; errors: { line: number; message: string }[]; second: number } // second: words only Reference CPU 2 runs (ADR 0036)
   | { type: "disassembled"; request: number; lines: string[] }

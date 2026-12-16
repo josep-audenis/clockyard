@@ -257,6 +257,8 @@ test("inputs sent are awaited until a state of the current circuit, and only whe
   // Inputs sent with a load pending (here, restored after it) are the load's to answer.
   stop = connectEngine();
   expect(worker.sent.slice(-2).map((c) => c.type)).toEqual(["load", "setInputs"]);
+  // Restored after a load: they settle whole even while delta stepping is on (ADR 0048); a toggle (above) does not say so.
+  expect(worker.sent.at(-1)).toMatchObject({ type: "setInputs", restore: true });
   expect(awaited()).toBe(false);
   loaded(2);
   toggle(0);
