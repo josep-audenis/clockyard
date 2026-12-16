@@ -847,6 +847,23 @@ A cheaper check, if one is wanted later: skip it when no resolver was evaluated 
 three times faster than the step 2 table above, which was measured while other work ran. `tick` was restructured for every circuit; `counters-1k` and
 `cpu-1k`, nine alternating pairs each, moved by +1.7% and +0.1%, inside the noise.
 
+## Stepping one delta (ADR 0048)
+
+The engine step splits a settle into its start, its run of deltas and the limit's tail, so that a held settle uses the
+same code (ADR 0048 item 6); a settle that is not held does the same work as before, through a few more calls.
+`examples/bench` was built from `main` and from the branch, and the two ran alternately fifteen times on `bus-1k`,
+`counters-1k`, `cpu-1k` and `chain-10k`, each run a median of five, on 2026-12-16 with other work running:
+
+| Benchmark | `main`, median (range) | Branch, median (range) | Change | Pairs won by the branch |
+|---|---:|---:|---:|---:|
+| `bus-1k`, ticks per second | 49,431 (25,919–56,328) | 52,515 (25,078–57,720) | +6.2% | 10 of 15 |
+| `counters-1k`, ticks per second | 325,696 (167,690–363,798) | 332,937 (158,835–375,025) | +2.2% | 7 of 15 |
+| `cpu-1k`, ticks per second | 171,834 (90,338–220,317) | 190,637 (94,565–217,086) | +10.9% | 5 of 15 |
+| `chain-10k`, switch change, ms | 0.44 (0.30–1.07) | 0.43 (0.38–1.00) | −2.3% | 10 of 15 |
+
+No benchmark got slower; every difference is well inside the runs' own spread, which other work on the machine
+widened to two times. ADR 0048's condition, that a normal settle does not get slower, holds.
+
 ## Earlier measurements
 
 - The reference CPU runs at the 10,000 cycles per second setting in the browser, about 9,950 measured (ADR 0019).

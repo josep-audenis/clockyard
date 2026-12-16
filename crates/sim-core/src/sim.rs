@@ -226,6 +226,24 @@ pub struct Simulator {
     watched: Vec<String>,
     /// Whether a rising clock makes flip-flops and RAMs sample; never during a load's settle (ADR 0033).
     sampling: bool,
+    /// A settle started and not finished (ADR 0048): its dirty primitives and the deltas it has run.
+    held: Option<Held>,
+}
+
+/// A held settle (ADR 0048): what its next delta evaluates, and how many deltas it has run.
+#[derive(Clone, Debug)]
+struct Held {
+    dirty: Vec<u32>,
+    deltas: usize,
+}
+
+/// A held settle as [`Simulator::held`] shows it (ADR 0048).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Holding {
+    /// The number of the next delta, counted from 1.
+    pub delta: usize,
+    /// The top-level parts the next delta evaluates, each once, in ID order; a bus as every buffer on it.
+    pub parts: Vec<String>,
 }
 
 /// A watched net's changes as `(time, value, unknown)`, oldest first: at most
@@ -435,6 +453,11 @@ impl Simulator {
         description: &CircuitDescription,
         previous: Option<&Simulator>,
     ) -> Result<(Simulator, Vec<Diagnostic>), Vec<Diagnostic>> {
+        // The caller finishes a held settle first (ADR 0048): `previous` is only read here.
+        debug_assert!(
+            previous.is_none_or(|p| p.held.is_none()),
+            "a held settle is finished before a reload"
+        );
         // Custom components are flattened first (ADR 0012); diagnostics name top-level IDs.
         let flat = elaborate(description)?;
         match Self::compile(&flat, previous) {
@@ -942,6 +965,7 @@ impl Simulator {
             traces: Vec::new(),
             watched: Vec::new(),
             sampling: false,
+            held: None,
         };
         if let Some(previous) = previous {
             sim.carry(previous);
@@ -1120,7 +1144,28 @@ impl Simulator {
     /// a flip-flop clocked by one of them samples the others' old values, in
     /// whatever order they are given (ADR 0017). Nothing is set if any value
     /// is refused.
+    ///
+    /// A held settle is finished first, and its report comes first (ADR 0048).
     pub fn set_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<Diagnostic>, String> {
+        let dirty = self.apply_inputs(values)?;
+        let mut report = self.finish();
+        let settled = self.settle(dirty);
+        report.extend(lift(self.report(settled)));
+        Ok(report)
+    }
+
+    /// Sets switches as [`Simulator::set_inputs`] does, and holds their settle before its first delta (ADR 0048):
+    /// [`Simulator::step_delta`] runs it. A settle already held is finished first; its report is returned.
+    pub fn hold_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<Diagnostic>, String> {
+        let dirty = self.apply_inputs(values)?;
+        let report = self.finish();
+        self.start_settle();
+        self.held = Some(Held { dirty, deltas: 0 });
+        Ok(report)
+    }
+
+    /// Checks every value, then sets the switches; the primitives to settle from. Nothing is set if one is refused.
+    fn apply_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<u32>, String> {
         let targets = values
             .iter()
             .map(|&(component, value)| Ok((self.switch_prim(component, value)?, value)))
@@ -1128,9 +1173,69 @@ impl Simulator {
         for &(p, value) in &targets {
             self.prims[p].state = value;
         }
-        let dirty = targets.iter().map(|&(p, _)| p as u32).collect();
-        let report = self.settle(dirty);
-        Ok(lift(self.report(report)))
+        Ok(targets.iter().map(|&(p, _)| p as u32).collect())
+    }
+
+    /// Runs the next delta of the held settle (ADR 0048). With none held, holds the next tick first, or does
+    /// nothing at all if there is no clock. Returns the settle's report once a delta ends it, as the input change or
+    /// tick would have reported it settled whole; else nothing.
+    pub fn step_delta(&mut self) -> Vec<Diagnostic> {
+        let mut held = match self.held.take() {
+            Some(held) => held,
+            None if self.clocks.is_empty() => return Vec::new(),
+            None => {
+                self.time = self.time.saturating_add(1);
+                let level = (self.time % 2) as u32;
+                for &p in &self.clocks {
+                    self.prims[p as usize].state = level;
+                }
+                self.start_settle();
+                Held {
+                    dirty: self.clocks.clone(),
+                    deltas: 0,
+                }
+            }
+        };
+        let mut changed = Vec::new();
+        self.delta(&mut held.dirty, &mut changed, false);
+        held.deltas += 1;
+        let report = if held.dirty.is_empty() {
+            self.standing()
+        } else if held.deltas >= self.limit() {
+            Some(self.give_up(held.dirty, &changed))
+        } else {
+            self.held = Some(held);
+            return Vec::new();
+        };
+        let settled = self.settled(report);
+        lift(self.report(settled))
+    }
+
+    /// Runs the rest of a held settle at once (ADR 0048), and returns its report as the input change or tick would
+    /// have reported it settled whole. Nothing if none is held.
+    pub fn finish(&mut self) -> Vec<Diagnostic> {
+        let Some(held) = self.held.take() else {
+            return Vec::new();
+        };
+        let report = self.run_deltas(held.dirty, self.limit() - held.deltas);
+        let settled = self.settled(report);
+        lift(self.report(settled))
+    }
+
+    /// The held settle's next delta and the parts it evaluates, if one is held (ADR 0048).
+    pub fn held(&self) -> Option<Holding> {
+        let held = self.held.as_ref()?;
+        let mut parts: Vec<String> = self
+            .parts_of(&held.dirty)
+            .iter()
+            .map(|id| top(id).to_string())
+            .collect();
+        parts.sort_unstable();
+        parts.dedup();
+        Some(Holding {
+            delta: held.deltas + 1,
+            parts,
+        })
     }
 
     /// The primitive of switch `component`, if `value` fits it.
@@ -1491,6 +1596,14 @@ impl Simulator {
     /// then each bus in conflict at any tick (ADR 0044): as the last tick
     /// found it if it lasts, else as first seen, with its tick.
     pub fn tick(&mut self, count: u64) -> Vec<Diagnostic> {
+        // A held settle is finished first, and its report comes first (ADR 0048). Whether to tick after one that
+        // ended unstable is the caller's: it can call `finish` itself.
+        let mut finished = self.finish();
+        finished.extend(self.ticked(count));
+        finished
+    }
+
+    fn ticked(&mut self, count: u64) -> Vec<Diagnostic> {
         if self.clocks.is_empty() {
             // Nothing changes: a loop that did not settle is settled at `X` (ADR 0035), and a conflict stands.
             self.time = self.time.saturating_add(count);
@@ -1557,10 +1670,17 @@ impl Simulator {
     /// that does not settle, so where it stops never depends on how the caller
     /// splits a long run into calls.
     pub fn tick_until(&mut self, count: u64, net: u32) -> Until {
+        let finished = self.finish();
+        let mut until = self.ticked_until(count, net);
+        until.diagnostics.splice(0..0, finished);
+        until
+    }
+
+    fn ticked_until(&mut self, count: u64, net: u32) -> Until {
         let start = self.time;
         if self.clocks.is_empty() {
             // Nothing changes without a clock, so nothing can rise.
-            let diagnostics = self.tick(count);
+            let diagnostics = self.ticked(count);
             return Until {
                 ticks: self.time - start,
                 rose: false,
@@ -1607,12 +1727,16 @@ impl Simulator {
     /// One clock cycle: ticks until the clock has risen once and is low again
     /// (2 ticks from low, 3 from high).
     pub fn step_cycle(&mut self) -> Vec<Diagnostic> {
-        self.tick(if self.time.is_multiple_of(2) { 2 } else { 3 })
+        let mut finished = self.finish();
+        finished.extend(self.ticked(if self.time.is_multiple_of(2) { 2 } else { 3 }));
+        finished
     }
 
     /// Flip-flops, the clock and time back to 0, switch values kept; then
     /// settles from all-zero nets as a load does.
     pub fn reset(&mut self) -> Vec<Diagnostic> {
+        // A held settle is dropped: everything starts again from all-zero nets (ADR 0048).
+        self.held = None;
         self.time = 0;
         self.looping.clear();
         self.conflicts.clear();
@@ -1647,6 +1771,8 @@ impl Simulator {
         if let Some(net) = nets.iter().find(|&&n| n as usize >= self.nets.len()) {
             return Err(format!("there is no net {net}"));
         }
+        // The caller takes a held settle's report first (ADR 0048); this only makes sure none is left.
+        self.finish();
         self.watched.clear();
         self.retrace(nets);
         Ok(())
@@ -1656,6 +1782,7 @@ impl Simulator {
     /// wire, as [`Simulator::watch`] does. A wire not in this circuit records
     /// nothing, but stays watched for the loads that keep state (ADR 0033).
     pub fn watch_wires(&mut self, wires: &[&str]) {
+        self.finish();
         self.watched = wires.iter().map(|w| w.to_string()).collect();
         let nets = self.watched_nets();
         self.retrace(&nets);
@@ -1741,6 +1868,11 @@ impl Simulator {
     /// (ADR 0044): they are in `conflicts`, and `report` adds them.
     fn settle(&mut self, dirty: Vec<u32>) -> Option<Diagnostic> {
         let report = self.settle_nets(dirty);
+        self.settled(report)
+    }
+
+    /// What every settle does once its deltas end, held or not (ADR 0048).
+    fn settled(&mut self, report: Option<Diagnostic>) -> Option<Diagnostic> {
         self.record();
         self.conflicts.clear();
         if !self.resolvers.is_empty() && !report.as_ref().is_some_and(Diagnostic::is_error) {
@@ -1807,9 +1939,20 @@ impl Simulator {
 
     /// Runs deltas until no net changes, bounded so oscillation cannot hang. A
     /// loop still changing at the bound is settled to `X` (ADR 0035 item 8).
-    fn settle_nets(&mut self, mut dirty: Vec<u32>) -> Option<Diagnostic> {
-        // Acyclic circuits settle in at most depth + 1 <= primitives + 1 deltas.
-        let limit = self.prims.len() + 64;
+    fn settle_nets(&mut self, dirty: Vec<u32>) -> Option<Diagnostic> {
+        self.start_settle();
+        self.run_deltas(dirty, self.limit())
+    }
+
+    /// Deltas a settle may run before its loop is settled to `X`. Acyclic circuits settle in at most
+    /// depth + 1 <= primitives + 1.
+    fn limit(&self) -> usize {
+        self.prims.len() + 64
+    }
+
+    /// What a settle fixes before its first delta: the snapshot edges are read against, and whether it starts on the
+    /// four-state path.
+    fn start_settle(&mut self) {
         if self.stateful {
             self.snapshot.clone_from(&self.nets);
         }
@@ -1824,8 +1967,12 @@ impl Simulator {
                     _ => p.unknown != 0,
                 });
         }
+    }
+
+    /// Runs up to `rounds` deltas; past them, a loop still changing is settled to `X`.
+    fn run_deltas(&mut self, mut dirty: Vec<u32>, rounds: usize) -> Option<Diagnostic> {
         let mut changed = Vec::new();
-        for _ in 0..limit {
+        for _ in 0..rounds {
             if !self.delta(&mut dirty, &mut changed, false) {
                 return self.standing();
             }
@@ -1833,6 +1980,13 @@ impl Simulator {
         if dirty.is_empty() {
             return self.standing();
         }
+        Some(self.give_up(dirty, &changed))
+    }
+
+    /// Settles a loop that hit the limit to `X` (ADR 0035 item 8): `changed` holds the nets its last delta wrote.
+    fn give_up(&mut self, mut dirty: Vec<u32>, changed: &[usize]) -> Diagnostic {
+        let limit = self.limit();
+        let mut changed = changed.to_vec();
         let looping: Vec<u32> = changed.iter().map(|&net| net as u32 - 1).collect();
         // Name each part once, however many of its primitives were still changing.
         let culprits = self.parts_of(&looping);
@@ -1866,7 +2020,7 @@ impl Simulator {
         let message = format!(
             "circuit did not settle within {limit} deltas: oscillating loop, now unknown (X)"
         );
-        Some(Diagnostic::error(Code::Unstable, message, culprits))
+        Diagnostic::error(Code::Unstable, message, culprits)
     }
 
     /// One delta: every dirty primitive reads the same values, and the writes
@@ -2732,6 +2886,137 @@ mod tests {
         assert!(
             loops > 100,
             "the circuits hit the delta limit {loops} times: too few to test it"
+        );
+    }
+    /// One command, run whole on `whole` and with its settle held on `held` (ADR 0048): stepped to the end, or
+    /// stepped part way and then finished by the next command, which `next` picks. Every report, in order.
+    fn both(
+        whole: &mut Simulator,
+        held: &mut Simulator,
+        op: u32,
+        values: &[(&str, u32)],
+        next: u32,
+        part: u32,
+    ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
+        let mut a = match op {
+            0 => whole.set_inputs(values).unwrap(),
+            _ => whole.tick(1),
+        };
+        let mut b = match op {
+            0 => {
+                assert_eq!(held.hold_inputs(values).unwrap(), vec![]);
+                stepped_part(held, part)
+            }
+            _ => stepped_part(held, part),
+        };
+        match next {
+            0 => {
+                a.extend(whole.tick(1));
+                b.extend(held.tick(1));
+            }
+            1 => {
+                a.extend(whole.step_cycle());
+                b.extend(held.step_cycle());
+            }
+            2 => {
+                // A held settle is dropped, its report with it: both start again from all-zero nets.
+                if held.held().is_some() {
+                    a.clear();
+                }
+                a.extend(whole.reset());
+                b.extend(held.reset());
+            }
+            3 => {
+                let net = whole.traces.first().map_or(0, |t| t.net);
+                a.extend(format_until(whole.tick_until(3, net)));
+                b.extend(format_until(held.tick_until(3, net)));
+            }
+            // Nothing follows: whatever is left of the held settle is finished.
+            _ => b.extend(held.finish()),
+        }
+        (a, b)
+    }
+
+    /// `until`'s diagnostics, then a warning carrying what else it says, so a difference in it fails the comparison.
+    fn format_until(until: Until) -> Vec<Diagnostic> {
+        let note = Diagnostic::warning(
+            Code::Unsettled,
+            format!("{} ticks, rose {}", until.ticks, until.rose),
+            vec![],
+        );
+        until
+            .diagnostics
+            .into_iter()
+            .chain(std::iter::once(note))
+            .collect()
+    }
+
+    /// Up to `part` deltas of a held settle (all of it if `part` is 0); the report if one ended it. The first step
+    /// starts a tick when nothing is held.
+    fn stepped_part(sim: &mut Simulator, part: u32) -> Vec<Diagnostic> {
+        let mut report = sim.step_delta();
+        for _ in 1..if part == 0 { u32::MAX } else { part } {
+            if sim.held().is_none() {
+                break;
+            }
+            report = sim.step_delta();
+        }
+        report
+    }
+
+    #[test]
+    fn a_settle_run_one_delta_at_a_time_ends_where_a_whole_one_does() {
+        // ADR 0048 item 5: on both paths, every command run whole on one simulator and held and stepped on another,
+        // part way or to the end, leaves the same state, records and report.
+        let mut loops = 0;
+        for force in [false, true] {
+            for seed in 0..300 {
+                let mut rng = Rng(seed * 104_729 + 7);
+                let (description, switches, _) = random(&mut rng);
+                FORCE.with(|f| f.set(force));
+                let Ok((mut whole, _)) = Simulator::load(&description) else {
+                    continue;
+                };
+                let mut held = Simulator::load(&description).expect("it loaded once").0;
+                let nets: Vec<u32> = (1..whole.nets.len() as u32).take(3).collect();
+                whole.watch(&nets).unwrap();
+                held.watch(&nets).unwrap();
+                for step in 0..30 {
+                    // 0 sets a switch, 1 ticks.
+                    let op = if switches.is_empty() { 1 } else { rng.below(2) };
+                    let pick = rng.below(switches.len().max(1) as u32) as usize;
+                    let value = rng.below(2);
+                    let values: Vec<(&str, u32)> = switches
+                        .get(pick)
+                        .map(|s| (s.as_str(), value))
+                        .into_iter()
+                        .collect();
+                    let (next, part) = (rng.below(6), rng.below(4));
+                    if op == 1 && held.clocks.is_empty() {
+                        // No clock: a step with nothing held changes nothing, time included.
+                        let before = dump(&held);
+                        assert_eq!(held.step_delta(), vec![]);
+                        assert_eq!(dump(&held), before, "seed {seed}, step {step}");
+                        continue;
+                    }
+                    let (a, b) = both(&mut whole, &mut held, op, &values, next, part);
+                    loops += usize::from(a.iter().any(Diagnostic::is_error));
+                    assert_eq!(
+                        a, b,
+                        "seed {seed}, step {step}, force {force}, op {op}, next {next}, part {part}: reports"
+                    );
+                    assert_eq!(
+                        dump(&whole),
+                        dump(&held),
+                        "seed {seed}, step {step}, force {force}: state"
+                    );
+                }
+            }
+        }
+        FORCE.with(|f| f.set(false));
+        assert!(
+            loops > 20,
+            "the delta limit was reached {loops} times: too few to test it"
         );
     }
 }
