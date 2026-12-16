@@ -197,6 +197,14 @@ fn whole(value: f64) -> Result<u32, JsError> {
     Ok(value as u32)
 }
 
+/// `{ id: value }` as engine values, each checked by `whole`.
+fn wholes(values: &BTreeMap<String, f64>) -> Result<Vec<(&str, u32)>, JsError> {
+    values
+        .iter()
+        .map(|(id, &value)| Ok((id.as_str(), whole(value)?)))
+        .collect()
+}
+
 /// One loaded circuit. `load` replaces it.
 #[wasm_bindgen]
 #[derive(Default)]
@@ -221,12 +229,18 @@ impl Engine {
     /// With `keep` (an edit, ADR 0033), state is carried from the circuit loaded before, or from the last one that
     /// compiled if that edit had errors; on validation errors this one keeps it for the next. Without `keep` (an open),
     /// nothing is carried or kept. A description that does not parse drops any kept circuit too.
+    ///
+    /// A held settle (ADR 0048) is finished before an edit's load carries state, and dropped by an open. Its report is
+    /// not returned: the load's own settle replaces it.
     pub fn load(&mut self, description: &str, keep: bool) -> Result<String, JsError> {
-        let previous = self
+        let mut previous = self
             .sim
             .take()
             .or_else(|| self.kept.take())
             .filter(|_| keep);
+        if let Some(previous) = previous.as_mut() {
+            previous.finish();
+        }
         let description: CircuitDescription = serde_json::from_str(description)?;
         let empty = (BTreeMap::new(), PortNets::new());
         let loaded = match &previous {
@@ -277,15 +291,43 @@ impl Engine {
     /// and nothing is set if any is refused.
     pub fn set_inputs(&mut self, values: &str) -> Result<String, JsError> {
         let values: BTreeMap<String, f64> = serde_json::from_str(values)?;
-        let values = values
-            .iter()
-            .map(|(id, &value)| Ok((id.as_str(), whole(value)?)))
-            .collect::<Result<Vec<_>, JsError>>()?;
+        let values = wholes(&values)?;
         let report = self
             .loaded()?
             .set_inputs(&values)
             .map_err(|e| JsError::new(&e))?;
         Ok(serde_json::to_string(&report)?)
+    }
+
+    /// Sets switches as `set_inputs` does, but holds their settle (ADR 0048): none of its deltas runs until
+    /// `step_delta` or `finish`. A settle already held is finished first; its report is returned.
+    pub fn hold_inputs(&mut self, values: &str) -> Result<String, JsError> {
+        let values: BTreeMap<String, f64> = serde_json::from_str(values)?;
+        let values = wholes(&values)?;
+        let report = self
+            .loaded()?
+            .hold_inputs(&values)
+            .map_err(|e| JsError::new(&e))?;
+        Ok(serde_json::to_string(&report)?)
+    }
+
+    /// Runs one delta of the held settle, or, with none held, starts the next tick and runs its first (ADR 0048).
+    /// Returns the settle's report once it ends, else an empty array. Without a clock and with nothing held,
+    /// changes nothing.
+    pub fn step_delta(&mut self) -> Result<String, JsError> {
+        Ok(serde_json::to_string(&self.loaded()?.step_delta())?)
+    }
+
+    /// Runs the rest of a held settle at once and returns its report; an empty array when nothing is held.
+    pub fn finish(&mut self) -> Result<String, JsError> {
+        Ok(serde_json::to_string(&self.loaded()?.finish())?)
+    }
+
+    /// The held settle's next delta as `{ delta, parts }` JSON: its number from 1, and the top-level parts it will
+    /// evaluate. Nothing while no settle is held or nothing is loaded.
+    pub fn held(&self) -> Option<String> {
+        let held = self.sim.as_ref()?.held()?;
+        Some(serde_json::json!({ "delta": held.delta, "parts": held.parts }).to_string())
     }
 
     /// Advances the clock `count` ticks (half periods), settling after each;
@@ -462,6 +504,29 @@ mod tests {
         assert_eq!((engine.time(), q(&engine)), (1.0, 1));
         engine.tick(2).unwrap();
         assert_eq!(q(&engine), 0);
+    }
+
+    #[test]
+    fn an_edit_finishes_a_held_settle_and_an_open_drops_it() {
+        let mut engine = Engine::new();
+        engine.load(&toggle(false, false), false).unwrap();
+        // A step with nothing held starts tick 1: the clock rose, and the flip-flop samples in the next delta.
+        assert_eq!(engine.step_delta().unwrap(), "[]");
+        assert_eq!(
+            engine.held().as_deref(),
+            Some(r#"{"delta":2,"parts":["t"]}"#)
+        );
+        assert_eq!((engine.time(), q(&engine)), (1.0, 0));
+        // An edit finishes it before carrying the state.
+        engine.load(&toggle(true, false), true).unwrap();
+        assert_eq!((engine.held(), engine.time(), q(&engine)), (None, 1.0, 1));
+        // An open drops it.
+        engine.step_delta().unwrap();
+        assert!(engine.held().is_some());
+        engine.load(&toggle(true, false), false).unwrap();
+        assert_eq!((engine.held(), engine.time(), q(&engine)), (None, 0.0, 0));
+        // With nothing held, finishing reports nothing.
+        assert_eq!(engine.finish().unwrap(), "[]");
     }
 
     #[test]

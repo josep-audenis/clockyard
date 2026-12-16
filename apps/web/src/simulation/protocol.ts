@@ -50,16 +50,29 @@ export type Command =
    * that compiled (ADR 0033); without it (an open) everything starts at 0.
    */
   | { type: "load"; circuit: CircuitDescription; keep?: boolean }
-  /** Switch and keyboard values by ID, each a whole number from 0 to 2^width − 1, set in one settle (ADR 0017). */
-  | { type: "setInputs"; values: Record<string, number> }
+  /**
+   * Switch and keyboard values by ID, each a whole number from 0 to 2^width − 1, set in one settle (ADR 0017). While
+   * delta stepping is on that settle is held (ADR 0048), unless `restore`: the values sent again after a load.
+   */
+  | { type: "setInputs"; values: Record<string, number>; restore?: true }
   /**
    * The worker ticks the clock in slices of wall time until paused (ADR 0017). `until`: an LED's ID;
    * the run also stops at the tick where it lights from dark (ADR 0019).
    */
   | { type: "run"; cyclesPerSecond: number; until?: string }
   | { type: "pause" }
-  /** Pauses, then one clock cycle: until the clock has risen once and is low again. */
+  /**
+   * Pauses, then one clock cycle: until the clock has risen once and is low again. With a settle held (ADR 0048),
+   * finishes it instead, and stops there.
+   */
   | { type: "step" }
+  /**
+   * Delta stepping on or off (ADR 0048). On pauses a run; from then on an input change holds its settle. Off finishes
+   * a held settle. Run turns it off too.
+   */
+  | { type: "deltas"; on: boolean }
+  /** While delta stepping is on: one delta of the held settle, or with none held, the next tick's first (ADR 0048). */
+  | { type: "delta" }
   /** Pauses, then flip-flops, the clock and time back to 0; switch values kept. */
   | { type: "reset" }
   /** The first `count` words of a ROM or RAM, by elaborated ID (`instance/ram` inside an instance), answered with `memory` (ADR 0018). */
@@ -74,7 +87,7 @@ export type Command =
    */
   | { type: "check"; request: number; circuit: CircuitDescription; challenge: Challenge; bench?: CircuitDescription }
   /**
-   * Records these wires' nets from now on, and again from the start of every later load (ADR 0026). Wires
+   * Finishes a held settle (ADR 0048), then records these wires' nets from now on, and again from the start of every later load (ADR 0026). Wires
    * of one net record once; a wire the loaded circuit lacks records nothing.
    */
   | { type: "watch"; wires: string[] }
@@ -123,6 +136,9 @@ export type Report =
     }
   | { result: "refused"; reason: string };
 
+/** A held settle's next delta (ADR 0048): its number from 1, and the top-level parts it evaluates. */
+export type Held = { delta: number; parts: string[] };
+
 /** Why a run ended by itself: its LED lit (by ID), or a loop did not settle. */
 export type Stopped = { reason: "lit"; led: string } | { reason: "unstable" };
 
@@ -151,9 +167,21 @@ export type Result =
    * where it has a 0 (ADR 0035); empty while no bit is unknown.
    * `time`: virtual time in ticks (cycle count `(time + 1) / 2`); `running`: whether a run is under way.
    * `stopped`: why the last run ended by itself (ADR 0021), on every state until the next load, Run, Pause,
-   * Step or Reset; never for a pause.
+   * Step, Reset or delta step; never for a pause.
+   * `deltas`: delta stepping is on. `held`: a settle is held (ADR 0048), and its next delta is number `delta`, which
+   * evaluates `parts` (top-level IDs, a bus as all its buffers); the nets are as the last delta left them.
    */
-  | { type: "state"; nets: Uint32Array; unknown: Uint32Array; diagnostics: Diagnostic[]; time: number; running: boolean; stopped?: Stopped }
+  | {
+      type: "state";
+      nets: Uint32Array;
+      unknown: Uint32Array;
+      diagnostics: Diagnostic[];
+      time: number;
+      running: boolean;
+      stopped?: Stopped;
+      deltas?: true;
+      held?: Held;
+    }
   /** A push button let go at the tick it was pressed while a run was going (ADR 0038): clocked parts did not see it. */
   | { type: "short"; component: string }
   /**

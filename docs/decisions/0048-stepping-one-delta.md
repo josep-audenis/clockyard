@@ -254,6 +254,35 @@ What the engine has that matters here:
      are in `docs/performance.md`, and their medians and pair counts
      disagree in direction.
 
+   *As built (step 3):*
+   - **`sim-wasm`:** `Engine` gains `hold_inputs`, `step_delta`,
+     `finish` and `held` (JSON `{ delta, parts }`, or nothing). Its
+     `load` finishes a held settle before an edit carries state and drops
+     it on an open. The finished report is not returned, because the
+     load's own settle replaces it.
+   - **Protocol:** two commands, `deltas` (on or off) and `delta`. A
+     `state` carries `deltas` while delta stepping is on, and `held` while
+     a settle is held. The worker owns the toggle's state, because Run
+     turns it off.
+   - **The switch restore after a load** is marked `restore` by
+     `simulation/sync.ts` and settles whole. The worker cannot tell it
+     from a change by order alone: a circuit with no switches sends none.
+   - **Turning delta stepping on pauses a run.** The rule does not say.
+     A run's ticks are whole settles, so a change held while one runs
+     would be finished by the next slice before anyone saw a delta.
+   - **The worker finishes first** for Step (finish and stop, no
+     `step_cycle`), Run (no run if the finish ended `unstable`, which sets
+     `stopped`), `watch` and turning delta stepping off. Each sends the
+     finished report. A delta step clears `stopped`, as Step does.
+   - **Tests:** `workers/sim.worker.test.ts` runs the worker module on
+     the real engine, with its wasm initialised synchronously and
+     `postMessage` collected. It is the first test of the worker itself.
+     `sim-wasm`'s Rust tests cover an edit finishing a held tick and an
+     open dropping it. `sync.test.ts` covers the `restore` mark.
+   - **No-clock status:** a delta step with nothing held and no clock
+     answers with a state like the one before. The editor step shows why
+     (step 4).
+
 ## Alternatives considered
 
 - **Next delta always available, with no toggle.** It would have to start

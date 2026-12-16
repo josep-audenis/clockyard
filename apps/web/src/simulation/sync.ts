@@ -339,7 +339,8 @@ export function connectEngine(): () => void {
     const next = JSON.stringify(projected);
     // An edit's load keeps time, flip-flops, memories and the record; an open's starts at 0, so it is sent even when
     // the description did not change (ADR 0033).
-    if (next !== description || open) {
+    const restore = next !== description || open;
+    if (restore) {
       description = next;
       pending++;
       loads++;
@@ -359,7 +360,8 @@ export function connectEngine(): () => void {
     if (Object.keys(changed).length > 0) {
       // A press or release after a short press is the news now (ADR 0038).
       if (useSim.getState().short !== null) useSim.setState({ short: null });
-      client.send({ type: "setInputs", values: changed });
+      // After a load, they are restored, and settle whole even while delta stepping is on (ADR 0048).
+      client.send({ type: "setInputs", values: changed, ...(restore && { restore: true as const }) });
       // Answered only by a state of the current circuit: with a load pending, the load's own wait covers them, and after
       // validation errors (no nets) the worker answers nothing. Timed from the first unanswered send, so the wait is capped.
       if (pending === 0 && (useSim.getState().loaded?.netCount ?? 0) > 0 && inputsSent < 0) inputsSent = performance.now();

@@ -1,5 +1,5 @@
 import init, { assemble, check, disassemble, Engine } from "../generated/sim-wasm/sim_wasm.js";
-import type { Command, Diagnostic, Result, Stopped } from "../simulation/protocol";
+import type { Command, Diagnostic, Held, Result, Stopped } from "../simulation/protocol";
 import { mergeChunks } from "../simulation/conflicts";
 import { notePresses } from "../simulation/presses";
 
@@ -58,9 +58,32 @@ let last: Diagnostic[] = [];
 /** Why the last run ended by itself (ADR 0021), sent with every state until a load or a run command clears it. */
 let stopped: Stopped | null = null;
 
+/** Whether delta stepping is on (ADR 0048): input changes hold their settle, and `delta` steps it. */
+let deltas = false;
+
+/** The held settle's next delta, if one is held. */
+const held = (): Held | undefined => {
+  const next = hasCircuit ? engine?.held() : undefined;
+  return next ? (JSON.parse(next) as Held) : undefined;
+};
+
+/** Runs the rest of a held settle; its report, or null when none was held (ADR 0048: whoever finishes one reports it). */
+const finish = (): Diagnostic[] | null => (engine && held() ? (JSON.parse(engine.finish()) as Diagnostic[]) : null);
+
 const state = (diagnostics: Diagnostic[]) => {
   last = diagnostics;
-  reply({ type: "state", nets: engine?.nets() ?? new Uint32Array(), unknown: engine?.unknown() ?? new Uint32Array(), diagnostics, time: engine?.time() ?? 0, running: run !== null, ...(stopped && { stopped }) });
+  const next = held();
+  reply({
+    type: "state",
+    nets: engine?.nets() ?? new Uint32Array(),
+    unknown: engine?.unknown() ?? new Uint32Array(),
+    diagnostics,
+    time: engine?.time() ?? 0,
+    running: run !== null,
+    ...(stopped && { stopped }),
+    ...(deltas && { deltas: true as const }),
+    ...(next && { held: next }),
+  });
 };
 
 const pause = () => {
@@ -131,7 +154,7 @@ onmessage = async (event: MessageEvent<Command>) => {
   // Set once a load has been answered, so a later failure is not taken for the load's.
   let answered = false;
   // A new run, a pause, a step, a reset or a new circuit (time back to 0) ends what the reason described.
-  if (command.type === "load" || command.type === "run" || command.type === "pause" || command.type === "step" || command.type === "reset") stopped = null;
+  if (command.type === "load" || command.type === "run" || command.type === "pause" || command.type === "step" || command.type === "reset" || command.type === "delta") stopped = null;
   try {
     switch (command.type) {
       case "load": {
@@ -160,12 +183,22 @@ onmessage = async (event: MessageEvent<Command>) => {
       }
       case "setInputs": {
         for (const id of notePresses(pressedAt, buttons, command.values, engine.time(), run !== null)) reply({ type: "short", component: id });
-        // After validation errors there is nothing to set; the client re-sends inputs with the next load.
-        if (hasCircuit) state(JSON.parse(engine.set_inputs(JSON.stringify(command.values))));
+        // After validation errors there is nothing to set; the client re-sends inputs with the next load. While delta
+        // stepping is on, a change holds its settle; the values restored after a load never do (ADR 0048).
+        const values = JSON.stringify(command.values);
+        if (hasCircuit) state(JSON.parse(deltas && !command.restore ? engine.hold_inputs(values) : engine.set_inputs(values)));
         break;
       }
-      case "run":
+      case "run": {
         pause();
+        // A held settle is finished and delta stepping turned off; a settle that ended unstable starts no run (ADR 0048).
+        const finished = finish();
+        deltas = false;
+        if (finished?.some((d) => d.severity === "error")) {
+          stopped = { reason: "unstable" };
+          state(finished);
+          break;
+        }
         run = {
           cyclesPerSecond: command.cyclesPerSecond,
           until: command.until ?? null,
@@ -173,15 +206,32 @@ onmessage = async (event: MessageEvent<Command>) => {
           owed: 0,
           timer: setTimeout(slice, SLICE_MS),
         };
-        state(last);
+        state(finished ?? last);
         break;
+      }
       case "pause":
         pause();
         state(last);
         break;
-      case "step":
+      case "step": {
         pause();
-        state(hasCircuit ? JSON.parse(engine.step_cycle()) : []);
+        // With a settle held, Step finishes it and stops there (ADR 0048).
+        const finished = finish();
+        state(finished ?? (hasCircuit ? JSON.parse(engine.step_cycle()) : []));
+        break;
+      }
+      case "deltas": {
+        // Ticks of a run are whole settles, so turning delta stepping on pauses it.
+        if (command.on) pause();
+        const finished = command.on ? null : finish();
+        deltas = command.on;
+        state(finished ?? last);
+        break;
+      }
+      case "delta":
+        if (!deltas || !hasCircuit) break;
+        pause();
+        state(JSON.parse(engine.step_delta()));
         break;
       case "reset":
         pause();
@@ -190,10 +240,14 @@ onmessage = async (event: MessageEvent<Command>) => {
         // Time is back to 0, and a button still held was held from there.
         for (const id of pressedAt.keys()) pressedAt.set(id, 0);
         break;
-      case "watch":
+      case "watch": {
+        // The engine would finish a held settle by itself, and lose its report.
+        const finished = finish();
         watching = command.wires;
         watch();
+        if (finished) state(finished);
         break;
+      }
       case "readWaves": {
         const loaded = engine;
         const traces = watchedNets.map((_, i) => loaded.wave(i) ?? new Float64Array());
