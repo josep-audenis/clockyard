@@ -200,3 +200,80 @@ fn a_bus_whose_enables_change_one_delta_apart_floats_or_clashes_for_a_delta_and_
     assert!(floated);
     assert_eq!(bits(&sim, "l", "in"), (0xF0, 0));
 }
+
+#[test]
+fn a_switch_changed_again_before_any_delta_lets_the_held_settle_end_on_its_own_value() {
+    // A switch clocks a flip-flop with d at 1. Raised, held, and lowered before any delta: the held settle still
+    // sees the rising edge, as two whole settles would.
+    let parts = vec![
+        json!({ "id": "s", "kind": "switch" }),
+        json!({ "id": "d", "kind": "switch" }),
+        json!({ "id": "f", "kind": "dff" }),
+        json!({ "id": "l", "kind": "led" }),
+    ];
+    let description = circuit(
+        parts,
+        &[("s.out", "f.clk"), ("d.out", "f.d"), ("f.q", "l.in")],
+    );
+    let (mut whole, mut held) = (load(&description), load(&description));
+    for sim in [&mut whole, &mut held] {
+        sim.set_input("d", 1).unwrap();
+    }
+    whole.set_input("s", 1).unwrap();
+    whole.set_input("s", 0).unwrap();
+    held.hold_inputs(&[("s", 1)]).unwrap();
+    held.set_input("s", 0).unwrap();
+    assert_eq!(bits(&whole, "l", "in"), (1, 0));
+    assert_eq!(bits(&held, "l", "in"), (1, 0));
+    // The same with the second change held too.
+    let mut held = load(&description);
+    held.set_input("d", 1).unwrap();
+    held.hold_inputs(&[("s", 1)]).unwrap();
+    held.hold_inputs(&[("s", 0)]).unwrap();
+    assert_eq!(held.finish(), vec![]);
+    assert_eq!(bits(&held, "l", "in"), (1, 0));
+}
+
+#[test]
+fn a_refused_value_leaves_a_held_settle_as_it_was() {
+    let mut sim = load(&chain());
+    sim.hold_inputs(&[("s", 1)]).unwrap();
+    sim.step_delta();
+    let before = (sim.held(), sim.nets().to_vec());
+    assert!(sim.hold_inputs(&[("s", 2)]).is_err());
+    assert!(sim.set_inputs(&[("s", 0), ("nothing", 0)]).is_err());
+    assert_eq!((sim.held(), sim.nets().to_vec()), before);
+}
+
+#[test]
+fn a_held_settle_reaches_the_delta_limit_on_its_last_step_and_reports_as_a_whole_one() {
+    // A switch enabling a NOT fed back through an AND: a ring that oscillates once enabled.
+    let parts = vec![
+        json!({ "id": "e", "kind": "switch" }),
+        json!({ "id": "a", "kind": "and" }),
+        json!({ "id": "n", "kind": "not" }),
+    ];
+    let description = circuit(
+        parts,
+        &[("e.out", "a.a"), ("n.out", "a.b"), ("a.out", "n.in")],
+    );
+    let (mut whole, mut held) = (load(&description), load(&description));
+    let expected = whole.set_input("e", 1).unwrap();
+    assert!(
+        expected.first().is_some_and(|d| d.is_error()),
+        "{expected:?}"
+    );
+    held.hold_inputs(&[("e", 1)]).unwrap();
+    let mut steps = 0;
+    let report = loop {
+        steps += 1;
+        let report = held.step_delta();
+        if held.held().is_none() {
+            break report;
+        }
+        assert_eq!(report, vec![]);
+    };
+    // The limit is the primitives (three) plus 64.
+    assert_eq!((steps, report), (3 + 64, expected));
+    assert_eq!(held.nets(), whole.nets());
+}

@@ -1147,8 +1147,9 @@ impl Simulator {
     ///
     /// A held settle is finished first, and its report comes first (ADR 0048).
     pub fn set_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<Diagnostic>, String> {
-        let dirty = self.apply_inputs(values)?;
+        let targets = self.input_targets(values)?;
         let mut report = self.finish();
+        let dirty = self.apply_inputs(&targets);
         let settled = self.settle(dirty);
         report.extend(lift(self.report(settled)));
         Ok(report)
@@ -1157,23 +1158,29 @@ impl Simulator {
     /// Sets switches as [`Simulator::set_inputs`] does, and holds their settle before its first delta (ADR 0048):
     /// [`Simulator::step_delta`] runs it. A settle already held is finished first; its report is returned.
     pub fn hold_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<Diagnostic>, String> {
-        let dirty = self.apply_inputs(values)?;
+        let targets = self.input_targets(values)?;
+        // The held settle ends on the values it started with (ADR 0048): finished before the new ones are set.
         let report = self.finish();
+        let dirty = self.apply_inputs(&targets);
         self.start_settle();
         self.held = Some(Held { dirty, deltas: 0 });
         Ok(report)
     }
 
-    /// Checks every value, then sets the switches; the primitives to settle from. Nothing is set if one is refused.
-    fn apply_inputs(&mut self, values: &[(&str, u32)]) -> Result<Vec<u32>, String> {
-        let targets = values
+    /// Each switch's primitive and its new value, if every value fits; else the first refusal, and nothing changes.
+    fn input_targets(&self, values: &[(&str, u32)]) -> Result<Vec<(usize, u32)>, String> {
+        values
             .iter()
             .map(|&(component, value)| Ok((self.switch_prim(component, value)?, value)))
-            .collect::<Result<Vec<_>, String>>()?;
-        for &(p, value) in &targets {
+            .collect()
+    }
+
+    /// Sets the switches; the primitives to settle from.
+    fn apply_inputs(&mut self, targets: &[(usize, u32)]) -> Vec<u32> {
+        for &(p, value) in targets {
             self.prims[p].state = value;
         }
-        Ok(targets.iter().map(|&(p, _)| p as u32).collect())
+        targets.iter().map(|&(p, _)| p as u32).collect()
     }
 
     /// Runs the next delta of the held settle (ADR 0048). With none held, holds the next tick first, or does
@@ -2895,6 +2902,7 @@ mod tests {
         held: &mut Simulator,
         op: u32,
         values: &[(&str, u32)],
+        later: &[(&str, u32)],
         next: u32,
         part: u32,
     ) -> (Vec<Diagnostic>, Vec<Diagnostic>) {
@@ -2905,9 +2913,14 @@ mod tests {
         let mut b = match op {
             0 => {
                 assert_eq!(held.hold_inputs(values).unwrap(), vec![]);
-                stepped_part(held, part)
+                // 4: no delta run at all before the next command.
+                if part == 4 {
+                    Vec::new()
+                } else {
+                    stepped_part(held, part)
+                }
             }
-            _ => stepped_part(held, part),
+            _ => stepped_part(held, part % 4),
         };
         match next {
             0 => {
@@ -2930,6 +2943,16 @@ mod tests {
                 let net = whole.traces.first().map_or(0, |t| t.net);
                 a.extend(format_until(whole.tick_until(3, net)));
                 b.extend(format_until(held.tick_until(3, net)));
+            }
+            4 => {
+                a.extend(whole.set_inputs(later).unwrap());
+                b.extend(held.set_inputs(later).unwrap());
+            }
+            5 => {
+                // Another change held while one is: it finishes the first, then holds its own.
+                a.extend(whole.set_inputs(later).unwrap());
+                b.extend(held.hold_inputs(later).unwrap());
+                b.extend(held.finish());
             }
             // Nothing follows: whatever is left of the held settle is finished.
             _ => b.extend(held.finish()),
@@ -2991,7 +3014,7 @@ mod tests {
                         .map(|s| (s.as_str(), value))
                         .into_iter()
                         .collect();
-                    let (next, part) = (rng.below(6), rng.below(4));
+                    let (next, part) = (rng.below(8), rng.below(5));
                     if op == 1 && held.clocks.is_empty() {
                         // No clock: a step with nothing held changes nothing, time included.
                         let before = dump(&held);
@@ -2999,7 +3022,11 @@ mod tests {
                         assert_eq!(dump(&held), before, "seed {seed}, step {step}");
                         continue;
                     }
-                    let (a, b) = both(&mut whole, &mut held, op, &values, next, part);
+                    let later: Vec<(&str, u32)> = values
+                        .iter()
+                        .map(|&(id, v)| (id, v ^ rng.below(2)))
+                        .collect();
+                    let (a, b) = both(&mut whole, &mut held, op, &values, &later, next, part);
                     loops += usize::from(a.iter().any(Diagnostic::is_error));
                     assert_eq!(
                         a, b,

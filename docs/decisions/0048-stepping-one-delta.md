@@ -233,10 +233,26 @@ What the engine has that matters here:
        NOT. Selecting one way clashes for a delta, the other way floats,
        neither is reported, and the bus is named by its buffers.
        `tests/delta.rs` also covers the chain's numbering, records while
-       held, an input change while held, a held tick, and a step with no
-       clock.
-   - **Performance:** no benchmark got slower. Fifteen interleaved pairs
-     are in `docs/performance.md`.
+       held, an input change while held (after a delta, and before any),
+       a refused value, a held tick, a held settle reaching the limit on
+       exactly its last step, and a step with no clock.
+   - **An input change while held** checks its values, then finishes
+     the held settle, then sets the switches. The first version set
+     them before finishing, so a held settle with its switch still dirty
+     ended on the new value: raised, held and lowered before any delta, a
+     switch clocking a flip-flop lost its edge. The review found it. The
+     property test now also holds a change with no delta run and follows
+     it with `set_inputs` or `hold_inputs`, and fails on the first
+     version. A refused value finishes nothing and changes nothing.
+   - **Step:** the engine's `step_cycle` finishes a held settle and then
+     ticks. The rule's Step stops after finishing, so the worker calls
+     `finish` for Step, as for Run (step 3).
+   - **`hold_inputs` with no values** holds a settle with nothing dirty,
+     which the next step ends at once, as a whole settle of nothing
+     would. The worker never sends one.
+   - **Performance:** no change measurable. Fifteen interleaved pairs
+     are in `docs/performance.md`, and their medians and pair counts
+     disagree in direction.
 
 ## Alternatives considered
 

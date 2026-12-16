@@ -861,8 +861,10 @@ same code (ADR 0048 item 6); a settle that is not held does the same work as bef
 | `cpu-1k`, ticks per second | 171,834 (90,338–220,317) | 190,637 (94,565–217,086) | +10.9% | 5 of 15 |
 | `chain-10k`, switch change, ms | 0.44 (0.30–1.07) | 0.43 (0.38–1.00) | −2.3% | 10 of 15 |
 
-No benchmark got slower; every difference is well inside the runs' own spread, which other work on the machine
-widened to two times. ADR 0048's condition, that a normal settle does not get slower, holds.
+No change is measurable. The medians and the pairs do not even agree in direction: `cpu-1k`'s median is 10.9% higher,
+yet the branch won only 5 of its 15 pairs. Every difference is well inside the runs' own spread, which other work on
+the machine widened to two times. ADR 0048's condition, that a normal settle does not get slower, is met as far as
+these runs can tell.
 
 ## Earlier measurements
 

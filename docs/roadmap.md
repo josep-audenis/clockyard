@@ -108,7 +108,7 @@ engine, the worker, the editor. Step 1 is done: the rule is in
 obligations. Step 2 is done: the engine holds a settle, steps it one
 delta at a time, names the next delta's parts and finishes it, through
 the same code as a whole settle, which a property test on both paths
-holds it to; no benchmark got slower.
+holds it to; no change in speed is measurable.
 
 ## Phase 0 — Foundation ✅
 
