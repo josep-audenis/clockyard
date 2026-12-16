@@ -1,7 +1,7 @@
 // The worker's delta-stepping commands (ADR 0048), run on the real engine: the module is loaded with its wasm
 // initialised synchronously, `postMessage` collected, and commands given to its `onmessage`.
 import { readFileSync } from "node:fs";
-import { beforeAll, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import type { CircuitDescription, Command, Result } from "../simulation/protocol";
 
 vi.mock("../generated/sim-wasm/sim_wasm.js", async (actual) => {
@@ -21,6 +21,12 @@ beforeAll(async () => {
   await import("./sim.worker");
   if (!scope.onmessage) throw new Error("the worker set no handler");
   handle = scope.onmessage;
+});
+
+// Each test starts with no run and delta stepping off, whatever the last one left.
+afterEach(async () => {
+  await handle({ data: { type: "pause" } });
+  await handle({ data: { type: "deltas", on: false } });
 });
 
 /** Sends a command; the state replies it caused. */
@@ -100,6 +106,26 @@ test("with delta stepping on, a change is held and stepped, and Step finishes it
   expect(state.deltas).toBeUndefined();
   expect(await send({ type: "delta" })).toEqual([]);
   expect((await one({ type: "setInputs", values: { s: 0 } })).held).toBeUndefined();
+});
+
+test("a delta step that changes nothing keeps the last report, and one with a clock holds the tick", async () => {
+  const clockless = { ...ring, components: ring.components.filter((c) => c.id !== "k") };
+  await send({ type: "load", circuit: clockless });
+  expect((await one({ type: "setInputs", values: { e: 1 } })).diagnostics.map((d) => d.code)).toContain("unstable");
+  await send({ type: "deltas", on: true });
+  expect((await one({ type: "delta" })).diagnostics.map((d) => d.code)).toContain("unstable");
+  // A clock on a flip-flop: the tick is held after delta 1, with the flip-flop next.
+  const flop = circuit(
+    [
+      { id: "k", kind: "clock" },
+      { id: "d", kind: "switch" },
+      { id: "f", kind: "dff" },
+    ],
+    [wire("w1", "k.out", "f.clk"), wire("w2", "d.out", "f.d")],
+  );
+  await send({ type: "load", circuit: flop });
+  const state = await one({ type: "delta" });
+  expect(state).toMatchObject({ time: 1, held: { delta: 2, parts: ["f"] } });
 });
 
 test("watching wires finishes a held settle and passes its report on", async () => {

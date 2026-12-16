@@ -154,7 +154,7 @@ onmessage = async (event: MessageEvent<Command>) => {
   // Set once a load has been answered, so a later failure is not taken for the load's.
   let answered = false;
   // A new run, a pause, a step, a reset or a new circuit (time back to 0) ends what the reason described.
-  if (command.type === "load" || command.type === "run" || command.type === "pause" || command.type === "step" || command.type === "reset" || command.type === "delta") stopped = null;
+  if (command.type === "load" || command.type === "run" || command.type === "pause" || command.type === "step" || command.type === "reset") stopped = null;
   try {
     switch (command.type) {
       case "load": {
@@ -228,11 +228,16 @@ onmessage = async (event: MessageEvent<Command>) => {
         state(finished ?? last);
         break;
       }
-      case "delta":
+      case "delta": {
         if (!deltas || !hasCircuit) break;
-        pause();
-        state(JSON.parse(engine.step_delta()));
+        stopped = null;
+        const before = held();
+        const time = engine.time();
+        const report = JSON.parse(engine.step_delta()) as Diagnostic[];
+        // No clock and nothing held: nothing changed, so the last report stands.
+        state(!before && !held() && engine.time() === time ? last : report);
         break;
+      }
       case "reset":
         pause();
         // With no circuit (an edit's errors), the engine drops the one it kept, so the fix starts clean (ADR 0033).
