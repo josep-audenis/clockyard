@@ -202,6 +202,58 @@ What the engine has that matters here:
    chain, the names, the records, the table and the input change while
    held.
 
+   *As built (step 2):*
+   - **`Simulator`** gains `hold_inputs`, `step_delta`, `finish` and
+     `held`, which returns a `Holding`: the next delta's number and its
+     parts. `settle_nets` is split into its start (`start_settle`), its
+     run of deltas (`run_deltas`) and the limit's tail (`give_up`). A
+     held settle calls the same three and the same end (`settled`), so
+     nothing in a delta knows whether it is held.
+   - **The guards:** `set_input(s)`, `tick`, `tick_until`, `step_cycle`,
+     `watch` and `watch_wires` finish a held settle first and put its
+     report before their own (`watch` returns none). `reset` drops it.
+     `load_keeping` cannot finish `previous`, which it only reads, so it
+     asserts in debug builds that none is held. The worker finishes
+     first (step 3).
+   - **Run after an unstable finish:** the engine's `tick` still ticks
+     after a held settle that ends `unstable`, as `tick` does after a
+     whole settle that did. Not ticking is Run's rule, so the worker
+     calls `finish` itself and checks the report (step 3). The property
+     test found this. Refusing in `tick` would have left a different
+     state than the same commands run whole.
+   - **Tests:**
+     - A unit test in `sim.rs` runs random circuits on the two-state and
+       four-state paths. It holds and steps each command part way or to
+       the end, then finishes it with a tick, a `step_cycle`, a reset, a
+       `tick_until` or `finish`. It compares reports, state and records
+       with the same commands run whole. A reset drops a held settle's
+       report, as the rule says.
+     - The random circuits have no tri-state buffers, so
+       `tests/delta.rs` adds a bus with one select, one enable through a
+       NOT. Selecting one way clashes for a delta, the other way floats,
+       neither is reported, and the bus is named by its buffers.
+       `tests/delta.rs` also covers the chain's numbering, records while
+       held, an input change while held (after a delta, and before any),
+       a refused value, a held tick, a held settle reaching the limit on
+       exactly its last step, and a step with no clock.
+   - **An input change while held** checks its values, then finishes
+     the held settle, then sets the switches. The first version set
+     them before finishing, so a held settle with its switch still dirty
+     ended on the new value: raised, held and lowered before any delta, a
+     switch clocking a flip-flop lost its edge. The review found it. The
+     property test now also holds a change with no delta run and follows
+     it with `set_inputs` or `hold_inputs`, and fails on the first
+     version. A refused value finishes nothing and changes nothing.
+   - **Step:** the engine's `step_cycle` finishes a held settle and then
+     ticks. The rule's Step stops after finishing, so the worker calls
+     `finish` for Step, as for Run (step 3).
+   - **`hold_inputs` with no values** holds a settle with nothing dirty,
+     which the next step ends at once, as a whole settle of nothing
+     would. The worker never sends one.
+   - **Performance:** no change measurable. Fifteen interleaved pairs
+     are in `docs/performance.md`, and their medians and pair counts
+     disagree in direction.
+
 ## Alternatives considered
 
 - **Next delta always available, with no toggle.** It would have to start

@@ -105,7 +105,10 @@ input change or a tick holds its settle, Next delta runs one round of it,
 and every other command finishes it first. Four steps: the rule, the
 engine, the worker, the editor. Step 1 is done: the rule is in
 `docs/simulation-model.md` (Stepping one delta), with its test
-obligations.
+obligations. Step 2 is done: the engine holds a settle, steps it one
+delta at a time, names the next delta's parts and finishes it, through
+the same code as a whole settle, which a property test on both paths
+holds it to; no change in speed is measurable.
 
 ## Phase 0 — Foundation ✅
 
