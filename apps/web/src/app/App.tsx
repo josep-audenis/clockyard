@@ -2957,7 +2957,8 @@ function RunControls() {
   // ADR 0048: "." runs Next delta while delta stepping is on and the canvas has the keyboard.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "." || e.ctrlKey || e.metaKey || e.altKey || !useSim.getState().deltas || !onCanvas(e.target) || document.querySelector("dialog[open]")) return;
+      // A held key does not repeat: each repeat would start another tick.
+      if (e.key !== "." || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !useSim.getState().deltas || !onCanvas(e.target) || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       control("delta");
     };
@@ -3051,14 +3052,14 @@ function RunControls() {
   );
 }
 
-/** Whether `parts`, or a definition they are instances of (at any depth), hold a clock or flip-flop. */
-function hasClocked(parts: CircuitComponent[], definitions: Definition[], seen = new Set<string>()): boolean {
+/** Whether `parts`, or a definition they are instances of (at any depth), hold a clock or flip-flop; with `clockOnly`, a clock. */
+function hasClocked(parts: CircuitComponent[], definitions: Definition[], clockOnly = false, seen = new Set<string>()): boolean {
   return parts.some((c) => {
-    if (c.kind === "clock" || c.kind === "dff") return true;
+    if (c.kind === "clock" || (c.kind === "dff" && !clockOnly)) return true;
     if (c.kind !== "custom" || !c.definition || seen.has(c.definition)) return false;
     seen.add(c.definition);
     const inner = definitions.find((d) => d.id === c.definition)?.circuit.components ?? [];
-    return hasClocked(inner, definitions, seen);
+    return hasClocked(inner, definitions, clockOnly, seen);
   });
 }
 
@@ -3212,7 +3213,8 @@ function StatusBar() {
           (first &&
         `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${first.code === "busConflict" ? conflictText(components, first) : (PLAIN[first.code] ?? first.message)}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||
           (deltas && !empty
-            ? clocked
+            ? // The engine's next tick needs a clock part; a flip-flop alone has none to start (ADR 0048).
+              hasClocked(components, definitions, true)
               ? "Delta stepping: change an input, or Next delta to start the next tick."
               : "Delta stepping: change an input to step its settle. With no clock, Next delta has no tick to start."
             : null) ||

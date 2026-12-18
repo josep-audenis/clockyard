@@ -275,7 +275,7 @@ export function connectEngine(): () => void {
           status: "error",
           error: message.message,
           ...(message.running !== undefined && { running: message.running }),
-          ...(message.load && { loaded: null, nets: null, unknown: new Uint32Array(), runtime: [], stale: pending > 0, waves: null }),
+          ...(message.load && { loaded: null, nets: null, unknown: new Uint32Array(), runtime: [], held: null, stale: pending > 0, waves: null }),
         });
         break;
       // A reply means the engine works again, so an earlier command error no longer applies.
