@@ -47,7 +47,7 @@ import {
 import { withContents } from "../editor/blueprints";
 import { BINDING, bindingName } from "../editor/buttons";
 import { deleteRefusal, liveDefinitions, liveWatches, mainCircuit, MAX_WATCHES, useEditor } from "../editor/store";
-import { assemble, check, connectEngine, control, disassemble, readMemory, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
+import { assemble, check, connectEngine, control, disassemble, readMemory, setDeltas, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
 import type { AsmError, Diagnostic, Isa, Report } from "../simulation/protocol";
 import { WAVE_STRIDE } from "../simulation/protocol";
 import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "../storage/file";
@@ -945,6 +945,7 @@ const HELP: [ReactNode, string][] = [
   [<>{keys("Enter")} on a part</>, "Place it on the sheet"],
   [keys("←→↑↓"), "Move in the palette"],
   [keys("F6"), "Next pane; Shift goes back"],
+  [keys("."), "Next delta, while Deltas is on"],
   [keys("?"), "This list"],
 ];
 
@@ -2940,6 +2941,7 @@ function HistoryControls() {
 function RunControls() {
   const untilWhy = useId();
   const running = useSim((s) => s.running);
+  const deltas = useSim((s) => s.deltas);
   const speed = useSim((s) => s.speed);
   const until = useSim((s) => s.until);
   const components = useEditor((s) => s.circuit.components);
@@ -2952,6 +2954,17 @@ function RunControls() {
   useEffect(() => {
     if (chosen !== until) setUntil(chosen);
   }, [chosen, until]);
+  // ADR 0048: "." runs Next delta while delta stepping is on and the canvas has the keyboard.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      // A held key does not repeat: each repeat would start another tick.
+      if (e.key !== "." || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !useSim.getState().deltas || !onCanvas(e.target) || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      control("delta");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   return (
     <div className="run-controls" role="group" aria-label="Simulation">
       {/* As wide for Pause as for Run, so the toolbar does not shift. */}
@@ -2982,6 +2995,26 @@ function RunControls() {
         onClick={() => control("reset")}
         data-keeps-keys
       />
+      {/* ADR 0048: while on, an input change and the next tick settle one delta per Next delta. */}
+      <ToolButton
+        icon="deltas"
+        label="Deltas"
+        tip={components.length === 0 ? "Place a part first" : deltas ? "Settle at once again" : "Settle one delta at a time"}
+        unavailable={components.length === 0}
+        aria-pressed={deltas}
+        onClick={() => setDeltas(!deltas)}
+        data-keeps-keys
+      />
+      {deltas && (
+        <ToolButton
+          icon="delta"
+          label="Next delta"
+          tip="Run one delta (.)"
+          aria-keyshortcuts="."
+          onClick={() => control("delta")}
+          data-keeps-keys
+        />
+      )}
       <span className="toolbar-sep" aria-hidden="true" />
       <label className="run-speed">
         <span className="visually-hidden">Speed</span>
@@ -3019,14 +3052,14 @@ function RunControls() {
   );
 }
 
-/** Whether `parts`, or a definition they are instances of (at any depth), hold a clock or flip-flop. */
-function hasClocked(parts: CircuitComponent[], definitions: Definition[], seen = new Set<string>()): boolean {
+/** Whether `parts`, or a definition they are instances of (at any depth), hold a clock or flip-flop; with `clockOnly`, a clock. */
+function hasClocked(parts: CircuitComponent[], definitions: Definition[], clockOnly = false, seen = new Set<string>()): boolean {
   return parts.some((c) => {
-    if (c.kind === "clock" || c.kind === "dff") return true;
+    if (c.kind === "clock" || (c.kind === "dff" && !clockOnly)) return true;
     if (c.kind !== "custom" || !c.definition || seen.has(c.definition)) return false;
     seen.add(c.definition);
     const inner = definitions.find((d) => d.id === c.definition)?.circuit.components ?? [];
-    return hasClocked(inner, definitions, seen);
+    return hasClocked(inner, definitions, clockOnly, seen);
   });
 }
 
@@ -3074,6 +3107,9 @@ function StatusBar() {
   const running = useSim((s) => s.running);
   const stopped = useSim((s) => s.stopped);
   const time = useSim((s) => s.time);
+  const deltas = useSim((s) => s.deltas);
+  // A held settle (ADR 0048), once the engine has reported on the current document.
+  const held = useSim((s) => (s.stale ? null : s.held));
   const definitions = useEditor((s) => s.definitions);
   // The cycle counter and clock level, once the sheet has anything clocked, inside components too (ADR 0017).
   const clocked = hasClocked(components, definitions);
@@ -3119,7 +3155,9 @@ function StatusBar() {
       ? ["Engine error", "danger"]
       : status === "loading"
         ? ["Starting", "muted"]
-        : unstable
+        : held
+          ? ["Settling", "caution"]
+          : unstable
           ? ["Unstable", "danger"]
           : errors.length > 0
             ? ["Invalid", "danger"]
@@ -3169,9 +3207,17 @@ function StatusBar() {
           ? `The circuit has the keys: ${bound}. Esc, Tab or a click elsewhere gives them back.`
           : placing ||
             refusal ||
+            (held &&
+              `Delta ${held.delta} is next, on ${held.parts.length} ${held.parts.length === 1 ? "part" : "parts"}. Next delta runs it; Step finishes the settle.`) ||
             why ||
           (first &&
         `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${first.code === "busConflict" ? conflictText(components, first) : (PLAIN[first.code] ?? first.message)}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||
+          (deltas && !empty
+            ? // The engine's next tick needs a clock part; a flip-flop alone has none to start (ADR 0048).
+              hasClocked(components, definitions, true)
+              ? "Delta stepping: change an input, or Next delta to start the next tick."
+              : "Delta stepping: change an input to step its settle. With no clock, Next delta has no tick to start."
+            : null) ||
           (clocked && !running && time > 0 && !empty ? "Clock paused." : null);
 
   // Said once, for what shows only on the canvas: time moved by Step or Reset, another sheet opened.

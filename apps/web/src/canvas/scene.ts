@@ -335,8 +335,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
 
   function draw() {
     const { circuit, selection, armed, armedLabel } = useEditor.getState();
-    const { loaded, nets, unknown, stale, runtime } = useSim.getState();
+    const { loaded, nets, unknown, stale, runtime, held } = useSim.getState();
     const { color, size } = theme;
+    // The parts a held settle's next delta evaluates (ADR 0048), marked with a dashed outline; listed for the browser tests.
+    const next = new Set(stale ? [] : (held?.parts ?? []));
+    host.dataset.next = [...next].join(" ");
     const c = cell();
     tagBoxes.clear();
     placeView();
@@ -540,6 +543,20 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
         overlay
           .roundRect(x - pad, y - pad, width * c + 2 * pad, height * c + 2 * pad, size["radius-sm"])
           .stroke({ width: size["select-width"], color: color.select });
+      }
+      if (next.has(component.id)) {
+        const { x, y } = px(component.position);
+        const { width, height } = layoutOf(component);
+        const pad = 7;
+        const [left, top, right, bottom] = [x - pad, y - pad, x + width * c + pad, y + height * c + pad];
+        const box = [
+          { x: left, y: top },
+          { x: right, y: top },
+          { x: right, y: bottom },
+          { x: left, y: bottom },
+          { x: left, y: top },
+        ];
+        dashed(overlay, box, [6, 4]).stroke({ width: size["select-width"], color: color.accent });
       }
     }
 

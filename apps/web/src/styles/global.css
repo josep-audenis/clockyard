@@ -470,6 +470,14 @@ input.project-name:focus {
   border-color: var(--accent);
 }
 
+/* Deltas while on (ADR 0048): pressed, as a running clock is. */
+.run-controls .button[aria-pressed="true"],
+.run-controls .button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .run-speed,
 .run-select,
 .select {
