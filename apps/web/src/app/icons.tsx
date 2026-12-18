@@ -10,6 +10,14 @@ const ICONS = {
       <path d="M12.5 3.5v9" strokeWidth="2" />
     </>
   ),
+  // Delta stepping (ADR 0048): the letter, and the letter with a step past it.
+  deltas: <path d="M8 2.5 13.5 13h-11z" />,
+  delta: (
+    <>
+      <path d="M5.5 3.5 9.5 12.5h-8z" />
+      <path d="m11.5 5 2.5 3-2.5 3" />
+    </>
+  ),
   reset: <path d="M3 8a5 5 0 1 0 1.6-3.7L3 5.8M3 2.6v3.2h3.2" />,
   undo: <path d="M5.5 3 2.5 6l3 3M2.5 6h7a3.5 3.5 0 0 1 0 7H6.5" />,
   redo: <path d="m10.5 3 3 3-3 3M13.5 6h-7a3.5 3.5 0 0 0 0 7h3" />,

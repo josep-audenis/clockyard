@@ -94,7 +94,7 @@ Playwright: challenge 18's starter fails and its solution passes through
 the Check button, and challenge 17's file with a read decoder that enables
 two buffers fails with `0xXX` on `q`.
 
-**Phase 9 — planned** (ADR 0047): a 16-bit computer, and stepping one
+**Phase 9 — in progress** (ADR 0047): a 16-bit computer, and stepping one
 delta. Three increments, each with its own ADR: stepping one delta (the
 brief's single simulation event step), its rule in
 `docs/simulation-model.md` first and held to a whole settle by a property
@@ -114,7 +114,14 @@ on (not the values restored after a load), runs one delta per `delta`
 command and sends the held settle's next delta and parts with each
 state; Step, Run, watching and turning it off finish a held settle and
 pass its report on, and Run starts nothing after one that ended
-unstable.
+unstable. Step 4 is done: the toolbar's Deltas toggle (pressed while on)
+and Next delta, also on the `.` key and in the shortcuts list; the status
+says Settling, which delta is next and on how many parts; the canvas
+outlines those parts, dashed. The target holds in Playwright: on a chain
+of NOT gates each Next delta moves the change one gate along and Step
+finishes the settle; on a select driving two buffers, one through a NOT,
+the bus reads `X` one way and `Z` the other for a delta, with no conflict
+reported. Increment 1 is built.
 
 ## Phase 0 — Foundation ✅
 
@@ -946,7 +953,9 @@ challenges 17 and 18 (ADR 0046), is built: a register file on one bus,
 checked with its mismatch's width, and a program for Reference CPU 3 that
 writes Fibonacci terms through a pointer, on a `cpu3` bench. Phase 8 is
 done. Phase 9, a 16-bit computer and stepping one delta, is planned in
-ADR 0047 (accepted).
+ADR 0047 (accepted). Increment 1, stepping one delta (ADR 0048), is
+built: Deltas and Next delta settle an input change or the next tick one
+delta at a time, with the next delta's parts outlined.
 
 Rough edges still open, each by design (ADR 0040):
 

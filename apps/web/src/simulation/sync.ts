@@ -5,7 +5,7 @@ import { project } from "../editor/document";
 import { liveDefinitions, liveWatches, useEditor, type EditorState } from "../editor/store";
 import { startSimulation } from "./client";
 import { since, timed } from "../bench";
-import type { AsmError, Challenge, CircuitDescription, Command, Diagnostic, Isa, Report, Result, Stopped } from "./protocol";
+import type { AsmError, Challenge, CircuitDescription, Command, Diagnostic, Held, Isa, Report, Result, Stopped } from "./protocol";
 
 // When the oldest inputs still unanswered were sent (a `performance.now()`), or -1.
 let inputsSent = -1;
@@ -36,6 +36,10 @@ export type SimState = {
   time: number;
   /** Whether the worker is running the clock (it pauses itself on an unstable loop). */
   running: boolean;
+  /** Whether delta stepping is on, as the worker last said (ADR 0048): Run turns it off. */
+  deltas: boolean;
+  /** A held settle's next delta and the parts it evaluates (ADR 0048); null while none is held. */
+  held: Held | null;
   /** A push button the worker last said was let go before a tick (ADR 0038), until the next input or control. */
   short: string | null;
   /** Why the last run ended by itself, as the worker last said; null when it was paused or since changed (ADR 0021). */
@@ -71,6 +75,8 @@ export const useSim = create<SimState>()(() => ({
   time: 0,
   running: false,
   stopped: null,
+  deltas: false,
+  held: null,
   short: null,
   speed: 2,
   until: null,
@@ -84,10 +90,15 @@ export const useSim = create<SimState>()(() => ({
 let send: ((command: Command) => void) | null = null;
 
 /** Run, Pause, Step and Reset (ADR 0017). Run uses the chosen speed, and stops at the chosen LED (ADR 0019). */
-export function control(type: "run" | "pause" | "step" | "reset") {
+export function control(type: "run" | "pause" | "step" | "reset" | "delta") {
   const { speed, until } = useSim.getState();
   useSim.setState({ short: null });
   send?.(type === "run" ? { type, cyclesPerSecond: speed, ...(until && { until }) } : { type });
+}
+
+/** Delta stepping on or off (ADR 0048): the worker answers with a state that says which. */
+export function setDeltas(on: boolean) {
+  send?.({ type: "deltas", on });
 }
 
 /** Picks the LED runs stop at, or none; a run under way continues with the new choice. */
@@ -210,7 +221,7 @@ export function connectEngine(): () => void {
     if (!state) return;
     const { message } = state;
     // Running or not is the worker's, whatever circuit the state describes.
-    useSim.setState({ running: message.running, stopped: message.stopped ?? null });
+    useSim.setState({ running: message.running, stopped: message.stopped ?? null, deltas: message.deltas === true });
     // A state from before the latest load describes an older circuit.
     if (!state.current || state.loads !== loads) return;
     // The answer to the inputs last sent (the benchmarks' end of a toggle); while running, possibly a state the worker
@@ -225,6 +236,7 @@ export function connectEngine(): () => void {
       unknown,
       runtime,
       time,
+      held: message.held ?? null,
       stale: false,
       status: "ready",
       error: null,

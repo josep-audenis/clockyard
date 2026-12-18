@@ -535,6 +535,142 @@ test("one select on both enables, one through a NOT, moves the bus between sourc
   }
 });
 
+/** Imports a document of parts and wires on the main sheet, and waits for it to settle. */
+async function importParts(
+  page: Page,
+  name: string,
+  components: { id: string; kind: string; x: number; y: number; label?: string }[],
+  wires: [string, [string, string], [string, string]][],
+) {
+  const document = {
+    format: "clockyard",
+    version: 13,
+    metadata: { name, createdAt: "2026-12-18T10:00:00Z", modifiedAt: "2026-12-18T10:00:00Z" },
+    circuit: {
+      components: components.map(({ id, kind, x, y, label }) => ({ id, kind, position: { x, y }, rotation: 0, props: label ? { label } : {} })),
+      junctions: [],
+      wires: wires.map(([id, from, to]) => ({ id, from: { component: from[0], port: from[1] }, to: { component: to[0], port: to[1] } })),
+    },
+    definitions: [],
+  };
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Tri-state buffer", exact: true })).toBeVisible();
+  await page.locator('[data-testid="import-file"]').setInputFiles({ name: "parts.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
+  await expect(page.getByLabel("Project name")).toHaveValue(name);
+  await expect(status(page)).toContainText("Settled");
+}
+
+/** The parts the canvas marks for the next delta (ADR 0048), by ID. */
+const nextParts = (page: Page) => page.getByRole("main", { name: "Circuit canvas" });
+
+test("with Deltas on, each Next delta moves a switch change one gate along a chain, and Step finishes it (ADR 0048)", async ({ page }) => {
+  await importParts(
+    page,
+    "A chain",
+    [
+      { id: "s", kind: "switch", x: 0, y: 0, label: "S" },
+      { id: "n1", kind: "not", x: 6, y: 0 },
+      { id: "n2", kind: "not", x: 12, y: 0 },
+      { id: "n3", kind: "not", x: 18, y: 0 },
+      { id: "n4", kind: "not", x: 24, y: 0 },
+      { id: "l", kind: "led", x: 30, y: 0, label: "Out" },
+    ],
+    [
+      ["w1", ["s", "out"], ["n1", "in"]],
+      ["w2", ["n1", "out"], ["n2", "in"]],
+      ["w3", ["n2", "out"], ["n3", "in"]],
+      ["w4", ["n3", "out"], ["n4", "in"]],
+      ["w5", ["n4", "out"], ["l", "in"]],
+    ],
+  );
+  await expect(readout(page, "LED Out")).toHaveText("LED Out: off");
+  const deltas = page.getByRole("button", { name: "Deltas", exact: true });
+  await expect(deltas).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Next delta" })).toHaveCount(0);
+  await deltas.click();
+  await expect(deltas).toHaveAttribute("aria-pressed", "true");
+  await expect(status(page)).toContainText("Delta stepping");
+  const at = await grid(page);
+  await click(page, at(1, 1)); // S on: held, nothing evaluated yet
+  await expect(status(page)).toContainText("Settling");
+  await expect(status(page)).toContainText("Delta 1 is next, on 1 part.");
+  await expect(nextParts(page)).toHaveAttribute("data-next", "s");
+  // Delta 1 evaluates the switch; gate k changes in delta k + 1. The key does what the button does.
+  await page.getByRole("button", { name: "Next delta" }).click();
+  await expect(nextParts(page)).toHaveAttribute("data-next", "n1");
+  await expect(status(page)).toContainText("Delta 2 is next");
+  await nextParts(page).focus();
+  await page.keyboard.press(".");
+  await expect(nextParts(page)).toHaveAttribute("data-next", "n2");
+  await page.keyboard.press(".");
+  await expect(nextParts(page)).toHaveAttribute("data-next", "n3");
+  await expect(readout(page, "LED Out")).toHaveText("LED Out: off");
+  // Step finishes the settle and ticks nothing.
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect(status(page)).toContainText("Settled");
+  await expect(nextParts(page)).toHaveAttribute("data-next", "");
+  await expect(readout(page, "LED Out")).toHaveText("LED Out: on");
+  // Deltas off: a change settles at once again.
+  await deltas.click();
+  await expect(deltas).toHaveAttribute("aria-pressed", "false");
+  await click(page, at(1, 1));
+  await expect(readout(page, "LED Out")).toHaveText("LED Out: off");
+  await expect(status(page)).toContainText("Settled");
+  // The shortcuts list says which key steps.
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Shortcuts and gestures" })).toContainText("Next delta, while Deltas is on");
+});
+
+test("with Deltas on, a select moving a bus between sources shows it at X or Z for a delta, and no conflict is reported (ADR 0048)", async ({ page }) => {
+  await importParts(
+    page,
+    "A select",
+    [
+      { id: "a", kind: "switch", x: 0, y: 0, label: "A" },
+      { id: "b", kind: "switch", x: 0, y: 10, label: "B" },
+      { id: "s", kind: "switch", x: 0, y: 20, label: "S" },
+      { id: "n", kind: "not", x: 6, y: 20 },
+      { id: "ta", kind: "tri", x: 8, y: 0 },
+      { id: "tb", kind: "tri", x: 8, y: 10 },
+      { id: "l", kind: "led", x: 20, y: 4, label: "Bus" },
+    ],
+    [
+      ["w1", ["a", "out"], ["ta", "in"]],
+      ["w2", ["b", "out"], ["tb", "in"]],
+      ["w3", ["s", "out"], ["ta", "en"]],
+      ["w4", ["s", "out"], ["n", "in"]],
+      ["w5", ["n", "out"], ["tb", "en"]],
+      ["w6", ["ta", "out"], ["l", "in"]],
+      ["w7", ["tb", "out"], ["l", "in"]],
+    ],
+  );
+  const at = await grid(page);
+  await click(page, at(1, 1)); // A on, B off: the bus reads B
+  await expect(readout(page, "LED Bus")).toHaveText("LED Bus: off");
+  await page.getByRole("button", { name: "Deltas", exact: true }).click();
+  await expect(status(page)).toContainText("Delta stepping");
+  /** Steps the held settle to its end; the bus as the readout showed it after each delta. */
+  const stepped = async () => {
+    const seen: string[] = [];
+    for (let delta = 1; ; delta++) {
+      await expect(status(page)).toContainText(`Delta ${delta} is next`);
+      await page.getByRole("button", { name: "Next delta" }).click();
+      await expect(status(page)).toContainText(new RegExp(`Delta ${delta + 1} is next|Settled`));
+      seen.push((await readout(page, "LED Bus").textContent()) ?? "");
+      await expect(status(page)).not.toContainText(/conflict|warning|Unstable/);
+      if ((await status(page).textContent())?.includes("Settled")) return seen;
+    }
+  };
+  await click(page, at(1, 21)); // S on: TA drives a delta before TB lets go
+  let seen = await stepped();
+  expect(seen).toContain("LED Bus: X");
+  expect(seen.at(-1)).toBe("LED Bus: on");
+  await click(page, at(1, 21)); // S off: TA lets go a delta before TB drives
+  seen = await stepped();
+  expect(seen).toContain("LED Bus: Z");
+  expect(seen.at(-1)).toBe("LED Bus: off");
+});
+
 test("invalid and unstable circuits are reported and recover", async ({ page }) => {
   await page.goto("/");
   const at = await grid(page);

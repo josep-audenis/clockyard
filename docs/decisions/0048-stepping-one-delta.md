@@ -283,6 +283,27 @@ What the engine has that matters here:
      answers with a state like the one before. The editor step shows why
      (step 4).
 
+   *As built (step 4):*
+   - **Toolbar:** Deltas sits after Reset, with `aria-pressed` and the
+     running clock's accent while on. Next delta shows only while
+     delta stepping is on. On a narrow window both fold to icons with
+     Step and Reset.
+   - **Key:** `.`, while delta stepping is on and the canvas has the
+     keyboard. Keys a keyboard part or a bound push button holds never
+     reach it. The shortcuts dialog lists it.
+   - **Status:** while held, "Settling" and "Delta *n* is next, on *k*
+     parts. Next delta runs it; Step finishes the settle." While delta
+     stepping is on and nothing is held, the status says what to do
+     next. With no clock, it says Next delta has no tick to start.
+   - **Canvas:** each part the next delta evaluates gets a dashed outline
+     in the accent colour. Dashed, so it is told from a selection by more
+     than colour. The canvas host lists them in `data-next` for the
+     browser tests.
+   - **Run after an unstable finish** shows "Stopped" with the loop's
+     report, as a run that stopped itself on one does. No new handling
+     was needed.
+   - **Tests:** the two Playwright targets in `e2e/editor.e2e.ts`.
+
 ## Alternatives considered
 
 - **Next delta always available, with no toggle.** It would have to start
