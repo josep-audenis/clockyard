@@ -1,6 +1,6 @@
 # 0049. Reference CPU 4: a 16-bit CPU
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 - Depends on: ADR 0047 item 2.2 (Phase 9, increment 2); ADR 0045
   (Reference CPU 3); ADRs 0018, 0019, 0022, 0035, 0036, 0039, 0044; ADR
