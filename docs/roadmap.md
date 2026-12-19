@@ -121,7 +121,8 @@ outlines those parts, dashed. The target holds in Playwright: on a chain
 of NOT gates each Next delta moves the change one gate along and Step
 finishes the settle; on a select driving two buffers, one through a NOT,
 the bus reads `X` one way and `Z` the other for a delta, with no conflict
-reported. Increment 1 is built.
+reported. Increment 1 is built. Increment 2, Reference CPU 4, is designed
+in ADR 0049 (proposed).
 
 ## Phase 0 — Foundation ✅
 
