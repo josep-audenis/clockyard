@@ -94,8 +94,8 @@ pnpm dev
 ```
 
 builds the WASM engine (`pnpm wasm`) and starts Vite. Open
-http://localhost:5173 for the editor, and http://localhost:5173/about/ for the
-about page. After changing Rust code, run `pnpm wasm` again; the page reloads.
+http://localhost:5173/simulator/ for the editor, and http://localhost:5173 for
+the landing page. After changing Rust code, run `pnpm wasm` again; the page reloads.
 `pnpm build` writes a static site to `apps/web/dist`.
 
 ## Checks

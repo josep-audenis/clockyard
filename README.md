@@ -112,7 +112,7 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` builds the WASM engine and starts Vite at <http://localhost:5173>.
+`pnpm dev` builds the WASM engine and starts Vite: the editor is at <http://localhost:5173/simulator/>.
 Open **Learn → Examples** and pick anything from an AND gate to Multiply.
 
 | Command | What it does |

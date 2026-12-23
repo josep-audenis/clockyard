@@ -302,7 +302,7 @@ export function App() {
       <header className="toolbar">
         <div className="toolbar-start">
           <h1 className="wordmark">
-            <a href="about/" title="About Clockyard" onClick={(e) => mayLeave() || e.preventDefault()}>
+            <a href="../" title="About Clockyard" onClick={(e) => mayLeave() || e.preventDefault()}>
               {/* The mark inline on tokens so it follows the theme; fixed-ink copies live in docs/assets. */}
               <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
                 <rect width="64" height="64" rx="6" fill="var(--bench)" stroke="var(--line)" strokeWidth="2" />

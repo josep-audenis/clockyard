@@ -769,7 +769,7 @@ targets, as in Phase 5.
 
 ## Outside the phases
 
-- ✅ An about page at `/about/` (ADR 0031): what Clockyard is, every figure a
+- ✅ A landing page at `/`, with the editor at `/simulator/` (ADR 0031): what Clockyard is, every figure a
   capture of the real editor made by `apps/web/scripts/landing-shots.mjs`,
   the half adder loadable in place, a recording of Catch, and a 42-second film
   drawn in code from values the engine recorded. The editor's

@@ -68,7 +68,7 @@ const example = (name: string) => fileURLToPath(new URL(`../../../examples/${nam
 const solution = (name: string) => fileURLToPath(new URL(`../../../challenges/solutions/${name}.clockyard.json`, import.meta.url));
 
 test("build two switches → AND → LED by hand, move a part, save and reload", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await expect(status(page)).toContainText("No circuit");
   const at = await grid(page);
 
@@ -122,7 +122,7 @@ test("build two switches → AND → LED by hand, move a part, save and reload",
 });
 
 test("a cascaded circuit with fan-out evaluates every input combination", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("cascade-fanout"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -148,11 +148,11 @@ test("a circuit shared by link opens in another page and simulates the same way 
     );
     return p.evaluate(() => navigator.clipboard.readText());
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("and-gate"));
   await expect(status(page)).toContainText("Settled");
   const link = await copied(page);
-  expect(link).toMatch(/^http:\/\/localhost:\d+\/#circuit=1\.[A-Za-z0-9_-]+$/);
+  expect(link).toMatch(/^http:\/\/localhost:\d+\/simulator\/#circuit=1\.[A-Za-z0-9_-]+$/);
 
   // Opened in a new page: the same circuit, and the fragment leaves the address.
   const other = await context.newPage();
@@ -188,12 +188,12 @@ test("a link the clipboard refuses is shown to copy by hand (ADR 0024)", async (
   await page.addInitScript(() => {
     navigator.clipboard.writeText = () => Promise.reject(new DOMException("Refused", "NotAllowedError"));
   });
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("and-gate"));
   await expect(status(page)).toContainText("Settled");
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.locator(".file-notice")).toHaveText(/^Copy this link by hand, [\d,]+ characters\./);
-  await expect(page.getByLabel("Link to this circuit")).toHaveValue(/^http:\/\/localhost:\d+\/#circuit=1\.[A-Za-z0-9_-]+$/);
+  await expect(page.getByLabel("Link to this circuit")).toHaveValue(/^http:\/\/localhost:\d+\/simulator\/#circuit=1\.[A-Za-z0-9_-]+$/);
 });
 
 const challenges = (page: Page) => page.getByRole("region", { name: "CHALLENGES" });
@@ -207,7 +207,7 @@ const BIG_EXAMPLE = { timeout: 15_000 };
 
 test("start the inverter challenge, build it from a NAND gate, Check passes; a link reopens it with its panel (ADR 0025)", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "Inverter" }).click();
   // The starter opens on the sheet of the component to build, its pins already placed.
@@ -243,7 +243,7 @@ test("start the inverter challenge, build it from a NAND gate, Check passes; a l
 });
 
 test("a wrong attempt names its first failing step; a part the challenge does not allow is named (ADR 0025)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "XOR from NAND gates" }).click();
   await expect(page.getByRole("navigation", { name: "Sheet" })).toContainText("XOR");
@@ -265,7 +265,7 @@ test("a wrong attempt names its first failing step; a part the challenge does no
 });
 
 test("the one-bit register: the starter fails at the first edge that loads; the solution passes every step (ADR 0025)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "One-bit register" }).click();
   await expect(challenge(page)).toContainText("At each rising edge of clk");
@@ -282,7 +282,7 @@ test("the one-bit register: the starter fails at the first edge that loads; the 
 
 test("the program challenge: a program written in the ROM's editor is checked on the CPU's gates (ADR 0034)", async ({ page }) => {
   test.slow();
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "11. Program" }).click();
   await expect(challenge(page)).toContainText("Write a program for the CPU");
@@ -312,7 +312,7 @@ test("the program challenge: a program written in the ROM's editor is checked on
 
 test("the display challenge: its starter draws nothing, and the reference screen interface passes (ADR 0034)", async ({ page }) => {
   test.slow();
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "12. Display" }).click();
   await expect(challenge(page)).toContainText("Connect the screen to the CPU");
@@ -327,7 +327,7 @@ test("the display challenge: its starter draws nothing, and the reference screen
 
 test("the CPU challenge: its starter never halts, and the reference CPU passes every run on the bench (ADR 0034)", async ({ page }) => {
   test.slow();
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "10. CPU" }).click();
   await expect(challenge(page)).toContainText("Build a CPU that runs programs");
@@ -343,15 +343,37 @@ test("the CPU challenge: its starter never halts, and the reference CPU passes e
   await expect(checked(page)).toHaveText(/^Passed all 10 runs, 30 steps: Load and show; Add, subtract and flags; .*; Devices\.$/, BENCH_CHECK);
 });
 
+test("the landing page is at the root and opens the simulator, and links from before the move still open (ADR 0031)", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // In this tab, as an old link pasted over the landing page's address: only the fragment changes.
+  await page.evaluate(() => void (location.hash = "circuit=1.A"));
+  await expect(page).toHaveURL(/\/simulator\/$/);
+  await expect(page.getByRole("alert")).toHaveText("Could not open the link: This link is cut short or damaged.");
+
+  await page.getByRole("link", { name: "Clockyard" }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.getByRole("banner").getByRole("link", { name: "Open the editor" }).click();
+  await expect(page).toHaveURL(/\/simulator\/$/);
+
+  const other = await page.context().newPage();
+  await other.goto("/");
+  const link = await other.locator('a[data-example="half-adder"]').getAttribute("href");
+  await other.goto("about:blank");
+  await other.goto(`/#${link?.split("#")[1] ?? ""}`);
+  await expect(other).toHaveURL(/\/simulator\/$/);
+  await expect(other.getByLabel("Project name")).toHaveValue("Half adder");
+});
+
 test("a broken link shows its reason and opens nothing (ADR 0024)", async ({ page }) => {
-  await page.goto("/#circuit=1.A");
+  await page.goto("/simulator/#circuit=1.A");
   await expect(page.getByRole("alert")).toHaveText("Could not open the link: This link is cut short or damaged.");
   await expect(status(page)).toContainText("No circuit");
   expect(new URL(page.url()).hash).toBe("");
 });
 
 test("a broken file is refused and the circuit is kept", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("and-gate"));
   await expect(status(page)).toContainText("Settled");
   await page.locator('[data-testid="import-file"]').setInputFiles({
@@ -393,7 +415,7 @@ test("tri-state buffers share a bus: it reads Z with none enabled, a value with 
     },
     definitions: [],
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await expect(page.getByRole("button", { name: "Tri-state buffer", exact: true })).toBeVisible();
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "bus.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bus)) });
   await expect(page.getByLabel("Project name")).toHaveValue("A bus");
@@ -418,7 +440,7 @@ test("tri-state buffers share a bus: it reads Z with none enabled, a value with 
 });
 
 test("the shared bus example: one source enabled shows its value, both show X where they differ, neither shows Z (ADR 0035)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Shared bus" }).click();
   await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue(/^Two 8-bit sources, A and B, share one wire, the bus\./);
@@ -451,7 +473,7 @@ test("the shared bus example: one source enabled shows its value, both show X wh
 });
 
 test("two sources enabled on the shared bus are named in the problems dialog, selected together, and kept while running (ADR 0044)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Shared bus" }).click();
   await expect(status(page)).toContainText("Settled");
@@ -518,7 +540,7 @@ test("one select on both enables, one through a NOT, moves the bus between sourc
     },
     definitions: [],
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await expect(page.getByRole("button", { name: "Tri-state buffer", exact: true })).toBeVisible();
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "select.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(bus)) });
   await expect(page.getByLabel("Project name")).toHaveValue("A select");
@@ -553,7 +575,7 @@ async function importParts(
     },
     definitions: [],
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await expect(page.getByRole("button", { name: "Tri-state buffer", exact: true })).toBeVisible();
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "parts.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
   await expect(page.getByLabel("Project name")).toHaveValue(name);
@@ -672,7 +694,7 @@ test("with Deltas on, a select moving a bus between sources shows it at X or Z f
 });
 
 test("invalid and unstable circuits are reported and recover", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   for (const [x, y] of [[1, 1], [1, 6]] as const) {
     await page.keyboard.press("s");
@@ -710,7 +732,7 @@ test("invalid and unstable circuits are reported and recover", async ({ page }) 
 });
 
 test("undo and redo edits; a drag undoes in one step", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("s");
   await click(page, at(1, 1)); // switch at (0,0), out (2,1)
@@ -735,7 +757,7 @@ test("undo and redo edits; a drag undoes in one step", async ({ page }) => {
 });
 
 test("identical LEDs each show their own signal as switches change (ADR 0030)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await expect(status(page)).toContainText("No circuit");
   const at = await grid(page);
   for (const [key, x, y] of [["s", 1, 1], ["s", 1, 6], ["l", 8, 1], ["l", 8, 6]] as const) {
@@ -764,7 +786,7 @@ test("identical LEDs each show their own signal as switches change (ADR 0030)", 
 });
 
 test("an opened file that does not fit the view is framed at most at 100%; one that fits opens at the start view (ADR 0033)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const host = page.getByRole("main", { name: "Circuit canvas" });
   const view = async () => ((await host.getAttribute("data-view")) ?? "").split(" ").map(Number);
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
@@ -787,7 +809,7 @@ test("an opened file that does not fit the view is framed at most at 100%; one t
 });
 
 test("a middle-button pan moves the view only: a part is clicked where it now shows (ADR 0030)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await expect(status(page)).toContainText("No circuit");
   const at = await grid(page);
   await page.keyboard.press("s");
@@ -817,7 +839,7 @@ test("a middle-button pan moves the view only: a part is clicked where it now sh
 });
 
 test("an empty sheet says how to start; placing is explained; Fit frames the sheet; the Undo button undoes", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const hint = page.getByText("Empty sheet.");
   const undo = page.getByRole("button", { name: "Undo" });
@@ -873,7 +895,7 @@ test("an empty sheet says how to start; placing is explained; Fit frames the she
 });
 
 test("box-select, duplicate, drag the copy as a group, select all and delete", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("s");
   await click(page, at(1, 1)); // switch at (0,0), out (2,1)
@@ -898,7 +920,7 @@ test("box-select, duplicate, drag the copy as a group, select all and delete", a
 });
 
 test("copying selected page text does not stop the canvas copying afterwards", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("s");
   await click(page, at(1, 1));
@@ -912,7 +934,7 @@ test("copying selected page text does not stop the canvas copying afterwards", a
 });
 
 test("label parts in the inspector; labels name pins in the readout and status bar, undo, and survive a save", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const label = inspector.getByRole("textbox", { name: "Label" });
@@ -977,7 +999,7 @@ test("label parts in the inspector; labels name pins in the readout and status b
 });
 
 test("the half-adder example fans its inputs out through junctions", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("half-adder"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -993,7 +1015,7 @@ test("the half-adder example fans its inputs out through junctions", async ({ pa
 });
 
 test("drop a wire on a wire to branch it at a junction; move and delete the junction", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("s");
   await click(page, at(1, 1)); // switch at (0,0), out (2,1)
@@ -1033,7 +1055,7 @@ test("drop a wire on a wire to branch it at a junction; move and delete the junc
 });
 
 test("drag a wire segment to reshape it; reset its route from the inspector; both undo", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await page.keyboard.press("s");
@@ -1061,7 +1083,7 @@ test("drag a wire segment to reshape it; reset its route from the inspector; bot
 });
 
 test("R and Shift R rotate the selection; the circuit still works and both undo", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("s");
   await click(page, at(1, 1)); // switch at (0,0), out (2,1)
@@ -1090,7 +1112,7 @@ test("R and Shift R rotate the selection; the circuit still works and both undo"
 });
 
 test("Escape during a drag puts the part back where the drag started", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("l");
   await click(page, at(3, 3)); // LED at (2,2)
@@ -1108,7 +1130,7 @@ test("Escape during a drag puts the part back where the drag started", async ({ 
 });
 
 test("a part cannot be placed with a port on a junction; it stays armed for a better spot", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await page.keyboard.press("s");
@@ -1136,7 +1158,7 @@ test("a part cannot be placed with a port on a junction; it stays armed for a be
 });
 
 test("R turns a part armed from the parts panel, before it is placed", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.getByRole("button", { name: /^NOT/ }).click(); // focus stays on the tile
   await page.keyboard.press("r");
@@ -1149,7 +1171,7 @@ test("R turns a part armed from the parts panel, before it is placed", async ({ 
 });
 
 test("the 4-bit adder example adds through four instances of one full adder", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("4-bit-adder"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1168,7 +1190,7 @@ test("the 4-bit adder example adds through four instances of one full adder", as
 });
 
 test("make a component from a selection, place another from Chips, open it on its own sheet and come back", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const label = inspector.getByRole("textbox", { name: "Label" });
@@ -1206,7 +1228,7 @@ test("make a component from a selection, place another from Chips, open it on it
 });
 
 test("make a component of the middle of a circuit: wires across the selection's edge become pins, still wired", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const label = inspector.getByRole("textbox", { name: "Label" });
@@ -1238,7 +1260,7 @@ test("make a component of the middle of a circuit: wires across the selection's 
 });
 
 test("rename a component from an instance's inspector; delete it from Chips only once nothing uses it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("4-bit-adder"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1283,7 +1305,7 @@ test("rename a component from an instance's inspector; delete it from Chips only
 });
 
 test("the 8-bit adder example adds two 8-bit values typed in the inspector", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("8-bit-adder"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1310,7 +1332,7 @@ test("the 8-bit adder example adds two 8-bit values typed in the inspector", asy
 });
 
 test("an 8-bit switch wired to a 1-bit LED is a width mismatch until the LED is 8 bits too", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const width = page.getByLabel("Width");
   await page.keyboard.press("s");
@@ -1337,7 +1359,7 @@ test("an 8-bit switch wired to a 1-bit LED is a width mismatch until the LED is 
 });
 
 test("two labels named go join a far switch and LED; renaming one leaves both unmatched", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const name = page.getByLabel("Name", { exact: true });
   const label = page.getByRole("button", { name: "Label", exact: true });
@@ -1377,7 +1399,7 @@ test("two labels named go join a far switch and LED; renaming one leaves both un
 });
 
 test("the readout lists the clock, flip-flops and each component holding state by its outputs (ADR 0033)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("8-bit-counter"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1398,7 +1420,7 @@ test("the readout lists the clock, flip-flops and each component holding state b
 });
 
 test("an edit keeps the running state: the counter counts on after its wire is removed and put back (ADR 0033)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("8-bit-counter"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1428,7 +1450,7 @@ test("an edit keeps the running state: the counter counts on after its wire is r
 });
 
 test("an LED added to a paused CPU leaves its registers and cycle where they were (ADR 0033)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1458,7 +1480,7 @@ test("an LED added to a paused CPU leaves its registers and cycle where they wer
 });
 
 test("the 8-bit counter steps, resets, and after a run holds exactly the cycles it ran (ADR 0017)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("8-bit-counter"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -1492,7 +1514,7 @@ test("the 8-bit counter steps, resets, and after a run holds exactly the cycles 
 });
 
 test("a loop that oscillates while the clock is high pauses the run (ADR 0017)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Clock").click();
@@ -1513,7 +1535,7 @@ test("a loop that oscillates while the clock is high pauses the run (ADR 0017)",
 });
 
 test("a word written to a RAM by hand shows in its inspector, and Reset clears it (ADR 0018)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await page.getByRole("button", { name: "RAM", exact: true }).click();
@@ -1543,7 +1565,7 @@ test("a word written to a RAM by hand shows in its inspector, and Reset clears i
 });
 
 test("Reference CPU 2 draws its line one pixel at a time, calling one routine 32 times (ADR 0036)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Reference CPU 2" }).click();
   await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue(/^Reference CPU 2 \(docs\/reference-cpu-2\.md\)/, BIG_EXAMPLE);
@@ -1565,7 +1587,7 @@ test("Reference CPU 2 draws its line one pixel at a time, calling one routine 32
 });
 
 test("run until an LED lights: an instruction step on the reference CPU, then run to halt (ADR 0019)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -1598,7 +1620,7 @@ test("run until an LED lights: an instruction step on the reference CPU, then ru
 });
 
 test("an opened sheet is drawn once the engine's first state is in, not before it (ADR 0030)", async ({ page }) => {
-  await page.goto("/?bench");
+  await page.goto("/simulator/?bench");
   await expect(status(page)).toContainText(/No circuit|Settled/);
   await page.evaluate(() => performance.clearMeasures());
   // Large enough that drawing it before the answer is the norm: on a small sheet the answer often beats the first frame.
@@ -1608,7 +1630,7 @@ test("an opened sheet is drawn once the engine's first state is in, not before i
 });
 
 test("a connectivity edit is drawn once its state is in, not before it (ADR 0030)", async ({ page }) => {
-  await page.goto("/?bench");
+  await page.goto("/simulator/?bench");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1622,7 +1644,7 @@ test("a connectivity edit is drawn once its state is in, not before it (ADR 0030
 });
 
 test("a toggle is drawn once its state is in, not before it (ADR 0030)", async ({ page }) => {
-  await page.goto("/?bench");
+  await page.goto("/simulator/?bench");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("8-bit-adder"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1636,7 +1658,7 @@ test("a toggle is drawn once its state is in, not before it (ADR 0030)", async (
 });
 
 test("every readout row reaches the browser's accessibility tree", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("4-bit-adder"));
   const rows = page.getByRole("list", { name: "Inputs and outputs" }).locator("li");
   await expect(rows.first()).toHaveText(/: (on|off)$/);
@@ -1651,7 +1673,7 @@ test("every readout row reaches the browser's accessibility tree", async ({ page
 });
 
 test("the program editor assembles into the ROM, lists errors by line, and the CPU runs the new program (ADR 0019)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -1699,7 +1721,7 @@ test("the program editor assembles into the ROM, lists errors by line, and the C
 });
 
 test("a program longer than its ROM holds is refused with the reason (ADR 0019)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await page.getByRole("button", { name: "ROM", exact: true }).click();
@@ -1717,7 +1739,7 @@ test("a program longer than its ROM holds is refused with the reason (ADR 0019)"
 });
 
 test("a ROM says which instruction set its program is in, and a program for the other set says so (ADR 0045)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -1762,7 +1784,7 @@ test("a ROM says which instruction set its program is in, and a program for the 
 });
 
 test("Phase 4 demo: a program loops through RAM on the CPU built from parts and shows 15 on the output (ADR 0019)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -1808,7 +1830,7 @@ test("Phase 4 demo: a program loops through RAM on the CPU built from parts and 
 });
 
 test("devices demo: a held key shows its code on two digits and is drawn on the screen (ADR 0021)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("devices"));
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -1839,7 +1861,7 @@ test("devices demo: a held key shows its code on two digits and is drawn on the 
 });
 
 test("memory-mapped I/O demo: the shipped CPU program shows the key held on the digits and draws it on the screen (ADR 0022)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -1871,7 +1893,7 @@ test("memory-mapped I/O demo: the shipped CPU program shows the key held on the 
 });
 
 test("Multiply on Reference CPU 3 runs to its halt with 143, 0x8F, on the hex digits and OUT (ADR 0045)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Multiply" }).click();
   await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue(/^Multiply, on Reference CPU 3/, BIG_EXAMPLE);
@@ -1892,7 +1914,7 @@ test("game demo: in Catch the first block is caught, a miss halts the run, and a
   // headless browser. The checks are outcomes, not the moment a key lands, so only the budget is long.
   test.setTimeout(300_000);
   const game = { timeout: 120_000 };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("catch"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -1929,7 +1951,7 @@ test("game demo: in Catch 2 the paddle moves a pixel at a time, under a block in
   // seeing the score change, and the key landing, both take a small part of a row of fall.
   test.setTimeout(300_000);
   const game = { timeout: 120_000 };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "Catch 2" }).click();
   await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue(/^Catch, drawn in single pixels/, BIG_EXAMPLE);
@@ -1974,7 +1996,7 @@ test("game demo: in Catch 2 the paddle moves a pixel at a time, under a block in
 });
 
 test("waveforms: the 8-bit counter stepped three times reads 0x00 to 0x03, and a cursor reads any tick (ADR 0026)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("8-bit-counter"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -2030,7 +2052,7 @@ test("waveforms: the 8-bit counter stepped three times reads 0x00 to 0x03, and a
 
 test("examples open from the list with their notes; notes edited here travel in a link (ADR 0027)", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/");
+  await page.goto("/simulator/");
   const examples = page.getByRole("region", { name: "EXAMPLES" });
   const notes = page.getByRole("textbox", { name: "Notes" });
   await expect(notes).toHaveValue("");
@@ -2055,7 +2077,7 @@ test("examples open from the list with their notes; notes edited here travel in 
 });
 
 test("components come from an example: its 8-bit adder, with the full adder inside, adds in a new circuit (ADR 0027)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const parts = page.getByRole("complementary", { name: "Parts" });
   await parts.getByRole("button", { name: "Add components…" }).click();
   const dialog = page.getByRole("dialog", { name: "Add components" });
@@ -2090,7 +2112,7 @@ test("components come from an example: its 8-bit adder, with the full adder insi
 });
 
 test("components whose IDs are taken by others arrive under new IDs and numbered names, and adding again adds nothing (ADR 0027)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   // Challenge 5's starter has its own 8-bit adder (pins only) and full adder, under the example's IDs.
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "5. 8-bit adder" }).click();
@@ -2118,7 +2140,7 @@ test("components whose IDs are taken by others arrive under new IDs and numbered
 });
 
 test("work is kept in the browser: a reload brings it back, New starts another, and the list reopens the first (ADR 0029)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const projects = page.getByRole("region", { name: "PROJECTS" });
   const name = page.getByLabel("Project name");
   const saved = page.locator(".status-save");
@@ -2184,7 +2206,7 @@ const storedRevisions = (page: Page) =>
   );
 
 test("a project another tab saved first is not overwritten: this tab's work becomes a copy (ADR 0029)", async ({ page, context }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   await page.keyboard.press("s");
   await click(page, at(2, 2));
@@ -2192,7 +2214,7 @@ test("a project another tab saved first is not overwritten: this tab's work beco
 
   // The same project, open in a second tab, changed there first.
   const other = await context.newPage();
-  await other.goto("/");
+  await other.goto("/simulator/");
   await expect(other.getByLabel("Project name")).toHaveValue("Untitled");
   const there = await grid(other);
   await other.keyboard.press("l");
@@ -2210,7 +2232,7 @@ test("a project another tab saved first is not overwritten: this tab's work beco
 
 test("where the browser keeps no storage, the editor still works, says so, and asks before replacing (ADR 0029)", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Projects");
   await expect(page.getByRole("region", { name: "PROJECTS" })).toContainText("Not saved in this browser: this browser keeps no storage for the page.");
   await expect(page.locator(".status-save")).toHaveText("Not saved in this browser");
@@ -2233,12 +2255,12 @@ test("where the browser keeps no storage, the editor still works, says so, and a
   });
   await page.getByRole("link", { name: "Clockyard" }).click();
   await expect.poll(() => asked).toBe("Leave the editor? Unsaved changes will be lost.");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/simulator\/$/);
   await expect(page.getByRole("list", { name: "Inputs and outputs" })).toContainText("Switch 1");
 });
 
 test("a component saved to the library is added to another project, and a passed challenge stays marked (ADR 0029)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const parts = page.getByRole("complementary", { name: "Parts" });
   await openTab(page, "Learn");
   await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "4-bit adder" }).click();
@@ -2277,7 +2299,7 @@ test("a component saved to the library is added to another project, and a passed
 });
 
 test("the chrome works from the keyboard: tabs, palette, placing a part, panes and a refused value (ADR 0032)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const parts = page.getByRole("complementary", { name: "Parts" });
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const canvas = page.getByRole("main", { name: "Circuit canvas" });
@@ -2334,7 +2356,7 @@ test("the chrome works from the keyboard: tabs, palette, placing a part, panes a
 
 test("a narrow window folds history and files into More, and starts with the notes closed (ADR 0032)", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 700 });
-  await page.goto("/");
+  await page.goto("/simulator/");
   const exportButton = page.getByRole("button", { name: "Export" });
   await expect(exportButton).toBeHidden();
   await page.getByRole("button", { name: "More" }).click();
@@ -2373,7 +2395,7 @@ test("a push button is held by the pointer on its cap, and by its key once the c
     },
     definitions: [],
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "button.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -2463,7 +2485,7 @@ test("the playground's target: a 4-input AND held by four push buttons, with a n
     },
     definitions: [],
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "four.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -2523,7 +2545,7 @@ test("a sheet's notes are listed in the Notes panel, and choosing one shows it a
     },
     definitions: [],
   };
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "far.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
   await expect(status(page)).toContainText("Settled");
   const at = await grid(page);
@@ -2542,7 +2564,7 @@ test("a sheet's notes are listed in the Notes panel, and choosing one shows it a
 for (const name of ["reference-cpu", "reference-cpu-2", "reference-cpu-3"]) {
   test(`${name} opens framed at 25% or more, and each region's note shows the whole region at 100% (ADR 0039)`, async ({ page }) => {
     const document = JSON.parse(readFileSync(example(name), "utf8")) as CircuitDocument;
-    await page.goto("/");
+    await page.goto("/simulator/");
     const host = page.getByRole("main", { name: "Circuit canvas" });
     const view = async () => ((await host.getAttribute("data-view")) ?? "").split(" ").map(Number);
     await page.locator('[data-testid="import-file"]').setInputFiles(example(name));
@@ -2567,7 +2589,7 @@ for (const name of ["reference-cpu", "reference-cpu-2", "reference-cpu-3"]) {
 }
 
 test("the program editor marks the word at the ROM's address, which moves on after each fetch (ADR 0039)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("reference-cpu"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   const at = await grid(page);
@@ -2603,7 +2625,7 @@ test("the program editor marks the word at the ROM's address, which moves on aft
 });
 
 test("the readout lists each memory's address and word, and a screen's lit pixels (ADR 0040)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   await page.locator('[data-testid="import-file"]').setInputFiles(example("catch"));
   await expect(counter(page)).toHaveText("Cycle 0, clock low");
   await expect(readout(page, "ROM Program")).toHaveText(/^ROM Program: address 0 \(0x00\), word \d+ \(0x[0-9A-F]{4}\)$/);
@@ -2616,7 +2638,7 @@ test("the readout lists each memory's address and word, and a screen's lit pixel
 });
 
 test("rough edges (ADR 0040): Make component on one gate gives a chip clear of the rest, and a bench challenge reads in paragraphs", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   const at = await grid(page);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   // An AND between two switches and an LED, and a NOT left one cell below it.
@@ -2655,7 +2677,7 @@ test("rough edges (ADR 0040): Make component on one gate gives a chip clear of t
 });
 
 test("challenges 13 to 15 and 17: each starter fails and each solution passes (ADR 0041, ADR 0046)", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/simulator/");
   for (const [button, name, title, steps, failure] of [
     ["13. Instruction decoder", "13-decoder", "Instruction decoder", 256, /^Step 241 of 256 failed\. With hi = /],
     ["14. Shifter", "14-shifter", "Shifter", 512, /^Step 2 of 512 failed\. With A = 1, right = 0: /],
@@ -2681,7 +2703,7 @@ test("challenge 17: a read decoder that enables two buffers shows its X in hex a
   const wire = file?.circuit.wires.find((w) => "component" in w.to && w.to.component === "t1" && w.to.port === "en");
   if (!wire) throw new Error("the solution's register file has a wire to t1.en");
   wire.from = { component: "rd0", port: "out" };
-  await page.goto("/");
+  await page.goto("/simulator/");
   const buffer = Buffer.from(JSON.stringify(document));
   await page.locator('[data-testid="import-file"]').setInputFiles({ name: "17-two-buffers.clockyard.json", mimeType: "application/json", buffer });
   await expect(page.getByLabel("Project name")).toHaveValue("Register file: solution");
@@ -2692,7 +2714,7 @@ test("challenge 17: a read decoder that enables two buffers shows its X in hex a
 
 test("challenge 16: the starter never halts, and the reference drawing passes every run on Reference CPU 2 (ADR 0041)", async ({ page }) => {
   test.slow();
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "16. Drawing" }).click();
   await expect(challenge(page)).toContainText("Write a program for Reference CPU 2 that draws");
@@ -2707,7 +2729,7 @@ test("challenge 16: the starter never halts, and the reference drawing passes ev
 
 test("challenge 18: the starter never halts, and the reference table passes every run on Reference CPU 3 (ADR 0046)", async ({ page }) => {
   test.slow();
-  await page.goto("/");
+  await page.goto("/simulator/");
   await openTab(page, "Learn");
   await challenges(page).getByRole("button", { name: "18. Table" }).click();
   await expect(challenge(page)).toContainText("Write a program for Reference CPU 3 that fills a table");
