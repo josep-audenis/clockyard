@@ -1,0 +1,12 @@
+/* A frame is a function of time: nothing here may move by itself. */
+.film,
+.film * {
+  transition: none !important;
+  animation: none !important;
+}
+.film {
+  background: var(--bench);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
