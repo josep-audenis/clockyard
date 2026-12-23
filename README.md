@@ -183,6 +183,7 @@ clockyard/
 ├── challenges/        Challenges, their solutions and starters (ADR 0025)
 ├── benchmarks/        Benchmark circuits (ADR 0030)
 ├── scripts/           Generators, the WASM build and the license check
+├── promo/             Source of the film on the about page, with its own lockfile
 └── docs/              Architecture, simulation model, roadmap, ADRs, project brief
 ```
 

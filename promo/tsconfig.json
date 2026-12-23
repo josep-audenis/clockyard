@@ -1,0 +1,5 @@
+{
+  "extends": "../apps/web/tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "resolveJsonModule": true, "noEmit": true, "composite": false, "incremental": false, "types": ["node"], "paths": {} },
+  "include": ["src", "scripts/*.ts"]
+}

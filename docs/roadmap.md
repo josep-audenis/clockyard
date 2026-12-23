@@ -771,7 +771,8 @@ targets, as in Phase 5.
 
 - ✅ An about page at `/about/` (ADR 0031): what Clockyard is, every figure a
   capture of the real editor made by `apps/web/scripts/landing-shots.mjs`,
-  the half adder loadable in place, and a recording of Catch. The editor's
+  the half adder loadable in place, a recording of Catch, and a 42-second film
+  drawn in code from values the engine recorded. The editor's
   wordmark links to it, asking first when the circuit is not saved in this
   browser.
 - ✅ Editor chrome redesign (ADR 0032): a three-zone toolbar with Run as its
