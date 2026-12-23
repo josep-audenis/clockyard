@@ -208,6 +208,11 @@ video.loop { display: block; width: 100%; height: auto; }
 .note { margin-top: 18px; color: var(--ink-muted); font-size: 14px; }
 .note code { padding: 0; color: var(--ink); background: none; border: 0; }
 
+/* The film: beside its text, and never taller than a laptop's screen. */
+.film-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 56px; align-items: center; }
+.film-row video { display: block; width: 100%; height: auto; }
+@media (max-width: 960px) { .film-row { grid-template-columns: minmax(0, 480px); gap: 32px; } }
+
 /* Try it */
 .live { margin-top: 32px; }
 .live-frame { aspect-ratio: 1180 / 620; }

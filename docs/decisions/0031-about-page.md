@@ -101,6 +101,16 @@ output, the design system as the source of truth.
    The closing shows the first pulse in three captures that come on in
    turn: two switches, an AND gate and an LED placed by their keys, wired,
    and lit.
+8. **One film, and it says it is one.** *Added 2026-12-23.* Under the hero,
+   42 seconds follow one point in Catch down to the XOR gate that computed
+   it and back up to the whole CPU. It is the one picture on the page that
+   is not a capture (item 4): it is drawn in code from the editor's parts
+   and colours, with every score and wire value recorded from the engine.
+   The text beside it says so, and it has no figure number. It never starts
+   by itself: it has sound, so it waits for the browser's own Play button,
+   and only its poster (85 KB) loads with the page. `about/film/clockyard.mp4`
+   is H.264 at 720x900, 4.4 MB, made from the 1080x1350 film; it is dark in
+   both themes.
 
 ## Consequences
 
@@ -117,5 +127,8 @@ output, the design system as the source of truth.
 - The live figure reaches into the editor's page: it waits for the
   project name (`.project-name`), clicks the Fit button by its text, and holds the wheel
   until the editor is clicked. An editor change can break it quietly.
+- The film shows the editor as it was on its date and is not remade by the
+  shot script. Its 4.4 MB are in the repository, more than the rest of the
+  page's pictures together.
 - There is no `og:image` yet: social cards need an absolute URL, which
   needs the site deployed (out of scope until authorised).
