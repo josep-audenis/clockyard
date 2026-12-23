@@ -123,7 +123,7 @@ for (const name of files) {
       keep();
     };
     keep();
-    await page.goto("/?bench");
+    await page.goto("/simulator/?bench");
     await expect(page.getByRole("status")).toContainText(/No circuit|Settled/);
     // The WebGL renderer: a software one (SwiftShader) makes every frame slower than a graphics card would.
     row.renderer = await page.evaluate(() => {

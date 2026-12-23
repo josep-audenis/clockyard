@@ -1,7 +1,7 @@
-// Screenshots of the real editor for the about page (apps/web/about/), in both
+// Screenshots of the real editor for the landing page (apps/web/index.html), in both
 // themes, and the example links its figures open. Every image is the app itself
 // running a shipped example: no mock-ups.
-// Usage, with a dev server running: node scripts/landing-shots.mjs [baseURL]
+// Usage, with a dev server running: node scripts/landing-shots.mjs [the editor's address]
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const base = process.argv[2] ?? "http://localhost:5173";
+const base = process.argv[2] ?? "http://localhost:5173/simulator/";
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const example = (name) => here(`../../../examples/${name}.clockyard.json`);
 const solution = (name) => here(`../../../challenges/solutions/${name}.clockyard.json`);
@@ -412,10 +412,10 @@ for (const theme of ["dark", "light"]) {
 await browser.close();
 
 // Point each link to an example at it: <a data-example="name" href="...">.
-const html = here("../about/index.html");
+const html = here("../index.html");
 let page = readFileSync(html, "utf8");
 for (const [name, fragment] of Object.entries(links)) {
-  page = page.replace(new RegExp(`(data-example="${name}"[^>]*?(?:href|data-src)=")[^"]*`, "g"), (_, attr) => `${attr}../#${fragment}`);
+  page = page.replace(new RegExp(`(data-example="${name}"[^>]*?(?:href|data-src)=")[^"]*`, "g"), (_, attr) => `${attr}./simulator/#${fragment}`);
 }
 // The stepping frames' program counter and cycle, for Fig. 5.
 if (halfAdder.length !== 4) throw new Error(`half adder: ${halfAdder.length} states`);
@@ -434,7 +434,7 @@ const rewrite = (text, re, to) => {
 const items = (indent, list) => list.map((li) => `\n${" ".repeat(indent)}${li}`).join("");
 page = rewrite(page, /(<ol class="blocks"[^>]*>)[\s\S]*?(\s*<\/ol>)/, (_, open, close) => open + items(20, map.blocks.map((style, i) => `<li style="${style}">${i + 1}</li>`)) + close);
 page = rewrite(page, /(<ol class="key"[^>]*>)[\s\S]*?(\s*<\/ol>)/, (_, open, close) => open + items(18, notes.map((n) => `<li>${n.text.split("\n")[0]}</li>`)) + close);
-page = rewrite(page, /(srcset="\.\/shots\/cpu-light\.png" \/>\s*<img\s+src="\.\/shots\/cpu-dark\.png"\s+width=")\d+("\s+height=")\d+/, (_, a, b) => `${a}${map.size[0]}${b}${map.size[1]}`);
+page = rewrite(page, /(srcset="\.\/about\/shots\/cpu-light\.png" \/>\s*<img\s+src="\.\/about\/shots\/cpu-dark\.png"\s+width=")\d+("\s+height=")\d+/, (_, a, b) => `${a}${map.size[0]}${b}${map.size[1]}`);
 writeFileSync(html, page);
 // The map is sized to fit the window by its picture's aspect.
 const css = here("../about/landing.css");

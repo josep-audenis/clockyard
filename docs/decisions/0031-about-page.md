@@ -21,6 +21,16 @@ output, the design system as the source of truth.
    so links, tests and the share format are untouched. Plain HTML and CSS,
    and one inline module for what moves (item 7) and the live figure; the
    page reads without it.
+   *Amended 2026-12-23: the page is the site's front.* It is served at `/`
+   and the editor at `/simulator/`, so someone given the address meets the
+   explanation first. The page is `apps/web/index.html`, its styles and
+   pictures stay in `apps/web/about/`, and the editor's page is
+   `apps/web/simulator/index.html`. Two old addresses keep working: a link
+   to a circuit (`/#circuit=...`, ADR 0024) is passed on to the editor by a
+   script in the page's head, and `/about/` (`public/about/index.html`)
+   sends its visitors to `/`. Work saved in the browser is kept, since it
+   belongs to the site and not to a path. Vite's own server needs the last
+   slash of `/simulator/`; Cloudflare adds it.
 2. **Design system tokens, page-sized type.** The page imports
    `src/styles/tokens.css` and uses its colours, radii and families. Type
    sizes above the system's `title` are the page's own. Amber still means
@@ -69,7 +79,7 @@ output, the design system as the source of truth.
    are taken at 3x. It also writes each example's
    `#circuit=` link into the page, so the links match the current file
    format. Rerun it when the editor's look or the format changes:
-   `node scripts/landing-shots.mjs http://localhost:5173` from `apps/web`.
+   `node scripts/landing-shots.mjs http://localhost:5173/simulator/` from `apps/web`.
 5. **The half adder answers clicks without loading the engine.** Fig. 2
    holds four captures of the editor, one per combination of switches A and
    B, and buttons over the switches choose which is shown; the table beside

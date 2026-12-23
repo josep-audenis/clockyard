@@ -82,7 +82,8 @@ the person who opens the link, whatever hosts the app.
    toolbar has no room for a sentence beside it, and the message after
    copying repeats it, so it reaches touch and keyboard users too.
 6. **Where links point.** A link opens on the same address it was made
-   on. Run locally, that is `localhost`, so it works only on that
+   on. *Since 2026-12-23* that is `/simulator/`; the landing page passes
+   older links, made at `/`, on to it (ADR 0031). Run locally, that is `localhost`, so it works only on that
    machine. A public address needs the app deployed, which is outside
    this ADR and needs explicit authorization (CLAUDE.md).
 7. **Order of work.** Each step is one pull request:
