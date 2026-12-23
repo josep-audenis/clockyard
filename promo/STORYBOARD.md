@@ -50,6 +50,9 @@ All from `data/catch.json`, recorded by `scripts/trace.src.ts` from Clockyard's 
 
 - The camera dives into chips. In the app a component opens on its own sheet instead. The values shown are the ones the
   engine gives for those inputs.
+- The first block's fall is animated by hand: it speeds up and glides between rows, where the game moves it a whole row at
+  a time, evenly. Its lane, the paddle's and the score are the game's.
+- A 1 is drawn running along a wire. The engine gives the settled value of each wire, not a position on it.
 - Each catch in the drop shows about the last second of its fall, at real speed; the time between is cut.
 - The block is held on the paddle for a few frames so the hit can be read. In the game it is gone within one frame.
 - The machine as a slab with a lid is an image, not something in the app.
@@ -66,7 +69,7 @@ All from `data/catch.json`, recorded by `scripts/trace.src.ts` from Clockyard's 
 | IBM Plex Sans, Mono, Sans Condensed | @fontsource packages | SIL OFL 1.1 | yes |
 | Remotion 4.0.551 | npm | Remotion License | free for individuals and companies of up to 3 people; larger companies need a paid licence |
 | React | npm | MIT | yes |
-| Music and effects | to be synthesized in code here | ours | yes |
+| Music and effects | synthesized by `scripts/sound.mjs` | ours | yes |
 
 No photos, no third-party logos, no testimonials.
 
@@ -75,7 +78,8 @@ No photos, no third-party logos, no testimonials.
 The finished films were made from the app at commit 54b4734. Rendered again from a later one, they show the app as it is
 then.
 
-Run in this folder, after `pnpm install --ignore-workspace`:
+Needs Windows x64 (the scripts use the ffmpeg in Remotion's package for it) and Python with numpy and Pillow. Run
+`pnpm install` and `pnpm wasm` in the repository first, then `pnpm install --ignore-workspace` in this folder, and here:
 
 | Command | Does |
 |---|---|

@@ -2,7 +2,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill } from "remotion";
 import { PartGlyph } from "../../apps/web/src/app/icons";
-import { ADD, ADDER, RESET, WORDS, cpuEnd, cpuOpen, cpuPlay, digits, gameAt, listing, scoreAt, words } from "./data";
+import { ADD, ADDER, FULL_OFF, FULL_ON, RESET, WORDS, cpuEnd, cpuOpen, cpuPlay, digits, gameAt, listing, scoreAt, words } from "./data";
 import { Cursor, Mark, Transport, useSafe } from "./look";
 import { clamp, cut, easeIn, easeInOut, easeOut, lerp, punch, ramp, ring, spring, type P } from "./motion";
 import { CPU, Part, Region, REGIONS, Segments, Sheet, routeOf, routesOf, sheetOf, type State } from "./Sheet";
@@ -245,6 +245,10 @@ const WIRED: Record<string, number> = { "w-a-x1": 36, "w-b-x1": 37 };
 /** When the 1 runs along each wire: first as the dive arrives, then when the switch the viewer built is turned on. */
 const RUN1: Record<string, [number, number]> = { "w-b-x1": [22.7, 25.9], "w-b-n1": [23, 26.4], "w-x1-x2": [26, 27.4], "w-x1-n2": [26, 28], "w-x2-s": [27.8, 28.8] };
 const RUN2: Record<string, [number, number]> = { "w-b-x1": [39, 39.35], "w-b-n1": [39, 39.5], "w-x1-x2": [39.4, 39.7], "w-x1-n2": [39.4, 39.8], "w-x2-s": [39.75, 40] };
+// The times are the film's; which wires carry a 1 is the engine's.
+for (const { id } of FULL.wires)
+  for (const run of [RUN1, RUN2])
+    if (id in run !== (FULL_ON.wires[id] === 1) || FULL_OFF.wires[id] !== 0) throw new Error(`${id}: the film does not show what the engine computed`);
 const LEAD = ["w-b-x1", "w-x1-x2", "w-x2-s"];
 /** The mouse, in cells: where it is at each beat, moving between. */
 const MOUSE: [number, number, number][] = [
@@ -294,7 +298,7 @@ export function Adder({ b, cam }: Props & { cam: Cam }) {
   const run = building ? RUN2 : RUN1;
   const done = (wire: string) => run[wire] !== undefined && b >= run[wire]![1];
   const on = building ? b >= 39 : true;
-  const ports: State["ports"] = { a: { out: 0 }, b: { out: on ? 1 : 0 }, cin: { out: 0 }, s: { in: done("w-x2-s") ? 1 : 0 }, cout: { in: 0 } };
+  const ports: State["ports"] = { ...(on ? FULL_ON : FULL_OFF).ports, s: (done("w-x2-s") ? FULL_ON : FULL_OFF).ports.s! };
   const state: State = { ports, wires: {}, widths: {} };
   const mouse = mouseAt(b);
   const all = b >= 38.5;

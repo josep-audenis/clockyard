@@ -10,7 +10,9 @@ const run = json.run as { open: Sample[]; play: Sample[]; end: Sample[] };
 export const shown = json.shown;
 export const listing = json.listing;
 export const WORDS = json.words;
+/** The full adder with only B on, and with every input off. */
 export const FULL_ON = json.full as unknown as State;
+export const FULL_OFF = json.fullOff as unknown as State;
 export const ADDER = json.adder as unknown as State;
 export const ADD = (json.cpu as unknown as Record<string, State>).add!;
 export const RESET = (json.cpu as unknown as Record<string, State>).reset!;

@@ -27,6 +27,9 @@ const { fingerprint, moments } = await import(`file:///${tmp.replaceAll("\\", "/
 
 const dir = here(`../out/pieces/${format}-${scale}-${mode}`);
 mkdirSync(dir, { recursive: true });
+const whole = from === "0" && to === "84";
+// Gone until this render is finished: join.mjs must not pass the last one's picture off as this one's.
+if (whole) rmSync(`${dir}/list.txt`, { force: true });
 const pieces = [];
 const t0 = Date.now();
 for (let f = from * 30; f < to * 30; f += PIECE) pieces.push({ f, file: `${dir}/${String(f).padStart(4, "0")}-${fingerprint(width, height, f, f + PIECE, blurred, salt)}.mp4` });
@@ -108,4 +111,4 @@ if (todo.length) {
   await browser.close({ silent: true });
 }
 // The pieces the film is made of now, in order: what join.mjs puts together.
-if (from === "0" && to === "84") writeFileSync(`${dir}/list.txt`, pieces.map(({ file }) => `file '${file.replaceAll("\\", "/")}'`).join("\n"));
+if (whole) writeFileSync(`${dir}/list.txt`, pieces.map(({ file }) => `file '${file.replaceAll("\\", "/")}'`).join("\n"));
