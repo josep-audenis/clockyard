@@ -223,8 +223,9 @@ are that page's. What differs:
 - **Numbers are still 0 to 255,** since `n` is 8 bits. One line makes one
   word: nothing expands to two.
 - **A number out of range** is reported as there, "456 is out of range:
-  operands are 0 to 255". If it is 65,535 or less, so it would fit a
-  register, the message goes on to say what to do instead:
+  operands are 0 to 255". The number is quoted as it is written, `0x1C8`
+  included. If its value is 65,535 or less, so it would fit a register,
+  the message goes on to say what to do instead:
 
   | Instruction | The message goes on |
   |-------------|---------------------|
@@ -234,10 +235,15 @@ are that page's. What differs:
   | `ADI`, `SBI`, `CPI`, `ANI` | ". Put the value in a register and use ADD", or `SUB`, `CMP`, `AND` |
   | `LDH`, the jumps, `CALL` | nothing more |
 
+  This is for numbers only. A label past the end of a full ROM is an error
+  as there, "label end is past the end of the program ROM", with nothing
+  added.
+
 - **Disassembly** is as there: a word with bits set that its instruction
   ignores is followed by the raw word in a comment, and a reserved word is
-  `NOP` with the raw word. So `0x0011` is `RET ; 0x0011` and `0x0002` is
-  `NOP ; 0x0002`.
+  `NOP` with the raw word. The raw word is `0x` and four upper-case hex
+  digits. So `0x0011` is `RET ; 0x0011`, `0x0002` is `NOP ; 0x0002` and
+  `0xD50A` is `LDH R1, 10 ; 0xD50A`.
 - **The program editor** lists this set as "Reference CPU 4", and a ROM in
   it has `isa: "cpu4"` (ADR 0049 item 7).
 
