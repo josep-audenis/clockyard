@@ -102,7 +102,7 @@ What the engine has:
      labelled A, D, WE and Q. Its size, for example "256×8", is written
      inside it.
    - The RAM dump lists the first 256 words; a larger RAM says how many it
-     leaves out.
+     leaves out. *(Since ADR 0049, 256 words from any address.)*
 8. **File format v8.** A component may carry `addressWidth` and, on a ROM,
    `data` and the editor-only `source` (ADR 0019 item 5). A v7 file opens
    unchanged. A ROM's `data` is checked on import as the engine checks it:

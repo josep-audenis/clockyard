@@ -22,10 +22,10 @@ const load = (e: Engine, circuit: Circuit, definitions: Definition[]) => {
 };
 const cpu = load(engine, file.circuit, file.definitions);
 const port = (part: string, name: string) => engine.nets()[cpu.portNets[part]![name]!]!;
-const ram = (n: number) => engine.memory("ram", 256)![n]!;
+const ram = (n: number) => engine.memory("ram", 0, 256)![n]!;
 /** The screen's 256 bytes: row * 8 + lane. */
 const lanes = () => {
-  const words = engine.memory("screen", 256)!;
+  const words = engine.memory("screen", 0, 256)!;
   const lane = (row: number) => [...Array(8).keys()].find((l) => words[row * 8 + l]) ?? -1;
   let row = 0;
   while (row < 31 && lane(row) < 0) row++;
@@ -44,7 +44,7 @@ let score = 0;
 let cycle = 0;
 /** The nets of the whole sheet around the first point: the execute cycle of `ADI 1`, then the write to HEX. */
 const moments: Record<string, { cycle: number; nets: number[]; screen: number[] }> = {};
-const snap = (name: string) => (moments[name] = { cycle, nets: [...engine.nets()], screen: [...engine.memory("screen", 256)!] });
+const snap = (name: string) => (moments[name] = { cycle, nets: [...engine.nets()], screen: [...engine.memory("screen", 0, 256)!] });
 snap("reset");
 
 while (!moments[`score${CATCHES}`] && cycle < 400_000) {
@@ -118,7 +118,7 @@ const again = (cycles: number[]) => {
       c++;
       while (presses[0]?.cycle === c) e.set_input("key", presses.shift()!.key);
     }
-    out.push({ cycle: c, nets: [...e.nets()], screen: [...e.memory("screen", 256)!] });
+    out.push({ cycle: c, nets: [...e.nets()], screen: [...e.memory("screen", 0, 256)!] });
   }
   return out;
 };

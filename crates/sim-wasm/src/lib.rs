@@ -193,6 +193,12 @@ struct Loaded<'a> {
     runtime: &'a [Diagnostic],
 }
 
+/// Up to `count` of `words` from index `start`; fewer near the end, none past it.
+fn part(words: &[u32], start: u32, count: u32) -> Vec<u32> {
+    let rest = words.iter().skip(start as usize);
+    rest.take(count as usize).copied().collect()
+}
+
 /// A switch value as a `u32`: anything but a whole number from 0 to `u32::MAX`
 /// is refused rather than wrapped or truncated.
 fn whole(value: f64) -> Result<u32, JsError> {
@@ -383,17 +389,19 @@ impl Engine {
         Ok(serde_json::to_string(&sim.reset())?)
     }
 
-    /// The first `count` words of ROM or RAM `component` (elaborated ID, `instance/ram` inside an
-    /// instance), or nothing if it is not a memory or nothing is loaded (ADR 0018).
-    pub fn memory(&self, component: &str, count: u32) -> Option<Vec<u32>> {
-        let words = self.sim.as_ref()?.memory(component)?;
-        Some(words[..words.len().min(count as usize)].to_vec())
+    /// Up to `count` words of ROM or RAM `component` (elaborated ID, `instance/ram` inside an instance) from
+    /// address `start`, fewer near its end, or nothing if it is not a memory or nothing is loaded (ADRs 0018, 0049).
+    pub fn memory(&self, component: &str, start: u32, count: u32) -> Option<Vec<u32>> {
+        Some(part(self.sim.as_ref()?.memory(component)?, start, count))
     }
 
     /// The unknown bits of those words, beside `memory` (ADR 0035): empty while every word is known.
-    pub fn memory_unknown(&self, component: &str, count: u32) -> Option<Vec<u32>> {
-        let unknown = self.sim.as_ref()?.memory_unknown(component)?;
-        Some(unknown[..unknown.len().min(count as usize)].to_vec())
+    pub fn memory_unknown(&self, component: &str, start: u32, count: u32) -> Option<Vec<u32>> {
+        Some(part(
+            self.sim.as_ref()?.memory_unknown(component)?,
+            start,
+            count,
+        ))
     }
 
     /// Records the nets of `wires`, each once; a net already recorded keeps its record, and a load with `keep`

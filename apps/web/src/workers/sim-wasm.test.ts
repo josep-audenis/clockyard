@@ -182,9 +182,35 @@ test("a memory's words cross the boundary; anything else has none (ADR 0018)", (
     connections: [],
   };
   engine.load(JSON.stringify(circuit), false);
-  expect(engine.memory("r", 256)).toEqual(new Uint32Array([1, 2, 0, 0]));
-  expect(engine.memory("r", 2)).toEqual(new Uint32Array([1, 2])); // only the words asked for cross
-  expect(engine.memory("g", 256)).toBeUndefined();
+  expect(engine.memory("r", 0, 256)).toEqual(new Uint32Array([1, 2, 0, 0]));
+  expect(engine.memory("r", 0, 2)).toEqual(new Uint32Array([1, 2])); // only the words asked for cross
+  // From an address: fewer near the end, none past it (ADR 0049).
+  expect(engine.memory("r", 1, 2)).toEqual(new Uint32Array([2, 0]));
+  expect(engine.memory("r", 3, 256)).toEqual(new Uint32Array([0]));
+  expect(engine.memory("r", 9, 256)).toEqual(new Uint32Array());
+  expect(engine.memory_unknown("r", 1, 2)).toEqual(new Uint32Array());
+  expect(engine.memory("g", 0, 256)).toBeUndefined();
+});
+
+test("a memory's unknown bits are read from the same address as its words (ADR 0049)", () => {
+  const engine = new Engine();
+  const wire = (id: string, from: string, port: string, to = "m") => ({ id, from: { component: from, port: "out" }, to: { component: to, port } });
+  // A buffer that is off drives nothing, so the word written at address 1 is unknown.
+  const circuit = {
+    components: [
+      { id: "m", kind: "ram", width: 1, addressWidth: 2 },
+      { id: "off", kind: "switch" },
+      { id: "t", kind: "tri" },
+      { id: "at", kind: "switch", width: 2 },
+      { id: "we", kind: "switch" },
+      { id: "clk", kind: "switch" },
+    ],
+    connections: [wire("w1", "off", "in", "t"), wire("w2", "off", "en", "t"), wire("w3", "t", "din"), wire("w4", "at", "addr"), wire("w5", "we", "we"), wire("w6", "clk", "clk")],
+  };
+  engine.load(JSON.stringify(circuit), false);
+  for (const id of ["at", "we", "clk"]) engine.set_input(id, 1);
+  expect(engine.memory_unknown("m", 0, 256)).toEqual(new Uint32Array([0, 1, 0, 0]));
+  expect(engine.memory_unknown("m", 1, 2)).toEqual(new Uint32Array([1, 0]));
 });
 
 test("the assembler crosses the boundary: words, or every error with its line (ADR 0019)", () => {

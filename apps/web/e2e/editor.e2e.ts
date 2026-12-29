@@ -1564,6 +1564,87 @@ test("a word written to a RAM by hand shows in its inspector, and Reset clears i
   await expect(contents).toContainText(/^0x00 0x00/);
 });
 
+test("a large RAM's inspector lists 256 words from any address (ADR 0049)", async ({ page }) => {
+  // Reads of a memory can be dropped, as if their answers were late.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: { type?: string }) {
+      if (!("dropReads" in window && message.type === "readMemory")) post.call(this, message);
+    };
+  });
+  await page.goto("/simulator/");
+  const at = await grid(page);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const commit = async (name: string, value: string) => {
+    const field = inspector.getByRole("textbox", { name });
+    await field.fill(value);
+    await field.press("Enter");
+  };
+  await page.getByRole("button", { name: "RAM", exact: true }).click();
+  await click(page, at(22.5, 4)); // RAM at (20,0): addr (20,1), din (20,3), we (20,5), clk (20,7)
+  const from = inspector.getByLabel("From address");
+  await expect(from).toHaveCount(0); // 256 words are listed whole
+  await commit("Address bits", "16");
+  await expect(from).toHaveValue("0x0000");
+  // clk, we, din and addr as switches: 42 is written to address 0x1234.
+  for (const [y, width, value] of [[7], [5], [3, "8", "42"], [1, "16", "0x1234"]] as const) {
+    await page.keyboard.press("s");
+    await click(page, at(1, y));
+    if (width) {
+      await commit("Width", width);
+      await commit("Value", value);
+      await page.keyboard.press("Escape"); // Value keeps the keyboard; this hands it to the canvas
+    }
+  }
+  await drag(page, at(5, 1), at(20, 1));
+  await drag(page, at(5, 3), at(20, 3));
+  await drag(page, at(2, 5), at(20, 5));
+  await drag(page, at(2, 7), at(20, 7));
+  await click(page, at(1, 5));
+  await click(page, at(1, 7));
+  await click(page, at(22.5, 4));
+  const contents = inspector.getByLabel("RAM contents");
+  const words = async () => (await contents.innerText()).trim().split(/\s+/);
+  await expect.poll(async () => (await words()).length).toBe(256);
+  await expect(contents).not.toContainText("0x2A");
+  await expect(inspector).toContainText("Words 0x0000 to 0x00FF of 65536.");
+  // In hex, decimal and binary, each shown as hex.
+  await commit("From address", "0x1230");
+  await expect(contents).toHaveText(/^0x00 0x00 0x00 0x00 0x2A 0x00/);
+  await expect(inspector).toContainText("Words 0x1230 to 0x132F of 65536.");
+  await commit("From address", "4660");
+  await expect(from).toHaveValue("0x1234");
+  await expect(contents).toHaveText(/^0x2A 0x00/);
+  await commit("From address", "0b1001000110011");
+  await expect(from).toHaveValue("0x1233");
+  await expect(contents).toHaveText(/^0x00 0x2A/);
+  // Until the new address is answered, the words of the one before are not shown under it.
+  await page.evaluate(() => Object.assign(window, { dropReads: true }));
+  await commit("From address", "0x1234");
+  await expect(contents).toHaveText("…");
+  await page.evaluate(() => Reflect.deleteProperty(window, "dropReads"));
+  // Near the end, the words that remain.
+  await commit("From address", "0xFFFE");
+  await expect(contents).toHaveText(/^0x00 0x00\s*$/);
+  await expect(inspector).toContainText("Words 0xFFFE to 0xFFFF of 65536.");
+  // Past it: refused, and the list stays.
+  await commit("From address", "65536");
+  await expect(inspector.getByRole("alert")).toHaveText("Not an address from 0 to 65535.");
+  await expect(inspector).toContainText("Words 0xFFFE to 0xFFFF of 65536.");
+  // A smaller RAM starts again at 0.
+  await commit("Address bits", "9");
+  await expect(from).toHaveValue("0x000");
+  await expect(inspector).toContainText("Words 0x000 to 0x0FF of 512.");
+  await expect(contents).toHaveText("Not simulated: the circuit has errors."); // a 16-bit address no longer fits
+  // Not for a screen, however large: its canvas shares the read.
+  await page.getByRole("button", { name: "Screen", exact: true }).click();
+  await click(page, at(30, 18));
+  await commit("Address bits", "9");
+  await expect(inspector).toContainText("Words 0x000 to 0x0FF of 512.");
+  await expect(inspector.getByLabel("Screen contents")).toBeVisible();
+  await expect(from).toHaveCount(0);
+});
+
 test("Reference CPU 2 draws its line one pixel at a time, calling one routine 32 times (ADR 0036)", async ({ page }) => {
   await page.goto("/simulator/");
   await openTab(page, "Learn");

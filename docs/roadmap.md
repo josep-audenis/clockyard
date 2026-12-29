@@ -129,7 +129,9 @@ circuit, and the multiplication example. Step 1 is done:
 3's language with `LDH`, `RET` on another word and advice on numbers over
 255; `isa: "cpu4"` in file format 15; "Reference CPU 4" in the program
 editor, whose notes now name the sets a source or its words belong to; and
-a model of the CPU, held to results worked out by hand from the page.
+a model of the CPU, held to results worked out by hand from the page. Step 3 is
+done: a RAM with more than 256 words has a "From address" field in the
+inspector, which lists 256 words from any address.
 
 ## Phase 0 — Foundation ✅
 

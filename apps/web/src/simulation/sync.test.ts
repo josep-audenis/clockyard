@@ -66,7 +66,7 @@ test("watched memories are read once a frame however many states arrive, a newly
   worker.sent.length = 0;
   watchMemory(new Map([["s", 128]]));
   vi.advanceTimersByTime(20);
-  expect(reads()).toEqual([{ type: "readMemory", component: "s", count: 128 }]);
+  expect(reads()).toEqual([{ type: "readMemory", component: "s", start: 0, count: 128 }]);
   worker.sent.length = 0;
   watchMemory(new Map([["s", 128]])); // the same screens: nothing new to read
   const state = { type: "state", nets: new Uint32Array(1), diagnostics: [], time: 1, running: true } as unknown as Result;
@@ -75,21 +75,28 @@ test("watched memories are read once a frame however many states arrive, a newly
   expect(reads()).toEqual([]);
   vi.advanceTimersByTime(20);
   expect(reads()).toHaveLength(1);
-  worker.reply({ type: "memory", component: "s", words: new Uint32Array([1, 2]), unknown: new Uint32Array() });
+  worker.reply({ type: "memory", component: "s", start: 0, words: new Uint32Array([1, 2]), unknown: new Uint32Array() });
   const first = useSim.getState().memory.s;
-  worker.reply({ type: "memory", component: "s", words: new Uint32Array([1, 2]), unknown: new Uint32Array() });
+  worker.reply({ type: "memory", component: "s", start: 0, words: new Uint32Array([1, 2]), unknown: new Uint32Array() });
   expect(useSim.getState().memory.s).toBe(first);
-  worker.reply({ type: "memory", component: "s", words: new Uint32Array([1, 3]), unknown: new Uint32Array() });
+  worker.reply({ type: "memory", component: "s", start: 0, words: new Uint32Array([1, 3]), unknown: new Uint32Array() });
   expect([...(useSim.getState().memory.s ?? [])]).toEqual([1, 3]);
   // Unknown bits arrive beside the words, and change apart from them (ADR 0035).
   const words = useSim.getState().memory.s;
-  worker.reply({ type: "memory", component: "s", words: new Uint32Array([1, 3]), unknown: new Uint32Array([0, 1]) });
+  worker.reply({ type: "memory", component: "s", start: 0, words: new Uint32Array([1, 3]), unknown: new Uint32Array([0, 1]) });
   expect(useSim.getState().memory.s).toBe(words);
   expect([...(useSim.getState().memoryUnknown.s ?? [])]).toEqual([0, 1]);
   // Equal unknown bits keep their array too, so a screen is not drawn again.
   const hidden = useSim.getState().memoryUnknown.s;
-  worker.reply({ type: "memory", component: "s", words: new Uint32Array([1, 3]), unknown: new Uint32Array([0, 1]) });
+  worker.reply({ type: "memory", component: "s", start: 0, words: new Uint32Array([1, 3]), unknown: new Uint32Array([0, 1]) });
   expect(useSim.getState().memoryUnknown.s).toBe(hidden);
+  // Words from another address arrive with it, in one update, even when they are equal (ADR 0049).
+  const seen: unknown[] = [];
+  const unsubscribe = useSim.subscribe((now) => seen.push([now.memoryStart.s, ...(now.memory.s ?? []), ...(now.memoryUnknown.s ?? [])]));
+  worker.reply({ type: "memory", component: "s", start: 512, words: new Uint32Array([1, 3]), unknown: new Uint32Array([0, 1]) });
+  worker.reply({ type: "memory", component: "s", start: 0, words: new Uint32Array([7, 8]), unknown: new Uint32Array() });
+  unsubscribe();
+  expect(seen).toEqual([[512, 1, 3, 0, 1], [0, 7, 8]]);
   // A state's unknown bits are kept beside its nets.
   worker.reply({ type: "state", nets: new Uint32Array([0, 1]), unknown: new Uint32Array([0, 1]), diagnostics: [], time: 1, running: true });
   vi.advanceTimersByTime(0);

@@ -52,6 +52,8 @@ export type SimState = {
   memory: Record<string, Uint32Array>;
   /** Those words' unknown bits, by component ID; an empty array while every word is known (ADR 0035). */
   memoryUnknown: Record<string, Uint32Array>;
+  /** The address those words start at, by component ID (ADR 0049). */
+  memoryStart: Record<string, number>;
   /**
    * The watched wires' record, as last read (ADR 0026); null while nothing is watched, since an open's load was sent, or
    * since any load was answered, until it is read again (ADR 0033).
@@ -82,6 +84,7 @@ export const useSim = create<SimState>()(() => ({
   until: null,
   memory: {},
   memoryUnknown: {},
+  memoryStart: {},
   waves: null,
   epoch: 0,
 }));
@@ -118,7 +121,7 @@ function readWatched() {
   if (reading) return;
   const read = () => {
     reading = 0;
-    for (const [component, count] of watched) readMemory(component, count);
+    for (const [component, count] of watched) readMemory(component, 0, count);
     if (watchedWires.length > 0) send?.({ type: "readWaves" });
   };
   // A frame where there are frames; a worker test or a server render has none.
@@ -132,9 +135,9 @@ export function watchMemory(memories: Map<string, number>) {
   if (changed) readWatched();
 }
 
-/** Asks for a ROM's or RAM's first `count` words; they arrive in `useSim`'s `memory`. */
-export function readMemory(component: string, count: number) {
-  send?.({ type: "readMemory", component, count });
+/** Asks for up to `count` words of a ROM or RAM from address `start`; they arrive in `useSim`'s `memory`. */
+export function readMemory(component: string, start: number, count: number) {
+  send?.({ type: "readMemory", component, start, count });
 }
 
 /** Replies awaited by request number: the assembler's answers come back in any order with other results. */
@@ -300,15 +303,17 @@ export function connectEngine(): () => void {
         break;
       case "memory": {
         // Words as before keep their array, so nothing showing them redraws (a screen at top speed, ADR 0021).
-        const { memory, memoryUnknown } = useSim.getState();
+        const { component, start, words, unknown } = message;
+        const { memory, memoryUnknown, memoryStart } = useSim.getState();
         const alike = (before: Uint32Array | undefined, now: Uint32Array) => before?.length === now.length && before.every((w, i) => w === now[i]);
-        if (!alike(memory[message.component], message.words)) {
-          useSim.setState(({ memory }) => ({ memory: { ...memory, [message.component]: message.words } }));
-        }
         // The same for the unknown bits, which change apart from the words when a known 1 becomes X.
-        if (!alike(memoryUnknown[message.component], message.unknown)) {
-          useSim.setState(({ memoryUnknown }) => ({ memoryUnknown: { ...memoryUnknown, [message.component]: message.unknown } }));
-        }
+        // Set together, so words are never seen beside another address or other words' unknown bits (ADR 0049).
+        const changed = {
+          ...(!alike(memory[component], words) && { memory: { ...memory, [component]: words } }),
+          ...(!alike(memoryUnknown[component], unknown) && { memoryUnknown: { ...memoryUnknown, [component]: unknown } }),
+          ...(memoryStart[component] !== start && { memoryStart: { ...memoryStart, [component]: start } }),
+        };
+        if (Object.keys(changed).length > 0) useSim.setState(changed);
         break;
       }
       case "waves":

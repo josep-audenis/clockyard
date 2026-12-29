@@ -267,7 +267,7 @@ type Command =
   | { type: "deltas"; on: boolean }    // delta stepping on (pauses a run) or off (finishes a held settle) (ADR 0048)
   | { type: "delta" }                  // one delta of the held settle, or the next tick's first (ADR 0048)
   | { type: "reset" }                  // pause; flip-flops, RAM, clock and time to 0
-  | { type: "readMemory"; component: string; count: number } // a memory's first count words (ADRs 0018, 0021: every screen on the sheet, once a frame)
+  | { type: "readMemory"; component: string; start: number; count: number } // a memory's words from address start (ADRs 0018, 0021, 0049: every screen on the sheet, once a frame)
   | { type: "assemble"; request: number; source: string; isa?: Isa }    // reference-CPU assembly (ADR 0019)
   | { type: "disassemble"; request: number; words: number[]; isa?: Isa }
   | { type: "check"; request: number; circuit: CircuitDescription; challenge: Challenge; bench?: CircuitDescription } // a bench of its own (ADR 0025), or the challenge's (ADR 0034)
@@ -287,7 +287,7 @@ type Result =
       time: number; running: boolean;    // unknown bits beside them, empty while none (ADR 0035); ticks; whether a run is under way
       stopped?: Stopped; deltas?: true;  // why a run ended by itself (ADR 0021); delta stepping on (ADR 0048)
       held?: { delta: number; parts: string[] } } // a held settle's next delta and the top-level parts it evaluates (ADR 0048)
-  | { type: "memory"; component: string; words: Uint32Array; unknown: Uint32Array } // empty when not a memory; unknown bits, empty while none
+  | { type: "memory"; component: string; start: number; words: Uint32Array; unknown: Uint32Array } // from address start, as asked; empty when not a memory; unknown bits, empty while none
   | { type: "assembled"; request: number; words: number[]; errors: { line: number; message: string }[]; second: number } // second: words only Reference CPU 2 runs (ADR 0036)
   | { type: "disassembled"; request: number; lines: string[] }
   | { type: "checked"; request: number; report: Report } // passed, failed (first step) or refused (why)
