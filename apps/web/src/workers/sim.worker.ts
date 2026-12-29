@@ -259,9 +259,11 @@ onmessage = async (event: MessageEvent<Command>) => {
         reply({ type: "waves", time: engine.time(), nets: watchedNets, traces }, traces.map((t) => t.buffer));
         break;
       }
-      case "readMemory":
-        reply({ type: "memory", component: command.component, words: engine.memory(command.component, command.count) ?? new Uint32Array(), unknown: engine.memory_unknown(command.component, command.count) ?? new Uint32Array() });
+      case "readMemory": {
+        const { component, start, count } = command;
+        reply({ type: "memory", component, start, words: engine.memory(component, start, count) ?? new Uint32Array(), unknown: engine.memory_unknown(component, start, count) ?? new Uint32Array() });
         break;
+      }
       // The assembler lives in the same module (crates/asm through sim-wasm, ADR 0019); it simulates nothing.
       case "assemble":
         reply({ type: "assembled", request: command.request, ...JSON.parse(assemble(command.source, command.isa ?? "")) });

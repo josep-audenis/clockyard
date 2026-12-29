@@ -2202,7 +2202,7 @@ function PartProperties({ part }: { part: CircuitComponent }) {
       {part.kind === "custom" && <InnerButtons definition={part.definition} />}
       {part.kind === "rom" && <RomContents key={`${part.props.width ?? 1}:${(part.props.data ?? []).join()}`} part={part} />}
       {part.kind === "rom" && (part.props.width ?? 1) === 16 && <ProgramEditor key={part.id} part={part} />}
-      {(part.kind === "ram" || part.kind === "screen") && <RamDump part={part} />}
+      {(part.kind === "ram" || part.kind === "screen") && <RamDump key={`contents:${part.props.addressWidth ?? DEFAULT_ADDRESS}`} part={part} />}
       {part.definition && name !== undefined && (
         <CommitField
           key={name}
@@ -2492,37 +2492,54 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
   );
 }
 
-/** Most RAM words the inspector lists; a larger RAM shows its first ones. */
-// shortcut: shows only the first 256 words, add paging when programs use more.
+/** Most words the inspector lists: a RAM's from the address asked for, a ROM's listing from its first (ADRs 0018, 0049). */
 const DUMP_WORDS = 256;
 
 /** A RAM's contents as the engine holds them (ADR 0018), asked for again after every state while shown. */
 function RamDump({ part }: { part: CircuitComponent }) {
   const width = part.props.width ?? 1;
-  const total = 2 ** (part.props.addressWidth ?? DEFAULT_ADDRESS);
+  const addressWidth = part.props.addressWidth ?? DEFAULT_ADDRESS;
+  const total = 2 ** addressWidth;
+  /** The first address listed (ADR 0049): this view's, not the file's. A screen's stays 0. */
+  const [start, setStart] = useState(0);
   const nets = useSim((s) => s.nets);
   const own = useSim((s) => s.memory[part.id]);
   const hidden = useSim((s) => s.memoryUnknown[part.id]);
+  const from = useSim((s) => s.memoryStart[part.id]);
   const id = useId();
   // On any sheet the open sheet is what is simulated, so the part's own ID names it.
   // Only the words shown cross from the worker, however large the RAM.
   // A screen's canvas reads its shown words into the same slot (ADR 0021): asking for as many keeps the two from alternating.
   const count = part.kind === "screen" ? screenSize(part.props).words : DUMP_WORDS;
-  useEffect(() => readMemory(part.id, count), [part.id, count, nets]);
-  const words = own ? [...own.slice(0, DUMP_WORDS)] : null;
+  useEffect(() => readMemory(part.id, start, count), [part.id, start, count, nets]);
+  // An answer for the address before is not shown under this one.
+  const words = own && from === start ? [...own.slice(0, DUMP_WORDS)] : null;
+  const range = `Words ${hex(start, addressWidth)} to ${hex(Math.min(start + Math.min(count, DUMP_WORDS), total) - 1, addressWidth)} of ${total}. `;
   return (
-    <div className="field">
-      <p className="field-label" id={`${id}-label`}>
-        Contents
-      </p>
-      {/* Focusable, so the list can be scrolled from the keyboard; named for screen readers. */}
-      <pre className="memory-words" role="region" tabIndex={0} aria-label={part.kind === "screen" ? "Screen contents" : "RAM contents"}>
-        {words === null ? "…" : words.length === 0 ? "Not simulated: the circuit has errors." : wordLines(words, width, hidden)}
-      </pre>
-      <p className="field-hint">
-        {total > DUMP_WORDS ? `The first ${DUMP_WORDS} of ${total} words. ` : ""}Written while the circuit runs; kept when you edit it; cleared by Reset and when something is opened.
-      </p>
-    </div>
+    <>
+      {part.kind === "ram" && total > DUMP_WORDS && (
+        <CommitField
+          key={start}
+          label="From address"
+          saved={hex(start, addressWidth)}
+          hint="The first address listed: decimal, 0x… or 0b…"
+          problem={(value) => (parseValue(value, addressWidth) === null ? `Not an address from 0 to ${total - 1}.` : null)}
+          onCommit={(value) => setStart(parseValue(value, addressWidth) ?? start)}
+        />
+      )}
+      <div className="field">
+        <p className="field-label" id={`${id}-label`}>
+          Contents
+        </p>
+        {/* Focusable, so the list can be scrolled from the keyboard; named for screen readers. */}
+        <pre className="memory-words" role="region" tabIndex={0} aria-label={part.kind === "screen" ? "Screen contents" : "RAM contents"}>
+          {words === null ? "…" : words.length === 0 ? "Not simulated: the circuit has errors." : wordLines(words, width, hidden)}
+        </pre>
+        <p className="field-hint">
+          {total > DUMP_WORDS ? range : ""}Written while the circuit runs; kept when you edit it; cleared by Reset and when something is opened.
+        </p>
+      </div>
+    </>
   );
 }
 

@@ -182,9 +182,14 @@ test("a memory's words cross the boundary; anything else has none (ADR 0018)", (
     connections: [],
   };
   engine.load(JSON.stringify(circuit), false);
-  expect(engine.memory("r", 256)).toEqual(new Uint32Array([1, 2, 0, 0]));
-  expect(engine.memory("r", 2)).toEqual(new Uint32Array([1, 2])); // only the words asked for cross
-  expect(engine.memory("g", 256)).toBeUndefined();
+  expect(engine.memory("r", 0, 256)).toEqual(new Uint32Array([1, 2, 0, 0]));
+  expect(engine.memory("r", 0, 2)).toEqual(new Uint32Array([1, 2])); // only the words asked for cross
+  // From an address: fewer near the end, none past it (ADR 0049).
+  expect(engine.memory("r", 1, 2)).toEqual(new Uint32Array([2, 0]));
+  expect(engine.memory("r", 3, 256)).toEqual(new Uint32Array([0]));
+  expect(engine.memory("r", 9, 256)).toEqual(new Uint32Array());
+  expect(engine.memory_unknown("r", 1, 2)).toEqual(new Uint32Array());
+  expect(engine.memory("g", 0, 256)).toBeUndefined();
 });
 
 test("the assembler crosses the boundary: words, or every error with its line (ADR 0019)", () => {

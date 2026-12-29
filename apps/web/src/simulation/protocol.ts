@@ -75,8 +75,8 @@ export type Command =
   | { type: "delta" }
   /** Pauses, then flip-flops, the clock and time back to 0; switch values kept. */
   | { type: "reset" }
-  /** The first `count` words of a ROM or RAM, by elaborated ID (`instance/ram` inside an instance), answered with `memory` (ADR 0018). */
-  | { type: "readMemory"; component: string; count: number }
+  /** Up to `count` words of a ROM or RAM from address `start`, by elaborated ID (`instance/ram` inside an instance), answered with `memory` (ADRs 0018, 0049). */
+  | { type: "readMemory"; component: string; start: number; count: number }
   /** Reference-CPU assembly (ADR 0019) in the set `isa` names, answered with `assembled` carrying the same `request`. */
   | { type: "assemble"; request: number; source: string; isa?: Isa }
   /** ROM words as assembly in the set `isa` names, one line each, answered with `disassembled` carrying the same `request`. */
@@ -196,8 +196,8 @@ export type Result =
    * (time, value, unknown bits: `WAVE_STRIDE` numbers each, ADR 0035), oldest first, the first in force when the 4,096-tick window starts (ADR 0026). `time`: ticks, as in `state`.
    */
   | { type: "waves"; time: number; nets: number[]; traces: Float64Array[] }
-  /** `words`: empty when the component is not a memory or nothing is loaded. `unknown`: their unknown bits, empty while every word is known (ADR 0035). */
-  | { type: "memory"; component: string; words: Uint32Array; unknown: Uint32Array }
+  /** `start`: as asked. `words`: from there, empty when the component is not a memory or nothing is loaded. `unknown`: their unknown bits, empty while every word is known (ADR 0035). */
+  | { type: "memory"; component: string; start: number; words: Uint32Array; unknown: Uint32Array }
   /**
    * `load`: the failing command was a load, which then gets no `loaded` reply.
    * `running`: whether a run is still under way after the failure (ADR 0017).
