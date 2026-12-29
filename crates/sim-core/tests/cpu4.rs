@@ -257,9 +257,51 @@ fn devices_keep_their_width_and_never_reach_the_ram() {
             assert_eq!(s.screen[0], if at == 0xFD { 0xEF } else { 0 });
         }
     }
-    // SDATA goes where SPTR points.
-    let s = halted("LDI R0, 7\nST R0, 0xFE\nLDI R0, 9\nST R0, 0xFD\nHLT");
-    assert_eq!((s.sptr, s.screen[7]), (7, 9));
+    // SDATA is the byte SPTR points at, stored and loaded: 9 at 7, then 0 at 8.
+    let s = halted(
+        "LDI R0, 7\nST R0, 0xFE\nLDI R1, 9\nST R1, 0xFD\nLD R2, 0xFD\nADI R0, 1\nST R0, 0xFE\nLDI R3, 1\nLD R3, 0xFD\nHLT",
+    );
+    assert_eq!((s.sptr, s.screen[7], s.r[2], s.r[3]), (8, 9, 9, 0));
+}
+
+#[test]
+fn loads_set_z_from_all_sixteen_bits_and_keep_c() {
+    for load_it in ["LD R2, 9", "LDR R2, [R1]"] {
+        for (value, z) in [(0x0100, false), (0x0001, false), (0, true)] {
+            let s = halted(&format!(
+                "{}ST R0, 9\nLDI R1, 9\nCMP R0, R0\n{load_it}\nHLT",
+                load(0, value)
+            ));
+            assert_eq!((s.r[2], s.z, s.c), (value, z, true), "{load_it}");
+            // And with C at 0.
+            let s = halted(&format!(
+                "{}ST R0, 9\nLDI R1, 9\nCPI R1, 10\n{load_it}\nHLT",
+                load(0, value)
+            ));
+            assert_eq!((s.r[2], s.z, s.c), (value, z, false), "{load_it}");
+        }
+    }
+}
+
+#[test]
+fn the_immediate_instructions_use_the_register_r_names() {
+    let values = [0x1111, 0x2222, 0x4444, 0x8008];
+    let loads: String = (0..4).map(|r| load(r, values[r])).collect();
+    for r in 0..4 {
+        for (name, result) in [
+            ("ADI", values[r] + 8),
+            ("SBI", values[r] - 8),
+            ("ANI", values[r] & 8),
+        ] {
+            let s = halted(&format!("{loads}{name} R{r}, 8\nHLT"));
+            let mut expected = values;
+            expected[r] = result;
+            assert_eq!(s.r, expected, "{name} R{r}");
+        }
+        // Only R{r} holds 5, so a CPI of another register is not equal.
+        let s = halted(&format!("{loads}LDI R{r}, 5\nCPI R{r}, 5\nHLT"));
+        assert!(s.z && s.c, "CPI R{r}");
+    }
 }
 
 #[test]
@@ -289,6 +331,8 @@ fn every_jump_condition_is_taken_and_not() {
         ] {
             let s = halted(&format!("{setup}\n{jump} end\nLDI R3, 1\nend: HLT"));
             assert_eq!(s.r[3], u16::from(!taken), "{setup}; {jump}");
+            // A jump keeps both flags; when it is not taken, the LDI after it sets Z.
+            assert_eq!((s.z, s.c), (taken && z, c), "{setup}; {jump}");
         }
     }
     // Before any instruction has set Z, JNZ is taken.

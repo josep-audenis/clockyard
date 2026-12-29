@@ -268,8 +268,8 @@ type Command =
   | { type: "delta" }                  // one delta of the held settle, or the next tick's first (ADR 0048)
   | { type: "reset" }                  // pause; flip-flops, RAM, clock and time to 0
   | { type: "readMemory"; component: string; count: number } // a memory's first count words (ADRs 0018, 0021: every screen on the sheet, once a frame)
-  | { type: "assemble"; request: number; source: string }    // reference-CPU assembly (ADR 0019)
-  | { type: "disassemble"; request: number; words: number[] }
+  | { type: "assemble"; request: number; source: string; isa?: Isa }    // reference-CPU assembly (ADR 0019)
+  | { type: "disassemble"; request: number; words: number[]; isa?: Isa }
   | { type: "check"; request: number; circuit: CircuitDescription; challenge: Challenge; bench?: CircuitDescription } // a bench of its own (ADR 0025), or the challenge's (ADR 0034)
   | { type: "watch"; wires: string[] } // finish a held settle; record these wires' nets, again from every later load (ADR 0026)
   | { type: "readWaves" };             // what is recorded (once a frame while a wire is watched)
