@@ -3,13 +3,15 @@
 //! 0036). One language serves both: Reference CPU 2 runs every instruction
 //! here, and the first runs the first thirteen and ignores the rest.
 //! Reference CPU 3 (`docs/reference-cpu-3.md`, ADR 0045) has a language of
-//! its own, in [`cpu3`]. It turns text into ROM words and back; it simulates
+//! its own, in [`cpu3`], and Reference CPU 4 (`docs/reference-cpu-4.md`,
+//! ADR 0049) that language with its own table, in [`cpu4`]. It turns text into ROM words and back; it simulates
 //! nothing.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 pub mod cpu3;
+pub mod cpu4;
 
 /// Words a program may hold: the program ROM's size.
 pub const MAX_WORDS: usize = 256;
@@ -90,7 +92,7 @@ struct Line<'a> {
 /// Each label's address and the line it is defined on.
 type Labels<'a> = BTreeMap<&'a str, (usize, usize)>;
 
-/// The first pass, shared by both languages: labels and the instruction lines, with the errors found in them.
+/// The first pass, shared by every language: labels and the instruction lines, with the errors found in them.
 /// `register` says whether a name is a register, and so cannot be a label.
 fn read<'a>(
     source: &'a str,
@@ -182,6 +184,15 @@ fn valid_label(name: &str) -> bool {
 
 /// A number from 0 to 255 in decimal, `0x` hex or `0b` binary.
 fn number(token: &str) -> Option<Result<u16, String>> {
+    Some(match any_number(token)? {
+        Ok(value) if value <= 255 => Ok(value as u16),
+        Ok(_) => Err(format!("{token} is out of range: operands are 0 to 255")),
+        Err(message) => Err(message),
+    })
+}
+
+/// A number of any size, in the same forms: one over 32 bits reads as `u32::MAX`.
+fn any_number(token: &str) -> Option<Result<u32, String>> {
     let lower = token.to_ascii_lowercase();
     let (digits, radix) = match lower.as_str() {
         t if t.starts_with("0x") => (&t[2..], 16),
@@ -192,10 +203,8 @@ fn number(token: &str) -> Option<Result<u16, String>> {
     if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
         return Some(Err(format!("{token} is not a number")));
     }
-    Some(match u32::from_str_radix(digits, radix) {
-        Ok(value) if value <= 255 => Ok(value as u16),
-        _ => Err(format!("{token} is out of range: operands are 0 to 255")),
-    })
+    // Every digit is valid, so only a number too big for 32 bits fails.
+    Some(Ok(u32::from_str_radix(digits, radix).unwrap_or(u32::MAX)))
 }
 
 /// Assembles `source` into ROM words, one per instruction from address 0.

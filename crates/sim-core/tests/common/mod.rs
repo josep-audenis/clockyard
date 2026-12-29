@@ -4,6 +4,7 @@
 
 pub mod cpu2;
 pub mod cpu3;
+pub mod cpu4;
 
 use serde::Deserialize;
 use sim_core::description::{ComponentDesc, Connection, DefinitionDesc, JunctionDesc, PinDesc};

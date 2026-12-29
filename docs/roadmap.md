@@ -125,7 +125,11 @@ reported. Increment 1 is built. Increment 2, Reference CPU 4, is designed
 in ADR 0049 (accepted). Five steps: the specification, the assembler and the
 editor's third instruction set, the inspector's "From address" field, the
 circuit, and the multiplication example. Step 1 is done:
-`docs/reference-cpu-4.md`, marked as designed and not built.
+`docs/reference-cpu-4.md`. Step 2 is done: `asm::cpu4`, Reference CPU
+3's language with `LDH`, `RET` on another word and advice on numbers over
+255; `isa: "cpu4"` in file format 15; "Reference CPU 4" in the program
+editor, whose notes now name the sets a source or its words belong to; and
+a model of the CPU, held to results worked out by hand from the page.
 
 ## Phase 0 — Foundation ✅
 

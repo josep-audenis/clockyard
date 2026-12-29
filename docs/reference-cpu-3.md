@@ -225,7 +225,8 @@ number goes, every error reported with its line. What differs:
   raw word. Disassembled text assembles to a program that behaves the
   same.
 - **The program editor** shows an instruction set choice for a ROM:
-  "Reference CPU 1 and 2" or "Reference CPU 3" (ADR 0045 item 5). Assemble,
+  "Reference CPU 1 and 2", "Reference CPU 3" (ADR 0045 item 5) or
+  "[Reference CPU 4](reference-cpu-4.md)" (ADR 0049 item 7). Assemble,
   the listing and the check that the words match the source use the
   ROM's choice.
 
