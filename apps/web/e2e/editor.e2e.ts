@@ -1757,30 +1757,57 @@ test("a ROM says which instruction set its program is in, and a program for the 
   await source.fill("LDI R0, 13\nJMP 0");
   await button("Assemble").click();
   await expect(inspector.getByRole("alert")).toContainText("Line 1: LDI takes one operand");
-  await expect(inspector.getByRole("alert")).toContainText("This is Reference CPU 3 assembly: choose that instruction set.");
+  await expect(inspector.getByRole("alert")).toContainText("This is Reference CPU 3 or Reference CPU 4 assembly: choose one of those instruction sets.");
   await set.selectOption({ label: "Reference CPU 3" });
   await expect(hint).toContainText("Reference CPU 3 assembly (docs/reference-cpu-3.md)");
   await button("Assemble").click();
   await expect(hint).toHaveText("Assembled 2 words.");
   await expect(listing).toContainText("00  LDI R0, 13");
   await expect(listing).toContainText("01  JMP 0");
-  // Back to the first two: nothing is assembled again. The words read in that set, and the editor says the source is
-  // the other set's.
+  // Back to the first two: nothing is assembled again. The words read in that set, and the editor says which sets the
+  // source is in.
   await set.selectOption({ label: "Reference CPU 1 and 2" });
-  await expect(hint).toHaveText("This is Reference CPU 3 assembly: choose that instruction set.");
+  await expect(hint).toHaveText("This is Reference CPU 3 or Reference CPU 4 assembly: choose one of those instruction sets.");
   // The same words read as other instructions there: LDI R0, 13 is LDI 13, and JMP 0 is OUT.
   await expect(listing).toContainText("00  LDI 13");
   await expect(listing).toContainText("01  OUT");
-  // A source both sets read, assembled in one, then looked at in the other: the words are the other set's.
+  // A source every set reads, assembled in one, then looked at in another: the words are the first two's.
   await source.fill("JMP 0");
   await button("Assemble").click();
   await expect(listing).toContainText("00  JMP 0");
   await set.selectOption({ label: "Reference CPU 3" });
-  await expect(hint).toHaveText("These words were assembled for the other instruction set: Assemble to write them for this one.");
+  await expect(hint).toHaveText("These words were assembled for Reference CPU 1 and 2: Assemble to write them for this instruction set.");
   // The choice is one edit: undo goes back to the first two's set, where the words match.
   await button("Undo").click();
   await expect(set).toHaveValue("");
   await expect(hint).toHaveText("Assembled 1 word.");
+  // Reference CPU 4 (ADR 0049): what it adds to Reference CPU 3's language, and what its errors add.
+  await set.selectOption({ label: "Reference CPU 4" });
+  await expect(hint).toHaveText("These words were assembled for Reference CPU 1 and 2: Assemble to write them for this instruction set.");
+  await source.fill("LDI R0, 456\nLDH R0, 1\nRET");
+  await button("Assemble").click();
+  await expect(inspector.getByRole("alert")).toHaveText("Line 1: 456 is out of range: operands are 0 to 255. Load the low byte with LDI, then the high byte with LDH");
+  await source.fill("LDI R0, 200\nLDH R0, 1\nRET");
+  await button("Assemble").click();
+  await expect(hint).toHaveText("Assembled 3 words.");
+  await expect(listing).toContainText("01  LDH R0, 1");
+  await expect(listing).toContainText("02  RET");
+  // Only this set reads LDH, so Reference CPU 3 names it alone.
+  await set.selectOption({ label: "Reference CPU 3" });
+  await expect(hint).toHaveText("This is Reference CPU 4 assembly: choose that instruction set.");
+  // RET is another word on each: the words are Reference CPU 3's until assembled again.
+  await source.fill("RET");
+  await button("Assemble").click();
+  await expect(hint).toHaveText("Assembled 1 word.");
+  await set.selectOption({ label: "Reference CPU 4" });
+  await expect(hint).toHaveText("These words were assembled for Reference CPU 3: Assemble to write them for this instruction set.");
+  // JMP is the same word on both, so there is nothing to say but where this set is described.
+  await set.selectOption({ label: "Reference CPU 3" });
+  await source.fill("JMP 0");
+  await button("Assemble").click();
+  await expect(hint).toHaveText("Assembled 1 word.");
+  await set.selectOption({ label: "Reference CPU 4" });
+  await expect(hint).toContainText("Reference CPU 4 assembly (docs/reference-cpu-4.md)");
 });
 
 test("Phase 4 demo: a program loops through RAM on the CPU built from parts and shows 15 on the output (ADR 0019)", async ({ page }) => {

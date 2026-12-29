@@ -1,4 +1,4 @@
-// The editable circuit document, format version 14 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045).
+// The editable circuit document, format version 15 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049).
 // Connectivity is explicit: wires reference ports and junctions by ID, never by geometry.
 import type { CircuitBody, CircuitDescription, Endpoint, Isa, JunctionRef, PinDesc } from "../simulation/protocol";
 
@@ -278,7 +278,7 @@ export type Definition = { id: string; name: string; circuit: Circuit };
 
 export type CircuitDocument = {
   format: "clockyard";
-  version: 14;
+  version: 15;
   /**
    * `challenge`: the challenge the document was started from, by its file name such as `01-inverter` (ADR 0025).
    * `notes`: plain text about the design, paragraphs separated by blank lines, at most `MAX_NOTES` characters (ADR 0027).

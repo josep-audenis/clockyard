@@ -1,8 +1,11 @@
 # Reference CPU 4: specification
 
-Status: **designed, not built** (ADR 0049, accepted). This page comes
-first: the assembler, the model and the circuit are written from it.
-Change this page first to change the instruction set.
+Status: **the assembler is built, the circuit is not** (ADR 0049,
+accepted). The assembler (`crates/asm`, `cpu4`), the program editor's
+instruction set choice and a model in the native tests
+(`crates/sim-core/tests/cpu4.rs`) are written from this page. The circuit
+will be held to the model. Change this page first to change the
+instruction set.
 
 Reference CPU 4 is [Reference CPU 3](reference-cpu-3.md) made 16 bits
 wide. It has the same four registers, instruction fields and timing. This

@@ -77,35 +77,44 @@ struct AsmError {
     message: String,
 }
 
-/// Which instruction set a ROM holds (ADR 0045): `""` for the first two
-/// reference CPUs', `"cpu3"` for Reference CPU 3's. Anything else is refused.
-fn cpu3(isa: &str) -> Result<bool, JsError> {
+/// Which instruction set a ROM holds (ADRs 0045, 0049).
+enum Isa {
+    /// `""`: the first two reference CPUs'.
+    First,
+    /// `"cpu3"`: Reference CPU 3's.
+    Cpu3,
+    /// `"cpu4"`: Reference CPU 4's.
+    Cpu4,
+}
+
+/// The set `isa` names. Anything else is refused.
+fn set(isa: &str) -> Result<Isa, JsError> {
     match isa {
-        "" => Ok(false),
-        "cpu3" => Ok(true),
+        "" => Ok(Isa::First),
+        "cpu3" => Ok(Isa::Cpu3),
+        "cpu4" => Ok(Isa::Cpu4),
         _ => Err(JsError::new(&format!("{isa:?} is not an instruction set"))),
     }
 }
 
-/// Assembles reference-CPU source (ADRs 0019, 0036, 0045) in the set `isa`
+/// Assembles reference-CPU source (ADRs 0019, 0036, 0045, 0049) in the set `isa`
 /// names as JSON `{ words, errors, second }`: the ROM words when it assembles,
 /// else every error with its 1-based line. `second` counts the words only
 /// Reference CPU 2 runs, which the first reference CPU ignores: always 0 for
-/// Reference CPU 3's set.
+/// the other sets.
 #[wasm_bindgen]
 pub fn assemble(source: &str, isa: &str) -> Result<String, JsError> {
-    let third = cpu3(isa)?;
-    let result = if third {
-        asm::cpu3::assemble(source)
-    } else {
-        asm::assemble(source)
+    let isa = set(isa)?;
+    let result = match isa {
+        Isa::First => asm::assemble(source),
+        Isa::Cpu3 => asm::cpu3::assemble(source),
+        Isa::Cpu4 => asm::cpu4::assemble(source),
     };
     let assembled = match result {
         Ok(words) => Assembled {
-            second: if third {
-                0
-            } else {
-                words.iter().filter(|&&w| asm::needs_cpu_2(w)).count()
+            second: match isa {
+                Isa::First => words.iter().filter(|&&w| asm::needs_cpu_2(w)).count(),
+                Isa::Cpu3 | Isa::Cpu4 => 0,
             },
             words,
             errors: Vec::new(),
@@ -130,14 +139,15 @@ pub fn assemble(source: &str, isa: &str) -> Result<String, JsError> {
 /// refused, not wrapped.
 #[wasm_bindgen]
 pub fn disassemble(word: f64, isa: &str) -> Result<String, JsError> {
-    let third = cpu3(isa)?;
+    let isa = set(isa)?;
     if word.fract() != 0.0 || !(0.0..=f64::from(u16::MAX)).contains(&word) {
         return Err(JsError::new(&format!("{word:?} is not a 16-bit ROM word")));
     }
-    Ok(if third {
-        asm::cpu3::disassemble(word as u16)
-    } else {
-        asm::disassemble(word as u16)
+    let word = word as u16;
+    Ok(match isa {
+        Isa::First => asm::disassemble(word),
+        Isa::Cpu3 => asm::cpu3::disassemble(word),
+        Isa::Cpu4 => asm::cpu4::disassemble(word),
     })
 }
 

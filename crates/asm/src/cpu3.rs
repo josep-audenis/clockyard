@@ -1,13 +1,27 @@
 //! Assembler and disassembler for Reference CPU 3 (`docs/reference-cpu-3.md`,
 //! ADR 0045): four registers, operands separated by commas. Labels, comments,
 //! numbers and the ROM's size are the reference CPU's, read by the same first
-//! pass.
+//! pass. Reference CPU 4's language is this one with another [`Set`].
 
-use crate::{Error, Labels, finish, read, value};
+use crate::{Error, Labels, any_number, finish, read, value};
+
+/// What tells Reference CPU 3's language from Reference CPU 4's.
+pub(crate) struct Set {
+    /// Each instruction's mnemonic, its word with every field 0 but the opcode and the
+    /// operation or jump condition, and what it takes, in word order.
+    pub instructions: &'static [(&'static str, u16, Shape)],
+    /// What a mnemonic's error adds for a number over 255 that would fit 16 bits.
+    pub advice: fn(&str) -> &'static str,
+}
+
+const SET: Set = Set {
+    instructions: &INSTRUCTIONS,
+    advice: |_| "",
+};
 
 /// What an instruction takes, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shape {
+pub(crate) enum Shape {
     /// Nothing.
     None,
     /// A register, `r`.
@@ -46,8 +60,6 @@ impl Shape {
     }
 }
 
-/// Each instruction's mnemonic, its word with every field 0 but the opcode and the
-/// register operation or jump condition, and what it takes, in word order.
 const INSTRUCTIONS: [(&str, u16, Shape); 28] = [
     ("NOP", 0x0000, Shape::None),
     ("LDI", 0x1000, Shape::RN),
@@ -135,10 +147,14 @@ fn ordinal(index: usize, count: usize) -> &'static str {
 /// Every error is reported, each with its line, and for each instruction the
 /// first of: the number of operands, an operand's text, its kind, its value.
 pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
+    assemble_in(&SET, source)
+}
+
+pub(crate) fn assemble_in(set: &Set, source: &str) -> Result<Vec<u16>, Vec<Error>> {
     let (labels, lines, mut errors) = read(source, |name| register(name).is_some());
     let mut words = Vec::with_capacity(lines.len());
     for line in &lines {
-        match word(line.mnemonic, line.rest, &labels) {
+        match word(set, line.mnemonic, line.rest, &labels) {
             Ok(word) => words.push(word),
             Err(message) => errors.push(Error {
                 line: line.number,
@@ -149,9 +165,9 @@ pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
     finish(words, errors)
 }
 
-fn word(mnemonic: &str, rest: &str, labels: &Labels) -> Result<u16, String> {
+fn word(set: &Set, mnemonic: &str, rest: &str, labels: &Labels) -> Result<u16, String> {
     let name = mnemonic.to_ascii_uppercase();
-    let Some(&(name, base, shape)) = INSTRUCTIONS.iter().find(|(n, _, _)| *n == name) else {
+    let Some(&(name, base, shape)) = set.instructions.iter().find(|(n, _, _)| *n == name) else {
         return Err(format!("unknown instruction {mnemonic}"));
     };
     let texts: Vec<&str> = if rest.is_empty() {
@@ -180,7 +196,10 @@ fn word(mnemonic: &str, rest: &str, labels: &Labels) -> Result<u16, String> {
     let mut word = base;
     for (index, (&(kind, r), &text)) in operands.iter().zip(&texts).enumerate() {
         word |= match (kind, index) {
-            (Kind::Value, _) => value(text, labels)?,
+            (Kind::Value, _) => value(text, labels).map_err(|message| {
+                let wide = matches!(any_number(text), Some(Ok(256..=0xFFFF)));
+                message + if wide { (set.advice)(name) } else { "" }
+            })?,
             // The first register is `r`, except for a jump or call, which has none.
             (_, 0) => r << 10,
             _ => r << 8,
@@ -194,14 +213,19 @@ fn word(mnemonic: &str, rest: &str, labels: &Labels) -> Result<u16, String> {
 /// comment; a reserved word reads as `NOP`. The text assembles to a word with
 /// the same effect.
 pub fn disassemble(word: u16) -> String {
+    disassemble_in(&SET, word)
+}
+
+pub(crate) fn disassemble_in(set: &Set, word: u16) -> String {
     let (r, s, n) = ((word >> 10) & 3, (word >> 8) & 3, word & 0xFF);
-    // A register operation is told by bits 3-0, a jump by bits 11-8, the rest by the opcode alone.
+    // Opcode 0 (which only Reference CPU 4 divides) and a register operation are told by bits 3-0, a
+    // jump by bits 11-8, the rest by the opcode alone.
     let key = match word >> 12 {
-        0x6 => 0xF00F,
+        0x0 | 0x6 => 0xF00F,
         0xB => 0xFF00,
         _ => 0xF000,
     };
-    let found = INSTRUCTIONS.iter().find(|i| i.1 == word & key);
+    let found = set.instructions.iter().find(|i| i.1 == word & key);
     let Some(&(name, base, shape)) = found else {
         return format!("NOP ; 0x{word:04X}");
     };

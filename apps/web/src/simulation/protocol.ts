@@ -28,8 +28,8 @@ export type CircuitDescription = CircuitBody & {
   definitions: (CircuitBody & { id: string; inputs: PinDesc[]; outputs: PinDesc[] })[];
 };
 
-/** Which instruction set a ROM holds (ADR 0045): absent for the first two reference CPUs', or Reference CPU 3's. */
-export type Isa = "cpu3";
+/** Which instruction set a ROM holds (ADRs 0045, 0049): absent for the first two reference CPUs', or a later one's. */
+export type Isa = "cpu3" | "cpu4";
 
 export type Diagnostic = {
   severity: "error" | "warning";

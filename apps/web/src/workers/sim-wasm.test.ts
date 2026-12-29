@@ -207,8 +207,14 @@ test("the assembler crosses the boundary: words, or every error with its line (A
   expect(JSON.parse(assemble("LDI R0, 13\nloop: ADD R2, R0\nJNZ loop", "cpu3"))).toEqual({ words: [0x100d, 0x6801, 0xb201], errors: [], second: 0 });
   expect(JSON.parse(assemble("LDI 5", "cpu3")).errors).toEqual([{ line: 1, message: "LDI takes a register and a number or label" }]);
   expect([disassemble(0xb005, "cpu3"), disassemble(0xb005, "")]).toEqual(["JMP 5", "OUT ; 0xB005"]);
-  expect(() => assemble("NOP", "cpu4")).toThrow("is not an instruction set");
-  expect(() => disassemble(0, "cpu4")).toThrow("is not an instruction set");
+  // Reference CPU 4's (ADR 0049): LDH, and RET on another word.
+  expect(JSON.parse(assemble("LDI R0, 0xC8\nLDH R0, 1\nRET", "cpu4"))).toEqual({ words: [0x10c8, 0xd001, 0x0001], errors: [], second: 0 });
+  expect(JSON.parse(assemble("LDI R0, 456", "cpu4")).errors).toEqual([
+    { line: 1, message: "456 is out of range: operands are 0 to 255. Load the low byte with LDI, then the high byte with LDH" },
+  ]);
+  expect([disassemble(0xd001, "cpu4"), disassemble(0xd001, "cpu3")]).toEqual(["LDH R0, 1", "RET ; 0xD001"]);
+  expect(() => assemble("NOP", "cpu5")).toThrow("is not an instruction set");
+  expect(() => disassemble(0, "cpu5")).toThrow("is not an instruction set");
 });
 
 test("run until an LED lights stops at that tick, through the boundary (ADR 0019)", () => {

@@ -40,7 +40,7 @@ import {
 } from "../editor/document";
 import { BINDING } from "../editor/buttons";
 
-export const FORMAT_VERSION = 14;
+export const FORMAT_VERSION = 15;
 
 /** How a part of fixed width is named when a file gives it a width. */
 const FIXED_NAMES: Partial<Record<PartKind, string>> = { clock: "clock", seg7: "seven-segment display", keyboard: "keyboard", button: "push button" };
@@ -165,11 +165,11 @@ function readProps(props: Record<string, unknown>, kind: PartKind, where: string
     if (source.length > MAX_SOURCE) throw new Error(`${where} source is longer than ${MAX_SOURCE} characters.`);
     if (source) read.source = source;
   }
-  // ADR 0045: the instruction set a ROM's program is in; absent for the first two reference CPUs'.
+  // ADRs 0045, 0049: the instruction set a ROM's program is in; absent for the first two reference CPUs'.
   if (props.isa !== undefined) {
     if (kind !== "rom") throw new Error(`${where} has an instruction set, which only ROMs take.`);
-    if (props.isa !== "cpu3") throw new Error(`${where} instruction set must be "cpu3" or absent.`);
-    read.isa = "cpu3";
+    if (props.isa !== "cpu3" && props.isa !== "cpu4") throw new Error(`${where} instruction set must be "cpu3", "cpu4" or absent.`);
+    read.isa = props.isa;
   }
   // ADR 0038: how many inputs a gate has.
   if (props.inputCount !== undefined) {
@@ -216,7 +216,7 @@ function readDocument(data: unknown): CircuitDocument {
   if (version > FORMAT_VERSION) {
     throw new Error(`This file uses format version ${version}, from a newer Clockyard. This version reads up to ${FORMAT_VERSION}.`);
   }
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, FORMAT_VERSION].includes(version)) throw new Error(`Format version ${version} is not supported.`);
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, FORMAT_VERSION].includes(version)) throw new Error(`Format version ${version} is not supported.`);
   // Version 4 → 5 (ADR 0014): widths arrive as props; nothing to change.
   // Version 5 → 6 (ADR 0015): junctions may carry a net label's name; nothing to change.
   // Version 6 → 7 (ADR 0017): clock and dff kinds; nothing to change.
@@ -227,6 +227,7 @@ function readDocument(data: unknown): CircuitDocument {
   // Version 11 → 12 (ADR 0035): the tri kind; nothing to change.
   // Version 12 → 13 (ADR 0038): a gate's inputCount, and the button kind with its binding; nothing to change.
   // Version 13 → 14 (ADR 0045): a ROM's isa; nothing to change.
+  // Version 14 → 15 (ADR 0049): a ROM's isa may be "cpu4"; nothing to change.
 
   const metadata = object(data.metadata, "metadata");
   const circuit = object(data.circuit, "circuit");

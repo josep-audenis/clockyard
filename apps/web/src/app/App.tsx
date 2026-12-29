@@ -2282,9 +2282,29 @@ function RomContents({ part }: { part: CircuitComponent }) {
   );
 }
 
-/** The instruction sets a ROM's program can be in (ADR 0045), by the name the editor shows. */
-const ISA_NAMES: Record<"" | Isa, string> = { "": "Reference CPU 1 and 2", cpu3: "Reference CPU 3" };
-const otherIsa = (isa: Isa | undefined): Isa | undefined => (isa ? undefined : "cpu3");
+/** The instruction sets a ROM's program can be in (ADRs 0045, 0049), by the name the editor shows. */
+const ISA_NAMES: Record<"" | Isa, string> = { "": "Reference CPU 1 and 2", cpu3: "Reference CPU 3", cpu4: "Reference CPU 4" };
+const ISAS = Object.keys(ISA_NAMES) as (keyof typeof ISA_NAMES)[];
+/** Where each set is specified. */
+const ISA_PAGES: Record<keyof typeof ISA_NAMES, string> = {
+  "": "Reference-CPU assembly (docs/reference-cpu.md, docs/reference-cpu-2.md)",
+  cpu3: "Reference CPU 3 assembly (docs/reference-cpu-3.md)",
+  cpu4: "Reference CPU 4 assembly (docs/reference-cpu-4.md)",
+};
+
+/** The sets other than `isa` that `source` assembles in, with the words it makes there. */
+async function assembleElsewhere(source: string, isa: Isa | undefined) {
+  const others = ISAS.filter((set) => set !== (isa ?? ""));
+  const results = await Promise.all(others.map((set) => assemble(source, set || undefined)));
+  return others.flatMap((set, i) => {
+    const result = results[i];
+    return result && result.errors.length === 0 ? [{ set, words: result.words.join() }] : [];
+  });
+}
+
+/** Names the sets a source assembles in: usually one, but Reference CPUs 3 and 4 share most of their language. */
+const elsewhereNote = (sets: (keyof typeof ISA_NAMES)[]) =>
+  `This is ${sets.map((set) => ISA_NAMES[set]).join(" or ")} assembly: choose ${sets.length > 1 ? "one of those instruction sets" : "that instruction set"}.`;
 
 /**
  * A 16-bit ROM's program as reference-CPU assembly (ADR 0019): Assemble writes the words and keeps the source,
@@ -2305,9 +2325,9 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
   const [listing, setListing] = useState<string[] | null | "unavailable">(null);
   /**
    * Whether the words are what the kept source assembles to in the ROM's set: "other" when they are what it assembles
-   * to in the other set; "broken" when it does not assemble, "elsewhere" when it assembles only in the other set.
+   * to in `sets`; "broken" when it does not assemble, "elsewhere" when it assembles only in `sets`.
    */
-  const [check, setCheck] = useState<"ok" | "edited" | "broken" | "other" | "elsewhere">("ok");
+  const [check, setCheck] = useState<{ is: "ok" | "edited" | "broken" | "other" | "elsewhere"; sets: (keyof typeof ISA_NAMES)[] }>({ is: "ok", sets: [] });
   const id = useId();
   // Undo, redo or an import that changes the kept source shows that source, not what was typed before
   // (state adjusted while rendering, as React recommends over an effect).
@@ -2317,7 +2337,7 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
     setDraft(saved);
     setErrors([]);
   }
-  // Errors from assembling in the other set say nothing about this one (ADR 0045).
+  // Errors from assembling in another set say nothing about this one (ADR 0045).
   const [shownIsa, setShownIsa] = useState(isa);
   if (shownIsa !== isa) {
     setShownIsa(isa);
@@ -2331,20 +2351,12 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
     void (async () => {
       const result = await assemble(saved, isa);
       const matches = result.errors.length === 0 && result.words.join() === words.join();
-      // Only when it does not match: what the source is in the other set says why.
-      const other = saved === "" || matches ? null : await assemble(saved, otherIsa(isa));
+      // Only when it does not match: what the source is in the other sets says why.
+      const others = saved === "" || matches ? [] : await assembleElsewhere(saved, isa);
       if (!current) return;
-      setCheck(
-        saved === "" || matches
-          ? "ok"
-          : result.errors.length > 0
-            ? other?.errors.length === 0
-              ? "elsewhere"
-              : "broken"
-            : other?.errors.length === 0 && other.words.join() === words.join()
-              ? "other"
-              : "edited",
-      );
+      const broken = result.errors.length > 0;
+      const sets = (broken ? others : others.filter((o) => o.words === words.join())).map((o) => o.set);
+      setCheck({ is: saved === "" || matches ? "ok" : broken ? (sets.length > 0 ? "elsewhere" : "broken") : sets.length > 0 ? "other" : "edited", sets });
     })();
     return () => {
       current = false;
@@ -2356,13 +2368,13 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
     setStatus(null);
     const result = await assemble(draft, isa);
     const room = 2 ** address;
-    // A program in the other set says so, after its errors in this one (ADR 0045).
-    const elsewhere = result.errors.length > 0 && (await assemble(draft, otherIsa(isa))).errors.length === 0;
+    // A program in another set says so, after its errors in this one (ADR 0045).
+    const elsewhere = result.errors.length > 0 ? (await assembleElsewhere(draft, isa)).map((o) => o.set) : [];
     // The set changed while the worker answered: this result is for the old one.
     if (useEditor.getState().circuit.components.find((c) => c.id === part.id)?.props.isa !== isa) return;
     const problems =
       result.errors.length > 0
-        ? [...result.errors, ...(elsewhere ? [{ line: 0, message: `This is ${ISA_NAMES[otherIsa(isa) ?? ""]} assembly: choose that instruction set.` }] : [])]
+        ? [...result.errors, ...(elsewhere.length > 0 ? [{ line: 0, message: elsewhereNote(elsewhere) }] : [])]
         : result.words.length > room
           ? [{ line: 0, message: `${result.words.length} words do not fit in ${room} addresses: give the ROM more address bits.` }]
           : [];
@@ -2379,17 +2391,15 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
   };
   const note =
     (status?.words === (data ?? []).join() && status.source === saved && status.isa === isa && status.text) ||
-    (check === "edited"
+    (check.is === "edited"
       ? "The words no longer match this source: they were edited directly. Assemble to write them again."
-      : check === "other"
-        ? "These words were assembled for the other instruction set: Assemble to write them for this one."
-        : check === "elsewhere"
-          ? `This is ${ISA_NAMES[otherIsa(isa) ?? ""]} assembly: choose that instruction set.`
-          : check === "broken"
+      : check.is === "other"
+        ? `These words were assembled for ${check.sets.map((set) => ISA_NAMES[set]).join(" or ")}: Assemble to write them for this instruction set.`
+        : check.is === "elsewhere"
+          ? elsewhereNote(check.sets)
+          : check.is === "broken"
             ? "This source no longer assembles; the words are as they were. Fix it and Assemble."
-            : isa
-              ? "Reference CPU 3 assembly (docs/reference-cpu-3.md). Assemble writes the program and resets the circuit."
-              : "Reference-CPU assembly (docs/reference-cpu.md, docs/reference-cpu-2.md). Assemble writes the program and resets the circuit.");
+            : `${ISA_PAGES[isa ?? ""]}. Assemble writes the program and resets the circuit.`);
   const digits = Math.ceil(address / 4);
   const total = data?.length ?? 0;
   // ADR 0039: the word at the ROM's address now. Only that number is read from the engine's state, so a run redraws
@@ -2417,9 +2427,9 @@ function ProgramEditor({ part }: { part: CircuitComponent }) {
       </label>
       <span className="select">
         <select id={`${id}-isa`} className="input" value={isa ?? ""} onChange={(e) => useEditor.getState().setIsa(part.id, (e.target.value || null) as Isa | null)}>
-          {(Object.entries(ISA_NAMES) as [string, string][]).map(([value, name]) => (
+          {ISAS.map((value) => (
             <option key={value} value={value}>
-              {name}
+              {ISA_NAMES[value]}
             </option>
           ))}
         </select>
