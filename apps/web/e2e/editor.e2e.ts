@@ -1636,6 +1636,13 @@ test("a large RAM's inspector lists 256 words from any address (ADR 0049)", asyn
   await expect(from).toHaveValue("0x000");
   await expect(inspector).toContainText("Words 0x000 to 0x0FF of 512.");
   await expect(contents).toHaveText("Not simulated: the circuit has errors."); // a 16-bit address no longer fits
+  // Not for a screen, however large: its canvas shares the read.
+  await page.getByRole("button", { name: "Screen", exact: true }).click();
+  await click(page, at(30, 18));
+  await commit("Address bits", "9");
+  await expect(inspector).toContainText("Words 0x000 to 0x0FF of 512.");
+  await expect(inspector.getByLabel("Screen contents")).toBeVisible();
+  await expect(from).toHaveCount(0);
 });
 
 test("Reference CPU 2 draws its line one pixel at a time, calling one routine 32 times (ADR 0036)", async ({ page }) => {
