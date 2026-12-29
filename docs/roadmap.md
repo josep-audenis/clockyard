@@ -122,7 +122,10 @@ of NOT gates each Next delta moves the change one gate along and Step
 finishes the settle; on a select driving two buffers, one through a NOT,
 the bus reads `X` one way and `Z` the other for a delta, with no conflict
 reported. Increment 1 is built. Increment 2, Reference CPU 4, is designed
-in ADR 0049 (accepted).
+in ADR 0049 (accepted). Five steps: the specification, the assembler and the
+editor's third instruction set, the inspector's "From address" field, the
+circuit, and the multiplication example. Step 1 is done:
+`docs/reference-cpu-4.md`, marked as designed and not built.
 
 ## Phase 0 — Foundation ✅
 
