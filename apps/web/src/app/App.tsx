@@ -48,6 +48,7 @@ import { withContents } from "../editor/blueprints";
 import { BINDING, bindingName } from "../editor/buttons";
 import { deleteRefusal, liveDefinitions, liveWatches, mainCircuit, MAX_WATCHES, useEditor } from "../editor/store";
 import { assemble, check, connectEngine, control, disassemble, readMemory, setDeltas, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
+import { cut, cutDiagnostics, cutSorted } from "../simulation/paths";
 import type { AsmError, Diagnostic, Isa, Report } from "../simulation/protocol";
 import { WAVE_STRIDE } from "../simulation/protocol";
 import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "../storage/file";
@@ -1020,7 +1021,7 @@ function traceName(circuit: Circuit, loaded: Loaded, net: number, wire: string):
   const onNet = circuit.wires.filter((w) => loaded.wireNets[w.id] === net);
   const label = circuit.junctions.find((j) => j.name && onNet.some((w) => endOwner(w.from) === j.id || endOwner(w.to) === j.id));
   if (label?.name) return label.name;
-  const part = circuit.components.find((c) => c.id === loaded.netDrivers[net]);
+  const part = circuit.components.find((c) => c.id === cut("", loaded.netDrivers[net] ?? ""));
   if (!part) return wire;
   // A component's pins are keyed by their parts' IDs, which may be random: it is named by itself, as before ADR 0033.
   const port = part.kind === "custom" ? undefined : Object.entries(loaded.portNets[part.id] ?? {}).find(([, n]) => n === net)?.[0];
@@ -3137,6 +3138,7 @@ function StatusBar() {
   const deltas = useSim((s) => s.deltas);
   // A held settle (ADR 0048), once the engine has reported on the current document.
   const held = useSim((s) => (s.stale ? null : s.held));
+  const heldParts = held ? cutSorted("", held.parts).length : 0;
   const definitions = useEditor((s) => s.definitions);
   // The cycle counter and clock level, once the sheet has anything clocked, inside components too (ADR 0017).
   const clocked = hasClocked(components, definitions);
@@ -3166,7 +3168,7 @@ function StatusBar() {
         `Placing ${kindName({ kind: s.armed, definition: s.armedDefinition ?? undefined, props: { width: s.armedWidth } })}: click to place it, R turns it. Esc cancels.`,
   );
 
-  const diagnostics = [...(loaded?.diagnostics ?? []), ...runtime];
+  const diagnostics = cutDiagnostics("", [...(loaded?.diagnostics ?? []), ...runtime]);
   const errors = diagnostics.filter((d) => d.severity === "error");
   // A loop is reported once as an error; while its X remains, every later settle carries a warning instead (ADR 0035).
   const unsettled = diagnostics.find((d) => d.code === "unsettled");
@@ -3235,7 +3237,7 @@ function StatusBar() {
           : placing ||
             refusal ||
             (held &&
-              `Delta ${held.delta} is next, on ${held.parts.length} ${held.parts.length === 1 ? "part" : "parts"}. Next delta runs it; Step finishes the settle.`) ||
+              `Delta ${held.delta} is next, on ${heldParts} ${heldParts === 1 ? "part" : "parts"}. Next delta runs it; Step finishes the settle.`) ||
             why ||
           (first &&
         `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${first.code === "busConflict" ? conflictText(components, first) : (PLAIN[first.code] ?? first.message)}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||

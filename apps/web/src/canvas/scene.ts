@@ -26,6 +26,7 @@ import {
 import { heldCode, keyCode, keyStep, type Held } from "../editor/keyboard";
 import { buttonValues, keyHolds } from "../editor/buttons";
 import { armedProps, useEditor } from "../editor/store";
+import { cutDiagnostics, cutSorted } from "../simulation/paths";
 import type { Endpoint } from "../simulation/protocol";
 import { awaitingInputs, useSim, watchMemory } from "../simulation/sync";
 import {
@@ -338,16 +339,17 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     const { loaded, nets, unknown, stale, runtime, held } = useSim.getState();
     const { color, size } = theme;
     // The parts a held settle's next delta evaluates (ADR 0048), marked with a dashed outline; listed for the browser tests.
-    const next = new Set(stale ? [] : (held?.parts ?? []));
+    const next = new Set(stale || !held ? [] : cutSorted("", held.parts));
     host.dataset.next = [...next].join(" ");
     const c = cell();
     tagBoxes.clear();
     placeView();
 
+    const diagnostics = cutDiagnostics("", [...(loaded?.diagnostics ?? []), ...runtime]);
     const culprits = new Set(
       // Errors, the parts a loop left at X (its error gives way to a warning at the next settle, ADR 0035), and the
       // buffers of a bus in conflict (ADR 0044).
-      [...(loaded?.diagnostics ?? []), ...runtime]
+      diagnostics
         .filter((d) => d.severity === "error" || d.code === "unsettled" || d.code === "busConflict")
         .flatMap((d) => d.ids),
     );
@@ -456,7 +458,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
 
     // ADR 0015: a named junction is a tag beside its dot, on the first side (right, left, below, above)
     // that none of its wires goes towards (ADR 0039). Its outline is the net's tone, or caution while unmatched.
-    const unmatched = new Set((loaded?.diagnostics ?? []).filter((d) => d.code === "unmatchedLabel").flatMap((d) => d.ids));
+    const unmatched = new Set(diagnostics.filter((d) => d.code === "unmatchedLabel").flatMap((d) => d.ids));
     // The selected label's name: its partners on the sheet are outlined too. A display aid only; the engine joins them.
     const chosen = selection.length === 1 ? circuit.junctions.find((j) => j.id === selection[0])?.name : undefined;
     // ADR 0039: each tag's side from where its wires go, as the router reckons it, so routes keep clear of it.

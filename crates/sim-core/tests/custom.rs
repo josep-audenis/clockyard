@@ -137,13 +137,10 @@ fn definitions_nest_and_an_unconnected_instance_input_reads_zero() {
         "components": components, "connections": wires(&list), "definitions": [full_adder(), add2]
     })))
     .expect("valid");
-    // The low adder's carry-in pin is not wired inside add2: reads 0, and is reported as the top-level instance.
-    assert!(
-        warnings
-            .iter()
-            .all(|d| d.code == Code::UnconnectedInput && d.ids == vec!["x".to_string()])
-    );
-    assert!(!warnings.is_empty());
+    // The low adder's carry-in pin is not wired inside add2: reads 0, and is reported by its full path (ADR 0052).
+    let unwired: Vec<_> = warnings.iter().map(|d| (d.code, d.ids.clone())).collect();
+    let reader = |id: &str| (Code::UnconnectedInput, vec![id.to_string()]);
+    assert_eq!(unwired, [reader("x/lo/n2"), reader("x/lo/x2")]);
     for a in 0..4u32 {
         for b in 0..4u32 {
             sim.set_input("A0", a & 1).unwrap();
@@ -455,7 +452,7 @@ fn pins_that_drive_one_wire_are_outputs_joined() {
 }
 
 #[test]
-fn net_drivers_name_the_top_level_part_and_an_instance_for_a_gate_inside_it() {
+fn net_drivers_name_a_gate_inside_an_instance_by_its_path() {
     let mut components = vec![json!({ "id": "f", "kind": "custom", "definition": "fa" })];
     for (id, kind) in [
         ("fa", "switch"),
@@ -480,8 +477,53 @@ fn net_drivers_name_the_top_level_part_and_an_instance_for_a_gate_inside_it() {
     assert_eq!(drivers.len(), sim.nets().len());
     assert_eq!(drivers[0], None);
     assert_eq!(driver("f-wa"), Some("fa"));
-    assert_eq!(driver("f-ws"), Some("f"));
-    assert_eq!(driver("f-wo"), Some("f"));
+    assert_eq!(driver("f-ws"), Some("f/x2"));
+    assert_eq!(driver("f-wo"), Some("f/o"));
+}
+
+#[test]
+fn held_parts_and_a_loops_report_name_parts_two_levels_down_by_path() {
+    // g = NAND(en, h), h = AND(g, g): steady while en is 0, a loop that oscillates while it is 1.
+    let osc = json!({
+        "id": "osc",
+        "components": [
+            { "id": "en", "kind": "switch" }, { "id": "g", "kind": "nand" }, { "id": "h", "kind": "and" },
+            { "id": "y", "kind": "led" }
+        ],
+        "connections": wires(&[
+            ("1", "en.out", "g.a"), ("2", "g.out", "h.a"), ("3", "g.out", "h.b"), ("4", "h.out", "g.b"),
+            ("5", "h.out", "y.in"),
+        ]),
+        "inputs": [{ "name": "en", "component": "en" }],
+        "outputs": [{ "name": "y", "component": "y" }]
+    });
+    let outer = json!({
+        "id": "outer",
+        "components": [{ "id": "en", "kind": "switch" }, { "id": "o", "kind": "custom", "definition": "osc" }],
+        "connections": wires(&[("1", "en.out", "o.en")]),
+        "inputs": [{ "name": "en", "component": "en" }],
+        "outputs": []
+    });
+    let mut sim = Simulator::load(&description(json!({
+        "components": [{ "id": "s", "kind": "switch" }, { "id": "x", "kind": "custom", "definition": "outer" }],
+        "connections": wires(&[("1", "s.out", "x.en")]),
+        "definitions": [osc, outer]
+    })))
+    .expect("valid")
+    .0;
+    sim.hold_inputs(&[("s", 1)]).unwrap();
+    let mut held = vec![sim.held().unwrap().parts];
+    for _ in 0..2 {
+        assert_eq!(sim.step_delta(), vec![]);
+        held.push(sim.held().unwrap().parts);
+    }
+    assert_eq!(held, [["s"], ["x/o/g"], ["x/o/h"]]);
+    let unstable = sim.finish();
+    assert_eq!(unstable[0].code, Code::Unstable);
+    assert_eq!(unstable[0].ids, ["x/o/h"]); // what the last delta changed
+    let unsettled = sim.tick(1);
+    assert_eq!(unsettled[0].code, Code::Unsettled);
+    assert_eq!(unsettled[0].ids, ["x/o/h"]);
 }
 
 #[test]
@@ -507,8 +549,7 @@ fn an_instance_reports_its_output_pins_as_ports() {
 }
 
 #[test]
-fn an_output_pin_no_wire_reaches_and_nested_instances_are_not_reported_and_a_kept_load_reports_too()
-{
+fn a_pin_no_wire_reaches_is_not_reported_nested_pins_are_and_a_kept_load_reports_too() {
     // `half` passes A to Y; its pin Z is wired neither inside nor out. `outer` holds a `half` of its own.
     let half = json!({
         "id": "half",
@@ -535,7 +576,15 @@ fn an_output_pin_no_wire_reaches_and_nested_instances_are_not_reported_and_a_kep
     let sim = Simulator::load(&circuit).expect("valid").0;
     assert_eq!(sim.port_nets()["x"].keys().collect::<Vec<_>>(), ["Y"]);
     assert_eq!(sim.port_nets()["o"].keys().collect::<Vec<_>>(), ["Q"]);
-    assert!(!sim.port_nets().contains_key("o/inner"));
+    // Two levels down, by path: the inner instance's output, and each pin by its own port on the net of its wire.
+    let net = |id: &str, port: &str| sim.port_nets()[id][port];
+    assert_eq!(sim.port_nets()["o/inner"].keys().collect::<Vec<_>>(), ["Y"]);
+    assert_eq!(net("o/inner", "Y"), sim.wire_nets()["o/o2"]);
+    assert_eq!(net("o/inner/a", "out"), sim.wire_nets()["o/o1"]);
+    assert_eq!(net("o/inner/y", "in"), sim.wire_nets()["o/inner/i1"]);
+    assert_eq!(net("o/p", "out"), sim.wire_nets()["o/o1"]);
+    assert_eq!(net("o/q", "in"), sim.wire_nets()["o/o2"]);
+    assert!(!sim.port_nets().contains_key("x/z"), "no wire reaches Z");
     let kept = Simulator::load_keeping(&circuit, &sim).expect("valid").0;
-    assert_eq!(kept.port_nets()["x"], sim.port_nets()["x"]);
+    assert_eq!(kept.port_nets(), sim.port_nets());
 }

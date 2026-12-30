@@ -754,7 +754,7 @@ fn bench(program: &[u16]) -> Simulator {
 /// included: a buffer's `out` port is its bus's net, not the buffer's own. As on the sheet, each decoder enables
 /// one buffer and each bus carries the register its field names.
 fn read_bench(sim: &Simulator) -> State {
-    // Inside an instance a net's driver is named by the instance alone, so nets are found by their ports.
+    // Nets are found by their ports.
     let buses = sim.bus_drivers();
     let unknown: Vec<_> = sim
         .port_nets()

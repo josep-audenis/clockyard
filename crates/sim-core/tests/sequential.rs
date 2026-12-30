@@ -254,9 +254,9 @@ fn two_instances_of_a_definition_with_a_flip_flop_keep_separate_state() {
     sim.set_input("s2", 1).unwrap();
     sim.step_cycle();
     assert_eq!([value(&sim, "lx", "in"), value(&sim, "ly", "in")], [0, 1]);
-    // A flip-flop inside an instance is driven by, and reported as, the instance.
+    // A flip-flop inside an instance is reported by its path (ADR 0052).
     let net = sim.port_nets()["lx"]["in"] as usize;
-    assert_eq!(sim.net_drivers()[net], Some("x"));
+    assert_eq!(sim.net_drivers()[net], Some("x/f"));
 }
 
 #[test]

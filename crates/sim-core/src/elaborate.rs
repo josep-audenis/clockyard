@@ -34,7 +34,7 @@ fn too_many_words(id: &str) -> Diagnostic {
 /// wires and instance expansions all count, so no small file can expand into a huge one.
 pub const MAX_PARTS: usize = 200_000;
 
-/// The top-level ID an elaborated ID belongs to: an ID inside an instance is reported as that instance.
+/// The top-level ID an elaborated ID belongs to: an error that refuses a load names an ID inside an instance as it.
 pub fn top(id: &str) -> &str {
     id.split('/').next().unwrap_or(id)
 }

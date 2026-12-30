@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { Engine, initSync } from "../generated/sim-wasm/sim_wasm.js";
-import { project } from "../editor/document";
+import { project, type Circuit } from "../editor/document";
 import { parseDocument } from "./file";
 
 initSync({ module: readFileSync(new URL("../generated/sim-wasm/sim_wasm_bg.wasm", import.meta.url)) });
@@ -21,8 +21,19 @@ function wiring(name: string) {
     portNets: Record<string, Record<string, number>>;
     diagnostics: { code: string }[];
   };
+  // Since ADR 0052 the engine also lists the instances and pins inside an instance; the fixture is from before, without.
+  const later = new Set<string>();
+  const inside = (sheet: Circuit, prefix: string) => {
+    for (const c of sheet.components) {
+      if (prefix && ["custom", "switch", "led"].includes(c.kind)) later.add(`${prefix}${c.id}`);
+      const definition = definitions.find((d) => d.id === c.definition);
+      if (definition) inside(definition.circuit, `${prefix}${c.id}/`);
+    }
+  };
+  inside(circuit, "");
   const nets = new Map<number, string[]>();
   for (const [part, ports] of Object.entries(loaded.portNets)) {
+    if (later.has(part)) continue;
     for (const [port, net] of Object.entries(ports)) nets.set(net, [...(nets.get(net) ?? []), `${part}.${port}`]);
   }
   const groups = [...nets.values()].map((g) => g.sort()).sort((a, b) => (a[0] ?? "").localeCompare(b[0] ?? ""));

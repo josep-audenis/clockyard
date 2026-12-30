@@ -279,14 +279,14 @@ type Result =
   | { type: "ready" }
   | { type: "loaded"; netCount: number; wireNets: Record<string, number>;
       wireWidths: Record<string, number>; // per wire: undriven nets all share net 0
-      portNets: Record<string, Record<string, number>>; // part → port → net; an instance's output pins by name (ADR 0033)
-      netDrivers: (string | null)[];      // net → top-level part driving it, null for net 0
-      busDrivers: Record<number, string[]>; // bus net → top-level parts owning its buffers (ADRs 0035, 0040)
+      portNets: Record<string, Record<string, number>>; // part → port → net, by full path (ADR 0052); an instance's output pins by name (ADR 0033)
+      netDrivers: (string | null)[];      // net → part driving it, by full path, null for net 0
+      busDrivers: Record<number, string[]>; // bus net → parts owning its buffers, by full path (ADRs 0035, 0040)
       diagnostics: Diagnostic[] }
   | { type: "state"; nets: Uint32Array; unknown: Uint32Array; diagnostics: Diagnostic[]; // nets each cut to its width;
       time: number; running: boolean;    // unknown bits beside them, empty while none (ADR 0035); ticks; whether a run is under way
       stopped?: Stopped; deltas?: true;  // why a run ended by itself (ADR 0021); delta stepping on (ADR 0048)
-      held?: { delta: number; parts: string[] } } // a held settle's next delta and the top-level parts it evaluates (ADR 0048)
+      held?: { delta: number; parts: string[] } } // a held settle's next delta and the parts it evaluates, by full path (ADR 0048)
   | { type: "memory"; component: string; start: number; words: Uint32Array; unknown: Uint32Array } // from address start, as asked; empty when not a memory; unknown bits, empty while none
   | { type: "assembled"; request: number; words: number[]; errors: { line: number; message: string }[]; second: number } // second: words only Reference CPU 2 runs (ADR 0036)
   | { type: "disassembled"; request: number; lines: string[] }

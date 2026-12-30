@@ -985,7 +985,7 @@ fn a_bus_names_the_parts_that_own_its_buffers_and_not_a_component_it_passes_thro
     );
     let drivers = sim.bus_drivers();
     assert_eq!(drivers.keys().copied().collect::<Vec<_>>(), vec![bus]);
-    assert_eq!(drivers[&bus], vec!["t1", "u"]);
+    assert_eq!(drivers[&bus], vec!["t1", "u/t"]);
     // The bus still reaches its reader through p.
     sim.set_inputs(&[("s1", 1), ("e1", 1)]).unwrap();
     assert_eq!(bits(&sim, "l", "in"), (1, 0));
@@ -1192,7 +1192,7 @@ fn three_buffers_are_listed_and_only_those_contradicted_are_named() {
 }
 
 #[test]
-fn two_buffers_inside_one_instance_are_named_by_it_with_their_paths() {
+fn two_buffers_inside_one_instance_are_named_by_their_paths() {
     let pair = json!({
         "id": "pair",
         "components": [
@@ -1225,7 +1225,7 @@ fn two_buffers_inside_one_instance_are_named_by_it_with_their_paths() {
                 .to_string()
         )]
     );
-    assert_eq!(report[0].ids, ["u1"]);
+    assert_eq!(report[0].ids, ["u1/ta", "u1/tb"]);
 }
 
 #[test]

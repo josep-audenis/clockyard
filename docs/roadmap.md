@@ -158,7 +158,9 @@ the project file and assembled by `crates/asm`; and a first computer, a
 small example that uses both. Increment 1, seeing inside a running chip,
 is designed in ADR 0052 (accepted). Four steps: the engine's reports by
 full path, the view to look at, what works inside it, and the
-measurements. Next: step 1.
+measurements. Step 1 is done: the engine names parts inside chips by full
+path, and the editor cuts the names to the sheet it shows, which looks as
+before. Next: step 2.
 
 ## Phase 0 — Foundation ✅
 

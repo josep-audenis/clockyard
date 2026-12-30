@@ -643,6 +643,24 @@ test("with Deltas on, each Next delta moves a switch change one gate along a cha
   await expect(page.getByRole("dialog", { name: "Shortcuts and gestures" })).toContainText("Next delta, while Deltas is on");
 });
 
+test("with Deltas on, a delta inside a chip counts and outlines the chip once, however many of its parts it runs (ADR 0052)", async ({ page }) => {
+  await page.goto("/simulator/");
+  await page.locator('[data-testid="import-file"]').setInputFiles(example("4-bit-adder"));
+  await expect(status(page)).toContainText("Settled");
+  await page.getByRole("button", { name: "Deltas", exact: true }).click();
+  await expect(status(page)).toContainText("Delta stepping");
+  const at = await grid(page);
+  const document = JSON.parse(readFileSync(example("4-bit-adder"), "utf8")) as CircuitDocument;
+  const a0 = document.circuit.components.find((c) => c.props.label === "A0");
+  if (!a0) throw new Error("no switch A0");
+  await click(page, at(a0.position.x + 1, a0.position.y + 1));
+  await expect(status(page)).toContainText("Delta 1 is next, on 1 part.");
+  // A0 reaches an XOR and an AND of the first full adder: two gates, one chip on this sheet.
+  await page.getByRole("button", { name: "Next delta" }).click();
+  await expect(status(page)).toContainText("Delta 2 is next, on 1 part.");
+  expect((await nextParts(page).getAttribute("data-next"))?.split(" ")).toHaveLength(1);
+});
+
 test("with Deltas on, a select moving a bus between sources shows it at X or Z for a delta, and no conflict is reported (ADR 0048)", async ({ page }) => {
   await importParts(
     page,

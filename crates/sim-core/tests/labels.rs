@@ -197,10 +197,10 @@ fn an_unmatched_label_in_a_definition_warns_once_per_instance() {
     assert_eq!(
         unmatched,
         [
-            (Code::UnmatchedLabel, vec!["i1"]),
-            (Code::UnmatchedLabel, vec!["i1"]),
-            (Code::UnmatchedLabel, vec!["i2"]),
-            (Code::UnmatchedLabel, vec!["i2"]),
+            (Code::UnmatchedLabel, vec!["i1/jx"]),
+            (Code::UnmatchedLabel, vec!["i1/jy"]),
+            (Code::UnmatchedLabel, vec!["i2/jx"]),
+            (Code::UnmatchedLabel, vec!["i2/jy"]),
         ]
     );
 }

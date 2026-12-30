@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { placementStacks, portAt, simplify, stacksJunction } from "../canvas/geometry";
 import { layoutOf, setDefinitionLayouts } from "../canvas/layout";
 import { forgetRoutes } from "../canvas/routing";
+import { cut } from "../simulation/paths";
 import type { Endpoint, Isa } from "../simulation/protocol";
 import {
   contains,
@@ -236,7 +237,7 @@ export type NetView = {
   wireNets: Record<string, number>;
   wireWidths: Record<string, number>;
   netDrivers: (string | null)[];
-  /** Each net several tri-state buffers share → the top-level parts that own its buffers (ADRs 0035, 0040). */
+  /** Each net several tri-state buffers share → the parts that own its buffers, by full path (ADRs 0035, 0040, 0052). */
   busDrivers?: Record<number, string[]>;
 };
 
@@ -247,7 +248,8 @@ export type NetView = {
  * through its pins is not one.
  */
 function splitsBus(inside: Set<string>, nets: NetView): boolean {
-  return Object.values(nets.busDrivers ?? {}).some((parts) => parts.some((p) => inside.has(p)) && parts.some((p) => !inside.has(p)));
+  const within = (path: string) => inside.has(cut("", path) ?? "");
+  return Object.values(nets.busDrivers ?? {}).some((parts) => parts.some(within) && !parts.every(within));
 }
 /** The engine's state for Make component: `nets` is null when the circuit did not load (it has errors). */
 export type EngineView = { stale: boolean; nets: NetView | null };
@@ -293,7 +295,7 @@ function crossingPins(circuit: Circuit, inside: Set<string>, crossing: Wire[], n
   for (const w of crossing) {
     const net = nets.wireNets[w.id] ?? 0;
     if (net === 0) continue;
-    const driver = nets.netDrivers[net] ?? null;
+    const driver = cut("", nets.netDrivers[net] ?? "");
     const a = within(w.from) ? w.from : w.to;
     const part = isJunction(a) ? undefined : parts.get(a.component);
     const passes = !isJunction(a) && part !== undefined && !inside.has(driver ?? "") && a.port in layoutOf(part).outputs;

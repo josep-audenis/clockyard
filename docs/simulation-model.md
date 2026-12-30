@@ -59,11 +59,24 @@ reader) unless each driver may share a wire (see Several drivers), and inputs jo
 whatever the flattened net would show. After flattening, a net with no output
 that reaches a pin is a pin left unconnected: its readers read 0 and warn. So
 a pin passed straight through an instance and left unconnected reads 0 on the
-far side. Diagnostics
-name the top-level part an inner ID belongs to. Unknown or recursive
-definitions, bad pins (checked where a definition is used) and more than
-200,000 expanded items (parts, junctions, wires and instances) are errors, as
-are IDs containing `/` (`invalidId`) and instances sharing an ID.
+far side.
+
+**Names in reports** (ADR 0052). Once a circuit is loaded, everything the
+engine reports names a part or wire by its full path, the prefixed ID above
+(`cpu/alu/sum`): each net's driver, each bus's drivers, the parts a held
+delta evaluates, and diagnostics. Every instance also reports the nets of its
+output pins, by pin name, and every pin inside an instance the net of its
+own port: `out` for an input pin, `in` for an output pin, as on the
+definition's own sheet. A pin no wire reaches reports nothing. The editor
+cuts a path to what the sheet it shows calls the part: the part itself, the
+instance on that sheet that holds it, or nothing if it is elsewhere. Only an
+error that refuses a load names the top-level part an inner ID belongs to,
+since there is no circuit to look into.
+
+Unknown or recursive definitions, bad pins (checked where a definition is
+used) and more than 200,000 expanded items (parts, junctions, wires and
+instances) are errors, as are IDs containing `/` (`invalidId`) and instances
+sharing an ID.
 
 ## Nets
 
@@ -90,7 +103,7 @@ instances or across a component's boundary (pins are the only way in). Names
 match exactly, case included. Labels are joined in both places nets are
 built: each level's check before flattening, and the flat circuit. A name no
 other junction on its sheet carries warns `unmatchedLabel`, naming that
-junction (or, inside a definition, the top-level instance).
+junction by its path.
 
 ## Compiled netlist
 
@@ -371,12 +384,11 @@ then run one delta at a time.
   stepped.
 - **While held,** every net holds its value after the last delta run, and
   so do flip-flops, memories and the screen. The engine names the next
-  delta's number and the parts it evaluates, each once, by top-level ID: a
-  part inside an instance as the instance, and a bus as every buffer on it
-  (as an `unstable` report names them). No conflict is reported until the
-  settle ends, so a bus that floats or clashes for one delta while its
-  enables change (A bus in conflict) shows `Z` or `X` and is never
-  reported. Waveforms record nothing until the end (below).
+  delta's number and the parts it evaluates, each once, by full path, and
+  a bus as every buffer on it (as an `unstable` report names them). No
+  conflict is reported until the settle ends, so a bus that floats or
+  clashes for one delta while its enables change (A bus in conflict)
+  shows `Z` or `X` and is never reported. Waveforms record nothing until the end (below).
 - **Equivalence.** A settle run one delta at a time ends in exactly the
   state, records and report of the same settle run whole. A delta reads
   only the nets, the state and its dirty list, and nothing else changes
@@ -559,10 +571,8 @@ drives a known `0` there and another a known `1`.
 
 Each bus in conflict gives one warning, `busConflict`. It stops nothing,
 and the bus still reads `X`. Its IDs are the buffers in conflict (those
-with a known bit another contradicts); a buffer inside an instance is
-named by the instance on the open sheet, as in every runtime diagnostic.
-Its message names each of them as the open sheet shows it, a top-level
-ID or an instance and the path inside it, with the value
+with a known bit another contradicts), by full path as in every report.
+Its message names each of them the same way, with the value
 it drives written as the readout writes one (hex, `X` for a digit with an
 unknown bit): "tri-state buffers tb1 (0x12) and tb2 (0x34) drive one bus
 at once; it reads X where they differ". Three or more are listed the
