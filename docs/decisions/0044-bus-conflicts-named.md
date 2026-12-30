@@ -1,6 +1,7 @@
 # 0044. Bus conflicts named
 
-- Status: Accepted
+- Status: Accepted; in a chip's live view buffers are named as its sheet
+  names them (ADR 0052)
 - Date: 2026-11-27
 - Depends on: ADR 0043 (the Phase 8 plan, increment 1); ADRs 0030,
   0032, 0035; amends ADR 0043 item 2.1

@@ -1,7 +1,7 @@
 import init, { assemble, check, disassemble, Engine } from "../generated/sim-wasm/sim_wasm.js";
 import type { Command, Diagnostic, Held, Result, Stopped } from "../simulation/protocol";
 import { mergeChunks } from "../simulation/conflicts";
-import { notePresses } from "../simulation/presses";
+import { isButton, notePresses } from "../simulation/presses";
 
 const reply = (result: Result, transfer: Transferable[] = []) => postMessage(result, { transfer });
 
@@ -46,10 +46,10 @@ const watch = () => {
 };
 
 /**
- * ADR 0038: the push buttons of the circuit loaded now, and the tick each one held went to 1. A release at that same
+ * ADR 0038: the push buttons of the circuit loaded now, in chips too, by path, and the tick each one held went to 1. A release at that same
  * tick while a run is going is reported: no tick, so no clock edge, fell while it was held.
  */
-let buttons = new Set<string>();
+let buttons: { has(path: string): boolean } = new Set<string>();
 const pressedAt = new Map<string, number>();
 
 /** The last settle's runtime diagnostics, sent again by run and pause so they do not clear an unstable report. */
@@ -162,7 +162,8 @@ onmessage = async (event: MessageEvent<Command>) => {
         // A run keeps running: from time 0 after an open, from the kept time after an edit (ADRs 0017, 0033).
         hasCircuit = false;
         watchedNets = [];
-        buttons = new Set(command.circuit.components.filter((c) => c.kind === "button").map((c) => c.id));
+        const { circuit } = command;
+        buttons = { has: (path) => isButton(circuit, path) };
         // An edit's load keeps the press ticks of buttons still there, so a reload that sends a held 1 again starts nothing.
         for (const id of pressedAt.keys()) if (!command.keep || !buttons.has(id)) pressedAt.delete(id);
         const { runtime, ...loaded } = JSON.parse(engine.load(JSON.stringify(command.circuit), command.keep ?? false));

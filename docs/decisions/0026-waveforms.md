@@ -1,6 +1,7 @@
 # 0026. Waveforms: watched wires recorded by the engine
 
-- Status: Accepted
+- Status: Accepted; wires inside an instance can be watched from its live
+  view (ADR 0052)
 - Date: 2026-11-15
 - Depends on: ADR 0020 (Phase 5 plan, increment 6); ADR 0005 (the worker);
   ADR 0017 (clocks, ticks and runs); ADR 0021 (memories read once a frame)
