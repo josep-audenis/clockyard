@@ -94,7 +94,7 @@ Playwright: challenge 18's starter fails and its solution passes through
 the Check button, and challenge 17's file with a read decoder that enables
 two buffers fails with `0xXX` on `q`.
 
-**Phase 9 — in progress** (ADR 0047): a 16-bit computer, and stepping one
+**Phase 9 — ✅ done** (ADR 0047): a 16-bit computer, and stepping one
 delta. Three increments, each with its own ADR: stepping one delta (the
 brief's single simulation event step), its rule in
 `docs/simulation-model.md` first and held to a whole settle by a property
@@ -146,7 +146,9 @@ parts, with `LDH`'s byte beside add and subtract. Step 2 is done:
 `challenges/benches/cpu4`, Reference CPU 4 cut from its sheet and held to
 the model on the bench. Step 3 is done: challenge 20 asks for a program
 that writes a Collatz sequence from `0x0100` up, and a report names a
-16-bit memory word by its address in hex.
+16-bit memory word by its address in hex. Step 4 is done, and with it
+increment 3 and Phase 9: the about page and the README count twenty
+challenges and list Phase 9 as done.
 
 ## Phase 0 — Foundation ✅
 
@@ -978,12 +980,16 @@ model after every cycle, and the `multiply` example. Increment 3,
 challenges 17 and 18 (ADR 0046), is built: a register file on one bus,
 checked with its mismatch's width, and a program for Reference CPU 3 that
 writes Fibonacci terms through a pointer, on a `cpu3` bench. Phase 8 is
-done. Phase 9, a 16-bit computer and stepping one delta, is planned in
-ADR 0047 (accepted). Increment 1, stepping one delta (ADR 0048), is
+done. Phase 9, a 16-bit computer and stepping one delta (ADR 0047), is
+done too. Increment 1, stepping one delta (ADR 0048), is
 built: Deltas and Next delta settle an input change or the next tick one
 delta at a time, with the next delta's parts outlined. Increment 2,
 Reference CPU 4 (ADR 0049), is built: a 16-bit CPU with 65,536 words of
 RAM, held to a model after every cycle, and the `multiply-16` example.
+Increment 3, challenges 19 and 20 (ADR 0050), is built: a 16-bit ALU from
+8-bit parts, and a program for Reference CPU 4 that writes a Collatz
+sequence from `0x0100` up, on a `cpu4` bench. What follows Phase 9 is not
+decided.
 
 Rough edges still open, each by design (ADR 0040):
 

@@ -43,7 +43,7 @@ writes them, and `pnpm verify` fails if they are out of date.
   program (`words`, beside the `source` they were assembled from by hand)
   run on a fresh bench, and steps that set bench switches, run `cycles`
   clock cycles `until` an LED lights, then `expect` LEDs and `memory`
-  bytes. `scripts/cpu-runs.mjs` holds the programs and the model the
+  words. `scripts/cpu-runs.mjs` holds the programs and the model the
   expected values come from.
 
 `crates/sim-core/tests/challenges.rs` checks that every solution passes and

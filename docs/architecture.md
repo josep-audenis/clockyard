@@ -162,12 +162,12 @@ Rules:
   inputs and expected outputs. `sim_core::check` runs it on a bench of its
   own (switches on the input pins, LEDs on the outputs) in a fresh
   simulator; `sim-wasm`'s `check` takes and returns JSON. Challenges 10 to
-  12 (ADR 0034) name a bench instead, a circuit file in
+  12, 16, 18 and 20 (ADR 0034) name a bench instead, a circuit file in
   `challenges/benches/` with one empty slot, and have `runs` in place of
   steps: `sim_core::check::check_on` puts the user's definition in the slot,
   loads a run's program, if it gives one, into the bench's ROM, clocks it,
   and compares
-  LEDs and memory bytes. Definitions with IDs starting `bench-` always come
+  LEDs and memory words. Definitions with IDs starting `bench-` always come
   from the bench, never from the document. `sim-wasm`'s `check` takes the
   bench as an optional third argument. The editor bundles
   the challenges and starters (`storage/challenges.ts`); starting one loads
