@@ -834,7 +834,7 @@ fn bench(program: &[u16]) -> Simulator {
 /// bench's LEDs on its outputs, and the memories and device registers on the bench sheet. Every port reads known, each
 /// decoder enables one line, and each bus carries the register its field of IR names.
 fn read_bench(sim: &Simulator) -> State {
-    // Inside an instance a net's driver is named by the instance alone, so nets are found by their ports.
+    // Nets are found by their ports.
     let unknown: Vec<_> = sim
         .port_nets()
         .iter()

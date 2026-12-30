@@ -91,8 +91,9 @@ on `cpu-10k`. Looking up single paths needs no copy.
      IDs stay in the order first seen. Sorting before the cut would
      differ, since `cpu-2/a` sorts before `cpu/a`, but `cpu` before
      `cpu-2`.
-   - A diagnostic's message names parts too. The editor cuts those names
-     the same way.
+   - A diagnostic's message names parts too, by full path already. In a
+     view the editor cuts those names the same way; on the simulated
+     sheet they read as now.
    - The editor looks a part up by its path when it needs it, rather than
      copying the tables on opening.
    - The rule is written in `docs/simulation-model.md` first.

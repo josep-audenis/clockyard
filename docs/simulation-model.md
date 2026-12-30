@@ -73,10 +73,10 @@ instance on that sheet that holds it, or nothing if it is elsewhere. Only an
 error that refuses a load names the top-level part an inner ID belongs to,
 since there is no circuit to look into.
 
-Unknown or recursive
-definitions, bad pins (checked where a definition is used) and more than
-200,000 expanded items (parts, junctions, wires and instances) are errors, as
-are IDs containing `/` (`invalidId`) and instances sharing an ID.
+Unknown or recursive definitions, bad pins (checked where a definition is
+used) and more than 200,000 expanded items (parts, junctions, wires and
+instances) are errors, as are IDs containing `/` (`invalidId`) and instances
+sharing an ID.
 
 ## Nets
 
@@ -385,10 +385,10 @@ then run one delta at a time.
 - **While held,** every net holds its value after the last delta run, and
   so do flip-flops, memories and the screen. The engine names the next
   delta's number and the parts it evaluates, each once, by full path, and
-  a bus as every buffer on it (as an `unstable` report names them). No conflict is reported until the
-  settle ends, so a bus that floats or clashes for one delta while its
-  enables change (A bus in conflict) shows `Z` or `X` and is never
-  reported. Waveforms record nothing until the end (below).
+  a bus as every buffer on it (as an `unstable` report names them). No
+  conflict is reported until the settle ends, so a bus that floats or
+  clashes for one delta while its enables change (A bus in conflict)
+  shows `Z` or `X` and is never reported. Waveforms record nothing until the end (below).
 - **Equivalence.** A settle run one delta at a time ends in exactly the
   state, records and report of the same settle run whole. A delta reads
   only the nets, the state and its dirty list, and nothing else changes

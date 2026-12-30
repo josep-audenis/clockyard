@@ -1263,16 +1263,9 @@ impl Simulator {
     /// The held settle's next delta and the parts it evaluates, if one is held (ADR 0048).
     pub fn held(&self) -> Option<Holding> {
         let held = self.held.as_ref()?;
-        let mut parts: Vec<String> = self
-            .parts_of(&held.dirty)
-            .iter()
-            .map(|id| id.to_string())
-            .collect();
-        parts.sort_unstable();
-        parts.dedup();
         Some(Holding {
             delta: held.deltas + 1,
-            parts,
+            parts: self.parts_of(&held.dirty),
         })
     }
 
@@ -1918,7 +1911,7 @@ impl Simulator {
     }
 
     /// A settle's report (ADR 0044 item 3): its error alone, else its warning that a loop's `X` remains, then each
-    /// bus in conflict, in resolver order. Not lifted.
+    /// bus in conflict, in resolver order.
     fn report(&self, settled: Option<Diagnostic>) -> Vec<Diagnostic> {
         if settled.as_ref().is_some_and(Diagnostic::is_error) {
             return settled.into_iter().collect();

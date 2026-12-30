@@ -138,12 +138,9 @@ fn definitions_nest_and_an_unconnected_instance_input_reads_zero() {
     })))
     .expect("valid");
     // The low adder's carry-in pin is not wired inside add2: reads 0, and is reported by its full path (ADR 0052).
-    assert!(
-        warnings.iter().all(
-            |d| d.code == Code::UnconnectedInput && d.ids.iter().all(|id| id.starts_with("x/"))
-        )
-    );
-    assert!(!warnings.is_empty());
+    let unwired: Vec<_> = warnings.iter().map(|d| (d.code, d.ids.clone())).collect();
+    let reader = |id: &str| (Code::UnconnectedInput, vec![id.to_string()]);
+    assert_eq!(unwired, [reader("x/lo/n2"), reader("x/lo/x2")]);
     for a in 0..4u32 {
         for b in 0..4u32 {
             sim.set_input("A0", a & 1).unwrap();
@@ -482,6 +479,51 @@ fn net_drivers_name_a_gate_inside_an_instance_by_its_path() {
     assert_eq!(driver("f-wa"), Some("fa"));
     assert_eq!(driver("f-ws"), Some("f/x2"));
     assert_eq!(driver("f-wo"), Some("f/o"));
+}
+
+#[test]
+fn held_parts_and_a_loops_report_name_parts_two_levels_down_by_path() {
+    // g = NAND(en, h), h = AND(g, g): steady while en is 0, a loop that oscillates while it is 1.
+    let osc = json!({
+        "id": "osc",
+        "components": [
+            { "id": "en", "kind": "switch" }, { "id": "g", "kind": "nand" }, { "id": "h", "kind": "and" },
+            { "id": "y", "kind": "led" }
+        ],
+        "connections": wires(&[
+            ("1", "en.out", "g.a"), ("2", "g.out", "h.a"), ("3", "g.out", "h.b"), ("4", "h.out", "g.b"),
+            ("5", "h.out", "y.in"),
+        ]),
+        "inputs": [{ "name": "en", "component": "en" }],
+        "outputs": [{ "name": "y", "component": "y" }]
+    });
+    let outer = json!({
+        "id": "outer",
+        "components": [{ "id": "en", "kind": "switch" }, { "id": "o", "kind": "custom", "definition": "osc" }],
+        "connections": wires(&[("1", "en.out", "o.en")]),
+        "inputs": [{ "name": "en", "component": "en" }],
+        "outputs": []
+    });
+    let mut sim = Simulator::load(&description(json!({
+        "components": [{ "id": "s", "kind": "switch" }, { "id": "x", "kind": "custom", "definition": "outer" }],
+        "connections": wires(&[("1", "s.out", "x.en")]),
+        "definitions": [osc, outer]
+    })))
+    .expect("valid")
+    .0;
+    sim.hold_inputs(&[("s", 1)]).unwrap();
+    let mut held = vec![sim.held().unwrap().parts];
+    for _ in 0..2 {
+        assert_eq!(sim.step_delta(), vec![]);
+        held.push(sim.held().unwrap().parts);
+    }
+    assert_eq!(held, [["s"], ["x/o/g"], ["x/o/h"]]);
+    let unstable = sim.finish();
+    assert_eq!(unstable[0].code, Code::Unstable);
+    assert_eq!(unstable[0].ids, ["x/o/h"]); // what the last delta changed
+    let unsettled = sim.tick(1);
+    assert_eq!(unsettled[0].code, Code::Unsettled);
+    assert_eq!(unsettled[0].ids, ["x/o/h"]);
 }
 
 #[test]

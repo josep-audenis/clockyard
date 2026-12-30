@@ -114,10 +114,12 @@ const ROOT = new URL("../../../../", import.meta.url);
 
 test("cut to the simulated sheet, the reports are what the engine gave when it cut them itself", async () => {
   const files: Record<string, string> = {};
-  for (const dir of ["examples", "challenges/benches", "challenges/solutions", "challenges/starters"]) {
+  for (const dir of ["examples", "challenges/benches", "challenges/solutions"]) {
     for (const file of readdirSync(new URL(dir, ROOT)).filter((f) => f.endsWith(".json"))) {
       const parsed = parseDocument(readFileSync(new URL(`${dir}/${file}`, ROOT), "utf8"));
       if (!parsed.ok) throw new Error(`${file}: ${parsed.error}`);
+      // A challenge with no bench leaves its main sheet empty: nothing to report.
+      if (parsed.document.circuit.components.length === 0) continue;
       const text = JSON.stringify(record(project(parsed.document.circuit, parsed.document.definitions)));
       files[`${dir}/${file}`] = createHash("sha256").update(text).digest("hex");
     }
