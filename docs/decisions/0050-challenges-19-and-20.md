@@ -61,12 +61,16 @@ What exists to build on:
      byte's carry feeds the high byte, `Z` needs both bytes, and `LDH`
      mixes a byte of each operand.
    - **The text** says that Reference CPU 4 builds its adder this way, and
-     that it makes `LDH`'s value beside its ALU, not in it.
+     that it makes `LDH`'s value beside its ALU, not in it. It also says
+     that `C` is not checked while `high` is 1, and that `sub` and `high`
+     are never 1 together.
    - **The steps:**
      - carries and borrows across bit 8 and out of bit 15, and sums that
        have neither;
      - `Y` as each single bit in turn, so `Z` must read all sixteen;
-     - `Y` equal to 0 by adding, by subtracting and by `high`;
+     - `Y` equal to 0 by adding, by subtracting and by `high`, the last
+       with `A + B` not 0 (`A` 0x5500, `B` 0x1200), so `Z` must read `Y`
+       and not the adder;
      - `high` with a value in `B`'s high byte, which must be ignored, and
        in `A`'s, which must be replaced; and loading 0 over a low byte
        that is not 0, where `Z` is 0.
@@ -81,15 +85,22 @@ What exists to build on:
      - Terms pass 255: from 255 they reach 13,120. No n that fits the key
        takes a term past 13,120, so nothing wraps.
      - The table is above `0x00FF`, where only `STR` reaches, through a
-       register whose address takes `LDI` and `LDH`. So unlike 18, a
-       program with `ST` to fixed addresses cannot pass.
+       16-bit register. So unlike 18, a program with `ST` to fixed
+       addresses cannot pass. `LDI` then `LDH` is the usual way to make
+       the address, but the check cannot see it: `LDI R1, 255` then
+       `ADI R1, 1` does as well. The text does not say `LDH` is checked.
      - Its length is not known in advance. The loop ends on a value, not
        a count.
-   - **The runs:** keys 1, 2, 7, 39 and 255, with 1, 2, 17, 35 and 48
-     terms. 1 must halt at once. 39 and 255 pass 255. Each run expects
+   - **The runs:** keys 1, 2, 7, 39, 135 and 255, with 1, 2, 17, 35, 42
+     and 48 terms. 1 must halt at once. 39, 135 and 255 pass 255. Each run expects
      `halt` and the 64 words from `0x0100`: the terms, then zeros, so one
      term too many fails. The expected words are computed from the rule in
      `scripts/cpu-runs.mjs`, not from a model.
+   - **Why 135 is there:** without it, a program that only stores constants
+     chosen by the key passes. The sequences share their ends, and one
+     written that way took 231 words of the ROM's 256. With 135 the same
+     method takes 316. That is evidence, not proof, that no such program
+     fits.
    - **RAM below `0x00F0` is not checked,** so a program may keep values
      there. The text says so.
    - **The text** carries Reference CPU 4's instruction table, as 18's
@@ -119,18 +130,23 @@ What exists to build on:
    - **`benchSheet`** gains the 16-bit data path for this bench: a RAM of
      65,536 words of 16 bits, `HEX` and the read bus at 16 bits, bytes
      read from the key, the screen and its pointer extended with a high
-     byte of 0, and the I/O decoder gated by the address's high byte being
-     0. The other benches' files do not change, and `--check` holds them.
+     byte of 0, and the low byte of `dout` split off for the screen and
+     its pointer. The I/O decoder reads the low byte of `addr` and is
+     gated by the high byte being 0. The bench owns the 16-bit blocks,
+     which `reference-cpu-4.mjs` exports for it. The other benches' files do not change, and `--check` holds them.
    - **`cpu4.rs`** holds the cut CPU on the bench to the model over both
      examples' programs, the specification's sum through a pointer, loads
      and stores at every device and at the same low bytes under another
      high byte, and 40 random programs of 128 cycles. The checks each
-     cycle are those `cpu3.rs` makes on its bench.
+     cycle are those `cpu3.rs` makes on its bench, but for the RAM, which
+     is too large to compare every cycle. As on the sheet (ADR 0049 item
+     10), that is the words written so far and the one addressed each
+     cycle, and the whole RAM at each program's end.
 
 6. **A memory word in a report.** A mismatch in a memory wider than 8 bits
    reads "RAM word 0x0100 should be 7 but is 0". Bytes read as they do
    now. The mismatch already carries its width (ADR 0046), so only
-   `named` in `apps/web/src/storage/challenges.ts` changes. Without it the
+   `named` in `apps/web/src/storage/challenges.ts` and its call change. Without it the
    report would say "RAM byte 256" for the address the text calls
    `0x0100`.
 
@@ -144,11 +160,15 @@ What exists to build on:
    - **Native tests:** every solution passes and every starter fails.
      - Each of these ALUs fails: the low byte's carry left out; the high
        adder's carry in taken from `sub`; `C` taken from the low adder;
-       `Z` from one byte only; `high` taking `B`'s high byte; `high`
+       `Z` from one byte only; `Z` from the adder and not `Y`; `high` taking `B`'s high byte; `high`
        losing `A`'s low byte.
      - For 20, these programs fail: one that writes a term after the 1;
        one that stops before writing the 1; one that leaves out `LDH`, so
        its table starts at 0.
+   - **Lists kept by hand:** `challenges/README.md`, its table and its
+     benches; the names in `challenges.rs`; and in
+     `challenges.test.ts` the names and the bench challenges whose text
+     has paragraphs. Each changes in the step that adds the file.
    - **Playwright, the target:** each starter fails and each solution
      passes through the Check button, and 20's failing starter names
      `0x0100`.
