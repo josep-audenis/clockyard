@@ -150,21 +150,20 @@ that writes a Collatz sequence from `0x0100` up, and a report names a
 increment 3 and Phase 9: the about page and the README count twenty
 challenges and list Phase 9 as done.
 
-**Phase 10 — planned** (ADR 0051): see inside a running chip, and program
-a CPU of your own. Three increments, each with its own ADR: an instance
-opened live inside the circuit around it, with the engine reporting parts
-by full path; an instruction set the user describes as a table, held in
-the project file and assembled by `crates/asm`; and a first computer, a
-small example that uses both. Increment 1, seeing inside a running chip,
-is designed in ADR 0052 (accepted). Four steps: the engine's reports by
-full path, the view to look at, what works inside it, and the
-measurements. Step 1 is done: the engine names parts inside chips by full
-path, and the editor cuts the names to the sheet it shows. Step 2 is
-done: *Look inside*, or a double-click on a chip, shows its sheet as it runs
-in the circuit, at any depth, to look at and not to change. Step 3 is done:
-in that view push buttons and keyboards work, wires can be watched, the next
-delta is outlined, and problems are marked on the part itself. Next: step 4,
-the measurements and the texts that point to the view.
+**Phase 10 — in progress** (ADR 0051): see inside a running chip, and
+program a CPU of your own. Three increments, each with its own ADR: an
+instance opened live inside the circuit around it, with the engine
+reporting parts by full path; an instruction set the user describes as a
+table, held in the project file and assembled by `crates/asm`; and a
+first computer, a small example that uses both. Increment 1, seeing
+inside a running chip, is done (ADR 0052). The engine names parts inside
+chips by full path, and the editor cuts the names to the sheet it shows.
+*Look inside*, or a double-click on a chip, shows its sheet as it runs
+in the circuit, at any depth, to look at and not to change. In that view
+push buttons and keyboards work, wires can be watched, the next delta is
+outlined, and problems are marked on the part itself. A run is not held
+back by it (`docs/performance.md`). Next: increment 2, an instruction
+set the user describes, which needs its ADR.
 
 ## Phase 0 — Foundation ✅
 
@@ -1005,8 +1004,8 @@ RAM, held to a model after every cycle, and the `multiply-16` example.
 Increment 3, challenges 19 and 20 (ADR 0050), is built: a 16-bit ALU from
 8-bit parts, and a program for Reference CPU 4 that writes a Collatz
 sequence from `0x0100` up, on a `cpu4` bench. Phase 10,
-seeing inside a running chip and programming a CPU of your own, is planned
-in ADR 0051 (accepted).
+seeing inside a running chip and programming a CPU of your own, is
+under way (ADR 0051); its increment 1 is done (ADR 0052).
 
 Rough edges still open, each by design (ADR 0040):
 

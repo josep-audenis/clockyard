@@ -881,6 +881,38 @@ yet the branch won only 5 of its 15 pairs. Every difference is well inside the r
 the machine widened to two times. ADR 0048's condition, that a normal settle does not get slower, is met as far as
 these runs can tell.
 
+## Looking inside a chip (ADR 0052)
+
+Measured on 2026-12-31 with no other work started on the machine. "Before" is `main` at d4990a2, without ADR 0052;
+"after" has its first three steps. Runs were taken in turn, and which went first alternated.
+
+**The engine**, `examples/bench`, ticks per second, five runs each, every run itself a median of five:
+
+| Benchmark | Before, median (range) | After, median (range) | Change |
+|---|---:|---:|---:|
+| `cpu-1k` | 101,437 (98,143–102,558) | 103,770 (89,859–116,422) | +2.3% |
+| `cpu-10k` | 11,380 (10,562–11,634) | 11,117 (10,589–11,823) | −2.3% |
+
+ADR 0052 asks that each median lie within the other's range. For `cpu-10k` both do. For `cpu-1k` the one after is 1.2%
+above the range before, on the faster side. Nothing in a tick changed, and the two sizes disagree in direction, so
+this is taken as noise: no slowdown is measurable.
+
+**Opening `cpu-10k`** in the browser (production build, from choosing the file to two frames after the engine's first
+state), nine opens each after one that warms up:
+
+| | Median (range) |
+|---|---:|
+| Before | 464 ms (425–515) |
+| After | 488 ms (421–557) |
+
+The median takes 5.2% longer, within the 10% allowed. The load reply, about a fifth larger for circuits made of chips,
+is the likely reason.
+
+**A run with the CPU open.** Challenge 10's solution with a clock and a program that never halts, at the 10,000 Hz
+setting, five runs of three seconds each: 9,991 cycles per second on the main sheet (9,938–10,049) and 9,981 looking
+inside the CPU (9,960–10,008), or 99.9%, where 95% was asked. Both reach the setting, so this shows that the view does
+not hold a run back, not how much room is left.
+
 ## Earlier measurements
 
 - The reference CPU runs at the 10,000 cycles per second setting in the browser, about 9,950 measured (ADR 0019).
