@@ -25,7 +25,7 @@ import {
 } from "../editor/document";
 import { heldCode, keyCode, keyStep, type Held } from "../editor/keyboard";
 import { buttonValues, keyHolds } from "../editor/buttons";
-import { armedProps, useEditor } from "../editor/store";
+import { armedProps, shownCircuit, shownPrefix, useEditor } from "../editor/store";
 import { cutDiagnostics, cutSorted } from "../simulation/paths";
 import type { Endpoint } from "../simulation/protocol";
 import { awaitingInputs, useSim, watchMemory } from "../simulation/sync";
@@ -116,8 +116,28 @@ export const useCanvasHints = create<{
   pressed: null,
 }));
 
-/** The zoom controls' commands, bound while a canvas is mounted. */
-export const viewControls: { zoomBy?: (factor: number) => void; fit?: () => void; show?: (p: Point) => void } = {};
+/** The zoom controls' commands, bound while a canvas is mounted; `letGo` ends a drag and every hold on a button or key. */
+export const viewControls: { zoomBy?: (factor: number) => void; fit?: () => void; show?: (p: Point) => void; letGo?: () => void } = {};
+
+/** Why a chip cannot be looked into while the circuit has errors. */
+export const NOT_RUNNING = "Nothing is running to look into: the circuit has errors.";
+
+/**
+ * Shows the inside of a chip on the shown sheet, live (ADR 0052). Whatever is held is let go first, under the sheet it is
+ * on: nothing is reloaded, so nothing else would release it.
+ */
+export function lookInside(chip: string) {
+  // With errors nothing is loaded, so there is nothing running to look into.
+  if (!useSim.getState().loaded?.netCount) return useEditor.setState({ refusal: NOT_RUNNING });
+  viewControls.letGo?.();
+  useEditor.getState().lookInside(chip);
+}
+/** Back to the sheet `depth` chips down; 0 is the simulated sheet. */
+export function lookOut(depth: number) {
+  if (depth >= useEditor.getState().inside.length) return;
+  viewControls.letGo?.();
+  useEditor.getState().lookOut(depth);
+}
 
 type Theme = { color: Record<(typeof COLORS)[number], string>; size: Record<(typeof SIZES)[number], number>; mono: string };
 
@@ -266,7 +286,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
   const tagAt = (p: Point) => {
     const { x, y } = px(p);
     const id = [...tagBoxes].reverse().find(([, b]) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.[0];
-    return id && useEditor.getState().circuit.junctions.some((j) => j.id === id && j.name) ? id : undefined;
+    return id && shownCircuit(useEditor.getState()).junctions.some((j) => j.id === id && j.name) ? id : undefined;
   };
   /** Space held: a left drag pans. */
   let spaceHeld = false;
@@ -295,7 +315,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
         }
       } else if (dirty) {
         if (waitingSince < 0) {
-          currentRoutes(useEditor.getState().circuit);
+          currentRoutes(shownCircuit(useEditor.getState()));
           waitingSince = performance.now();
           paint(true);
           return;
@@ -335,17 +355,21 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
   }
 
   function draw() {
-    const { circuit, selection, armed, armedLabel } = useEditor.getState();
+    const editor = useEditor.getState();
+    const { selection, armed, armedLabel } = editor;
+    // The sheet shown, and what the engine calls its items (ADR 0052): their IDs, after the path of the chip looked into.
+    const circuit = shownCircuit(editor);
+    const prefix = shownPrefix(editor);
     const { loaded, nets, unknown, stale, runtime, held } = useSim.getState();
     const { color, size } = theme;
     // The parts a held settle's next delta evaluates (ADR 0048), marked with a dashed outline; listed for the browser tests.
-    const next = new Set(stale || !held ? [] : cutSorted("", held.parts));
+    const next = new Set(stale || !held ? [] : cutSorted(prefix, held.parts));
     host.dataset.next = [...next].join(" ");
     const c = cell();
     tagBoxes.clear();
     placeView();
 
-    const diagnostics = cutDiagnostics("", [...(loaded?.diagnostics ?? []), ...runtime]);
+    const diagnostics = cutDiagnostics(prefix, [...(loaded?.diagnostics ?? []), ...runtime]);
     const culprits = new Set(
       // Errors, the parts a loop left at X (its error gives way to a warning at the next settle, ADR 0035), and the
       // buffers of a bus in conflict (ADR 0044).
@@ -362,7 +386,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     const unknownStyle = { x: { tone: color["signal-x"], dash: [7, 5] }, z: { tone: color["signal-z"], dash: [2, 6] } } as const;
     // The engine reports each wire's width (ADR 0014). While an edit waits for it, the last report stands (wire IDs are
     // stable), so buses do not thin for a frame; with no netlist (validation errors) every wire is 1 bit.
-    const bitsOf = (wire: string | undefined) => (wire === undefined ? 1 : (loaded?.wireWidths[wire] ?? 1));
+    const bitsOf = (wire: string | undefined) => (wire === undefined ? 1 : (loaded?.wireWidths[prefix + wire] ?? 1));
     /** Hex tags of hovered buses, drawn once every wire is, so no other wire crosses them. */
     const tags: (() => void)[] = [];
     const at = places(circuit);
@@ -382,8 +406,8 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     for (const wire of circuit.wires) {
       const points = paths.get(wire.id)?.map(px);
       if (!points) continue;
-      const value = signal(loaded?.wireNets[wire.id]);
-      const hidden = unknownOf(loaded?.wireNets[wire.id]);
+      const value = signal(loaded?.wireNets[prefix + wire.id]);
+      const hidden = unknownOf(loaded?.wireNets[prefix + wire.id]);
       const bits = bitsOf(wire.id);
       // A wire with any X bit is drawn as X; otherwise one with any Z bit as Z (ADR 0035).
       const state = value === null ? "known" : signalState(value, hidden);
@@ -422,7 +446,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       }
       if (m) {
         put(`${wire.id}:bits`, String(bits), m.x + 6, m.y - 6, { x: 0, y: 1 }, color["signal-bus"]);
-        if (hovered === wire.id && value !== null) {
+        if (hovered === prefix + wire.id && value !== null) {
           tags.push(() => {
             const tag = put(`${wire.id}:value`, hex(value, bits, hidden), m.x + 10, m.y + 10, { x: 0, y: 0 }, color["signal-bus"]);
             wires
@@ -490,11 +514,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
 
     // CanvasKit: a junction is a 4px dot in its net's state colour, read from any wire on it.
     // Wires the engine was not sent (to a deleted pin, ADR 0013) carry no state, so they never colour a dot.
-    const live = loaded ? circuit.wires.filter((w) => w.id in loaded.wireNets) : circuit.wires;
+    const live = loaded ? circuit.wires.filter((w) => prefix + w.id in loaded.wireNets) : circuit.wires;
     const wireAt = new Map(live.flatMap((w) => [endOwner(w.from), endOwner(w.to)].map((owner) => [owner, w.id])));
     for (const junction of circuit.junctions) {
       const attached = wireAt.get(junction.id);
-      const net = attached === undefined ? undefined : loaded?.wireNets[attached];
+      const net = attached === undefined ? undefined : loaded?.wireNets[prefix + attached];
       const value = signal(net);
       const state = value === null ? "known" : signalState(value, unknownOf(net));
       const lit = value !== null && value !== 0;
@@ -506,9 +530,9 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     }
 
     for (const component of circuit.components) {
-      const ports = loaded?.portNets[component.id];
+      const ports = loaded?.portNets[prefix + component.id];
       const value: Read = Object.assign((port: string) => signal(ports?.[port]), { unknown: (port: string) => unknownOf(ports?.[port]) });
-      drawBody(component, culprits.has(component.id), value);
+      drawBody(component, culprits.has(component.id), value, prefix);
       const bits = widthOf(component);
       if (component.kind === "led" && bits === 1) {
         // A one-bit LED that is not known says which: lettered, as its wire is dashed (ADR 0035).
@@ -566,13 +590,13 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     drawNotes(circuit.notes, selected);
     // A keyboard deleted, or left behind on another sheet, gives the keys back.
     const keyboard = useCanvasHints.getState().keyboard;
-    if (keyboard && !circuit.components.some((c) => c.id === keyboard)) focusKeyboard(null);
+    if (keyboard && !circuit.components.some((c) => prefix + c.id === keyboard)) focusKeyboard(null);
     // So does the last bound push button going (a cut, an undo), when no keyboard part has them (ADR 0038).
     if (!keyboard && useCanvasHints.getState().buttons && !circuit.components.some((c) => c.kind === "button" && c.props.binding)) {
       focusKeyboard(null);
     }
     // Each screen's words, read after every state (ADR 0021).
-    watchMemory(new Map(circuit.components.flatMap((c) => (c.kind === "screen" ? [[c.id, screenSize(c.props).words] as const] : []))));
+    watchMemory(new Map(circuit.components.flatMap((c) => (c.kind === "screen" ? [[prefix + c.id, screenSize(c.props).words] as const] : []))));
     const present = new Set(circuit.components.map((component) => component.id));
     // An armed label: where a click would put it.
     if (armedLabel && pointer && !gesture) {
@@ -846,7 +870,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     }
   }
 
-  function drawBody(component: CircuitComponent, culprit: boolean, value: Read) {
+  function drawBody(component: CircuitComponent, culprit: boolean, value: Read, prefix = "") {
     const c = cell();
     // Drawn in the part's own unrotated frame, then turned about its centre into the placed box.
     const local = layoutOf({ ...component, rotation: 0 });
@@ -854,10 +878,10 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     const at = px(component.position);
     const screen = component.kind === "screen";
     // A screen's picture is its words: each reply is a new array (ADR 0021).
-    const words = screen ? useSim.getState().memory[component.id] : undefined;
-    const hidden = screen ? useSim.getState().memoryUnknown[component.id] : undefined;
+    const words = screen ? useSim.getState().memory[prefix + component.id] : undefined;
+    const hidden = screen ? useSim.getState().memoryUnknown[prefix + component.id] : undefined;
     const picture = screen ? `${pictureVersion(words)}:${pictureVersion(hidden)}:${component.props.width}:${component.props.columns}` : "";
-    const focus = component.kind === "keyboard" && useCanvasHints.getState().keyboard === component.id;
+    const focus = component.kind === "keyboard" && useCanvasHints.getState().keyboard === prefix + component.id;
     // Everything `paintBody` reads, since parts with the same look share what it paints.
     const look = `${component.kind}|${layoutId(local)}|${shownValue(component, local.width, value)}|${picture}|${focus}|${culprit}|${themeVersion}`;
     let g = shapes.get(component.id);
@@ -875,7 +899,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       template = templates.get(key);
       if (!template) {
         template = new Graphics();
-        paintBody(template, component, local, culprit, value, words, hidden);
+        paintBody(template, component, local, culprit, value, focus, words, hidden);
         templates.set(key, template);
       }
     }
@@ -895,7 +919,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       g.context = template.context;
     } else {
       g.clear();
-      paintBody(g, component, local, culprit, value, words, hidden);
+      paintBody(g, component, local, culprit, value, focus, words, hidden);
     }
   }
 
@@ -906,6 +930,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     local: ReturnType<typeof layoutOf>,
     culprit: boolean,
     value: Read,
+    focused: boolean,
     words: Uint32Array | undefined,
     hidden: Uint32Array | undefined,
   ) {
@@ -1021,7 +1046,6 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       case "keyboard": {
         // A box with a row of keys along its bottom, its code as a label (ADR 0021). With the keys, it is
         // outlined in the accent colour, as wide as a selection, so it always shows that it has them.
-        const focused = useCanvasHints.getState().keyboard === component.id;
         const edge = focused ? { width: size["select-width"], color: color.accent } : outline;
         g.roundRect(x, y, local.width * c, local.height * c, size["radius-sm"]).fill(body).stroke(edge);
         for (const kx of [0.3, 0.9, 1.5, 2.1]) g.roundRect(x + kx * c, y + 1.45 * c, 0.45 * c, 0.3 * c, 2);
@@ -1189,9 +1213,10 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     // Leaving a field commits it (the inspector's label) before this press changes the selection.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const editor = useEditor.getState();
+    const looking = editor.inside.length > 0;
     // ADR 0038: a press on a push button's cap holds it until this pointer lets go, starts no gesture, and keeps the
     // keys where they are; on a bound button it gives the circuit the keys. Its port, nearer, still draws a wire.
-    if (e.button === 0 && !spaceHeld && !editor.armed && !editor.armedLabel) {
+    if (e.button === 0 && !spaceHeld && !editor.armed && !editor.armedLabel && !looking) {
       const hit = hitTest(editor.circuit, p, pick(), currentRoutes(editor.circuit));
       const part = hit?.type === "component" ? editor.circuit.components.find((c) => c.id === hit.id) : undefined;
       if (part?.kind === "button" && onCap(part, p)) {
@@ -1232,6 +1257,16 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       const position = placement(part, p);
       // A port on a junction would look joined: refused, and the part stays armed (the preview shows why).
       if (!placementStacks(editor.circuit, { ...part, position })) editor.add(part.kind, position);
+    } else if (e.button === 0 && looking) {
+      // Inside a chip a press only selects (ADR 0052): a part by any of its ports too, as no wire starts there.
+      const hit = hitTest(shownCircuit(editor), p, pick(), currentRoutes(shownCircuit(editor)));
+      const item = hit?.type === "port" ? endOwner(hit.ref) : (tagAt(p) ?? hit?.id);
+      if (item) editor.select(e.shiftKey ? toggled(editor.selection, item) : [item]);
+      else {
+        const base = e.shiftKey ? editor.selection : [];
+        editor.select(base);
+        gesture = { type: "box", from: p, to: p, base };
+      }
     } else if (e.button === 0) {
       const hit = hitTest(editor.circuit, p, pick(), currentRoutes(editor.circuit));
       // A label's tag selects and drags it; its dot still draws wires (ADR 0015).
@@ -1281,6 +1316,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     pointer = { clientX: e.clientX, clientY: e.clientY };
     const p = toWorld(e);
     const editor = useEditor.getState();
+    const circuit = shownCircuit(editor);
     if (gesture?.type === "pan") {
       view.x += e.clientX - gesture.last.x;
       view.y += e.clientY - gesture.last.y;
@@ -1327,14 +1363,15 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       gesture.at = p;
     } else if (gesture?.type === "box") {
       gesture.to = p;
-      const boxed = new Set([...gesture.base, ...itemsInBox(editor.circuit, gesture.from, p)]);
+      const boxed = new Set([...gesture.base, ...itemsInBox(circuit, gesture.from, p)]);
       // Wires between selected items are selected too, so the highlight matches what copy and delete take.
-      const wires = editor.circuit.wires.filter((w) => boxed.has(endOwner(w.from)) && boxed.has(endOwner(w.to)));
+      const wires = circuit.wires.filter((w) => boxed.has(endOwner(w.from)) && boxed.has(endOwner(w.to)));
       editor.select([...new Set([...boxed, ...wires.map((w) => w.id)])]);
     }
-    const hit = gesture?.type === "wire" || !gesture ? hitTest(editor.circuit, p, pick(), currentRoutes(editor.circuit)) : null;
-    hover = target(editor.circuit, hit, p, gesture?.type === "wire")?.at ?? null;
-    const wire = !gesture && hit?.type === "wire" ? hit.id : null;
+    const hit = gesture?.type === "wire" || !gesture ? hitTest(circuit, p, pick(), currentRoutes(circuit)) : null;
+    // Where a wire would attach: nowhere inside a chip.
+    hover = editor.inside.length > 0 ? null : (target(circuit, hit, p, gesture?.type === "wire")?.at ?? null);
+    const wire = !gesture && hit?.type === "wire" ? shownPrefix(editor) + hit.id : null;
     if (useCanvasHints.getState().wire !== wire) useCanvasHints.setState({ wire });
     schedule();
   };
@@ -1375,6 +1412,15 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     else schedule();
   };
 
+  /** A double-click on a chip looks inside it (ADR 0052). */
+  const onDoubleClick = (e: MouseEvent) => {
+    const editor = useEditor.getState();
+    if (e.shiftKey || spaceHeld || editor.armed || editor.armedLabel || editor.armedNote) return;
+    const circuit = shownCircuit(editor);
+    const hit = hitTest(circuit, toWorld(e), pick(), currentRoutes(circuit));
+    if (hit?.type === "component" && circuit.components.some((c) => c.id === hit.id && c.kind === "custom")) lookInside(hit.id);
+  };
+
   /** Zooms to `wanted` (clamped), keeping screen point (sx, sy) over the same world point. */
   const zoomAt = (sx: number, sy: number, wanted: number) => {
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, wanted));
@@ -1393,7 +1439,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
 
   /** What the sheet covers, in cells: its parts, junctions and routes; null when it is empty. */
   const bounds = () => {
-    const circuit = useEditor.getState().circuit;
+    const circuit = shownCircuit(useEditor.getState());
     // One pass, no arrays of points: a 50,000-part sheet has too many to spread into Math.min.
     const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     const add = (x: number, y: number) => {
@@ -1465,6 +1511,32 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     // Set now, not at the next frame: that frame may wait for the engine's answer (ADR 0030).
     host.dataset.view = `${view.x} ${view.y} ${view.zoom}`;
     scheduleView();
+  };
+  /** The view each sheet above the shown one had, outermost first: going back to it shows it as it was (ADR 0052). */
+  const behind: { x: number; y: number; zoom: number }[] = [];
+  /** Fits a chip just looked into, or restores the view of the sheet gone back to, `depth` chips down. */
+  const showInside = (depth: number) => {
+    const back = behind[depth];
+    if (back) {
+      Object.assign(view, back);
+      useCanvasHints.setState({ zoom: back.zoom });
+      behind.length = depth;
+    } else {
+      behind.push({ ...view });
+      fit();
+    }
+    // What the pointer was over is on the sheet left.
+    hover = null;
+    useCanvasHints.setState({ wire: null });
+    host.dataset.view = `${view.x} ${view.y} ${view.zoom}`;
+    schedule();
+  };
+  const letGo = () => {
+    endGesture(true);
+    pointerHolds.clear();
+    useCanvasHints.setState({ pressed: null });
+    focusKeyboard(null);
+    applyButtons();
   };
   const zoomBy = (factor: number) => zoomAt(host.clientWidth / 2, host.clientHeight / 2, view.zoom * factor);
 
@@ -1629,6 +1701,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("dblclick", onDoubleClick);
   // A cancelled press (OS interruption, lost touch) is not a release: take back what it did.
   canvas.addEventListener("pointercancel", (e) => {
     if (!endHold(e) && e.pointerId === gesturePointer) endGesture(true);
@@ -1698,9 +1771,9 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
 
   // Run inside the store's update (and at start-up): a failure here must not fail the open, nor stop the listeners after
   // this one, so it goes back to the start view and is reported afterwards.
-  const frameOpenedSafely = () => {
+  const safely = (frame: () => void) => {
     try {
-      frameOpened();
+      frame();
     } catch (error) {
       home();
       queueMicrotask(() => {
@@ -1711,15 +1784,22 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
   const unsubscribe = [
     useEditor.subscribe(schedule),
     useEditor.subscribe((s, before) => {
-      if (s.documents !== before.documents) frameOpenedSafely();
+      // Another sheet or document: the simulated sheet is shown again, and views kept were of sheets it held.
+      if (s.opens !== before.opens) behind.length = 0;
+      if (s.documents !== before.documents) safely(frameOpened);
+      else if (s.opens === before.opens && s.inside !== before.inside) safely(() => showInside(s.inside.length));
     }),
     useSim.subscribe(schedule),
+    // A reload that failed (components added while looking) leaves nothing running to look into.
+    useSim.subscribe((s, before) => {
+      if (s.loaded !== before.loaded && !s.loaded?.netCount) lookOut(0);
+    }),
   ];
   // The document there at start-up opened too.
-  frameOpenedSafely();
+  safely(frameOpened);
   schedule();
 
-  const bind = () => Object.assign(viewControls, { fit, zoomBy, show });
+  const bind = () => Object.assign(viewControls, { fit, zoomBy, show, letGo });
   const stop = () => {
     stopped = true;
     unsubscribe.forEach((stop) => stop());
@@ -1728,6 +1808,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       delete viewControls.fit;
       delete viewControls.zoomBy;
       delete viewControls.show;
+      delete viewControls.letGo;
     }
     cancelAnimationFrame(frame);
     resize.disconnect();

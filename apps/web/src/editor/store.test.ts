@@ -1,7 +1,7 @@
-import { beforeEach, expect, test } from "vitest";
-import { endOwner, noteSize, sameEnd, type Circuit } from "./document";
+import { beforeEach, describe, expect, test } from "vitest";
+import { endOwner, noteSize, sameEnd, type Circuit, type CircuitComponent, type Wire } from "./document";
 import { contains, project } from "./document";
-import { liveDefinitions, liveWatches, mainCircuit, MAX_WATCHES, useEditor, type NetView } from "./store";
+import { liveDefinitions, liveWatches, LOOKING, mainCircuit, MAX_WATCHES, REFUSED_INSIDE, shownCircuit, shownPrefix, useEditor, type EditorState, type NetView } from "./store";
 import { layoutOf, pinLabel } from "../canvas/layout";
 import { readFileSync } from "node:fs";
 import { Engine, initSync } from "../generated/sim-wasm/sim_wasm.js";
@@ -1713,4 +1713,138 @@ test("make component steps the chip down until it covers nothing left on the she
   const placed = useEditor.getState().circuit.components.find((c) => c.id === chip);
   expect(placed?.position.x).toBe(0);
   expect(placed?.position.y).toBeGreaterThan(5);
+});
+
+describe("looking inside a chip (ADR 0052)", () => {
+  const at = { x: 0, y: 0 };
+  const part = (id: string, kind: CircuitComponent["kind"], definition?: string): CircuitComponent => ({ id, kind, position: at, rotation: 0, props: {}, ...(definition && { definition }) });
+  const sheet = (...components: CircuitComponent[]): Circuit => ({ components, junctions: [], wires: [], notes: [] });
+  const wire = (id: string, from: string, to: string): Wire => ({ id, from: { component: from, port: "out" }, to: { component: to, port: "in" } });
+  /** `clk`, `n` and `w` are on the main sheet and inside the chip `u`, which holds the chip `v`. */
+  const open = () => {
+    const main = { ...sheet(part("clk", "switch"), part("n", "not"), part("u", "custom", "outer")), wires: [wire("w", "clk", "n")] };
+    const outer = { ...sheet(part("clk", "switch"), part("n", "not"), part("v", "custom", "inner")), wires: [wire("w", "clk", "n")] };
+    const inner = sheet(part("deep", "led"));
+    useEditor.getState().load({
+      format: "clockyard",
+      version: 15,
+      metadata: { name: "t", createdAt: "", modifiedAt: "" },
+      circuit: main,
+      definitions: [{ id: "outer", name: "Outer", circuit: outer }, { id: "inner", name: "Inner", circuit: inner }],
+    });
+    return { main, outer, inner };
+  };
+
+  test("the shown sheet is the chip's, at any depth, with the engine's prefix; the simulated sheet stays, and nothing counts as an open", () => {
+    const { main, outer, inner } = open();
+    const opens = useEditor.getState().opens;
+    useEditor.getState().select(["u"]);
+    useEditor.getState().lookInside("u");
+    expect([shownCircuit(useEditor.getState()), shownPrefix(useEditor.getState())]).toEqual([outer, "u/"]);
+    // The selection does not come along: its IDs are another sheet's.
+    expect(useEditor.getState().selection).toEqual([]);
+    useEditor.getState().selectAll();
+    expect(useEditor.getState().selection).toEqual(["clk", "n", "v", "w"]);
+    useEditor.getState().lookInside("v");
+    expect([shownCircuit(useEditor.getState()), shownPrefix(useEditor.getState())]).toEqual([inner, "u/v/"]);
+    expect([useEditor.getState().circuit, useEditor.getState().opens]).toEqual([main, opens]);
+    useEditor.getState().lookOut(1);
+    expect([shownCircuit(useEditor.getState()), useEditor.getState().selection]).toEqual([outer, []]);
+    useEditor.getState().lookOut(0);
+    expect([shownCircuit(useEditor.getState()), shownPrefix(useEditor.getState())]).toEqual([main, ""]);
+  });
+
+  test("only a chip is looked into, and opening a sheet or document leaves the view", () => {
+    open();
+    useEditor.getState().lookInside("n");
+    useEditor.getState().lookInside("gone");
+    expect(useEditor.getState().inside).toEqual([]);
+    useEditor.getState().lookInside("u");
+    useEditor.getState().openSheet("inner");
+    expect([useEditor.getState().inside, useEditor.getState().sheet]).toEqual([[], "inner"]);
+    useEditor.getState().closeSheet();
+    useEditor.getState().lookInside("u");
+    open();
+    expect(useEditor.getState().inside).toEqual([]);
+  });
+
+  /** What each refused action is called with: IDs that the simulated sheet has too. */
+  const calls: { [K in keyof typeof REFUSED_INSIDE]: Parameters<EditorState[K]> } = {
+    add: ["not", at],
+    addLabel: [at],
+    addNote: [at],
+    arm: ["not"],
+    armChip: ["inner"],
+    armLabel: [true],
+    armNote: [true],
+    connect: [{ component: "n", port: "out" }, { component: "clk", port: "out" }],
+    connectToWire: [{ component: "n", port: "out" }, "w", { x: 9, y: 9 }],
+    copy: [],
+    cut: [],
+    duplicate: [],
+    makeComponent: ["Chip"],
+    move: [{ n: { x: 5, y: 5 } }],
+    paste: [],
+    record: [],
+    redo: [],
+    remove: [["n"]],
+    resetRoute: ["w"],
+    revert: [],
+    rotate: [["n"], 1],
+    setAddressWidth: ["n", 3],
+    setBinding: ["clk", "KeyA"],
+    setColumns: ["n", 8],
+    setData: ["n", [1]],
+    setFields: ["n", [1, 1]],
+    setInput: ["clk", 1],
+    setInputCount: ["n", 3],
+    setInputs: [{ clk: 1 }],
+    setIsa: ["n", "cpu3"],
+    setLabel: ["n", "Changed"],
+    setName: ["n", "Changed"],
+    setNoteText: ["n", "Changed"],
+    setWidth: ["n", 8],
+    shape: ["w", [{ x: 1, y: 1 }]],
+    toggle: ["clk"],
+    turnArmed: [1],
+    undo: [],
+    watch: ["w", true],
+  };
+  /** The actions that may run: on the shown sheet, on the project, or leaving the view. */
+  const ALLOWED = ["select", "selectAll", "lookInside", "lookOut", "openSheet", "closeSheet", "load", "rename", "setNotes", "addComponents", "renameDefinition", "deleteDefinition"];
+
+  test("every action is refused or listed as allowed", () => {
+    const actions = Object.entries(useEditor.getState()).filter(([, value]) => typeof value === "function").map(([name]) => name);
+    expect(actions.sort()).toEqual([...Object.keys(REFUSED_INSIDE), ...ALLOWED].sort());
+  });
+
+  test.each(Object.keys(calls) as (keyof typeof calls)[])("%s leaves every sheet, input, watch, clipboard and the selection as they were, and says why", (name) => {
+    open();
+    // Something to undo, redo and paste, and values and a watch on the main sheet.
+    const { setLabel, undo, select, copy, setInput, watch, lookInside } = useEditor.getState();
+    setLabel("n", "One");
+    setLabel("n", "Two");
+    undo();
+    select(["n"]);
+    copy();
+    setInput("clk", 0);
+    watch("w", true);
+    lookInside("u");
+    select(["n"]);
+    const before = useEditor.getState();
+    const answer = (before[name] as (...args: unknown[]) => unknown)(...calls[name]);
+    expect(answer).toBe(REFUSED_INSIDE[name]);
+    expect(useEditor.getState()).toEqual({ ...before, refusal: LOOKING });
+  });
+
+  test("Escape's disarming is no refusal, and a press clears one", () => {
+    open();
+    useEditor.getState().lookInside("u");
+    useEditor.getState().arm(null);
+    expect(useEditor.getState().refusal).toBeNull();
+    useEditor.getState().undo();
+    expect(useEditor.getState().refusal).toBe(LOOKING);
+    useEditor.getState().select([]);
+    expect(useEditor.getState().refusal).toBeNull();
+  });
 });

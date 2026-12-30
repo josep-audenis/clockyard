@@ -159,8 +159,10 @@ small example that uses both. Increment 1, seeing inside a running chip,
 is designed in ADR 0052 (accepted). Four steps: the engine's reports by
 full path, the view to look at, what works inside it, and the
 measurements. Step 1 is done: the engine names parts inside chips by full
-path, and the editor cuts the names to the sheet it shows, which looks as
-before. Next: step 2.
+path, and the editor cuts the names to the sheet it shows. Step 2 is
+done: *Look inside*, or a double-click on a chip, shows its sheet as it runs
+in the circuit, at any depth, to look at and not to change. Next: step 3,
+buttons, keyboards, waveforms, delta stepping and problems inside a chip.
 
 ## Phase 0 — Foundation ✅
 

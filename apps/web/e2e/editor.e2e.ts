@@ -661,6 +661,199 @@ test("with Deltas on, a delta inside a chip counts and outlines the chip once, h
   expect((await nextParts(page).getAttribute("data-next"))?.split(" ")).toHaveLength(1);
 });
 
+/**
+ * Opens challenge 10's reference solution as a circuit that runs (ADR 0052): its bench's Clock switch is a clock here, and
+ * the Program ROM holds `words`. As shipped it has a hand-worked clock and no program.
+ */
+async function runningCpu(page: Page, words: number[]) {
+  const document = JSON.parse(readFileSync(solution("10-cpu"), "utf8")) as CircuitDocument;
+  const part = (id: string) => {
+    const found = document.circuit.components.find((c) => c.id === id);
+    if (!found) throw new Error(`no part ${id}`);
+    return found;
+  };
+  part("clk").kind = "clock";
+  part("rom").props.data = words;
+  await page.goto("/simulator/");
+  await page.locator('[data-testid="import-file"]').setInputFiles({ name: "cpu.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
+  await expect(readout(page, "LED Halted")).toHaveText("LED Halted: off");
+  return document;
+}
+/** LDI 3; ADI 4; OUT; HLT: halts after 8 cycles with 7 on its output. */
+const SEVEN = [0x1003, 0x6004, 0xb000, 0xc000];
+/** loop: ADI 1; OUT; JMP loop. */
+const COUNTING = [0x6001, 0xb000, 0x8000];
+/** Clicks inside a part of a sheet, clear of its ports. */
+async function clickPart(page: Page, sheet: { components: { id: string; position: At }[] }, id: string, clicks = 1) {
+  const part = sheet.components.find((c) => c.id === id);
+  if (!part) throw new Error(`no part ${id}`);
+  const at = (await grid(page))(part.position.x + 2, part.position.y + 1.5);
+  await page.mouse.click(at.x, at.y, { clickCount: clicks });
+}
+const sheetOf = (document: CircuitDocument, definition: string) => {
+  const found = document.definitions.find((d) => d.id === definition);
+  if (!found) throw new Error(`no definition ${definition}`);
+  return found.circuit;
+};
+const crumbs = (page: Page) => page.getByRole("navigation", { name: "Sheet" });
+const byte = (value: number) => `${value} (0x${value.toString(16).toUpperCase().padStart(2, "0")})`;
+
+test("looking inside a running CPU: its registers follow every Step to the halt, and two chips of one definition show their own values (ADR 0052)", async ({ page }) => {
+  const document = await runningCpu(page, SEVEN);
+  const cpu = sheetOf(document, "cpu");
+  await clickPart(page, document.circuit, "cpu");
+  await page.getByRole("button", { name: "Look inside" }).click();
+  await expect(crumbs(page)).toContainText("Main circuit›CPULive");
+  // The program counter and accumulator after each cycle: an instruction is fetched, then executed.
+  const steps = [[1, 0], [1, 3], [2, 3], [2, 7], [3, 7], [3, 7], [4, 7], [4, 7]] as const;
+  await expect(readout(page, "Register 8 PC q")).toHaveText(`Register 8 PC q: ${byte(0)}`);
+  for (const [cycle, [pc, a]] of steps.entries()) {
+    await page.getByRole("button", { name: "Step", exact: true }).click();
+    await expect(counter(page)).toHaveText(`Cycle ${cycle + 1}, clock low`);
+    await expect(readout(page, "Register 8 PC q")).toHaveText(`Register 8 PC q: ${byte(pc)}`);
+    await expect(readout(page, "Register 8 A q")).toHaveText(`Register 8 A q: ${byte(a)}`);
+  }
+  await expect(readout(page, "LED halt")).toHaveText("LED halt: on");
+  await expect(readout(page, "LED out")).toHaveText(`LED out: ${byte(7)}`);
+  // One definition, two chips, a level down: each shows its own.
+  for (const [id, name, value] of [["pcr", "Register 8 PC", 4], ["a", "Register 8 A", 7]] as const) {
+    await clickPart(page, cpu, id, 2);
+    await expect(crumbs(page)).toContainText(`${name}Live`);
+    await expect(readout(page, "LED q")).toHaveText(`LED q: ${byte(value)}`);
+    await expect(readout(page, "Register 1")).toHaveText(`Register 1: ${byte(value)}`);
+    await crumbs(page).getByRole("button", { name: "CPU" }).click();
+    await expect(readout(page, "LED halt")).toHaveText("LED halt: on");
+  }
+  // Out again: nothing was reloaded.
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  await expect(crumbs(page)).toHaveCount(0);
+  await expect(readout(page, "LED Output")).toHaveText(`LED Output: ${byte(7)}`);
+  await expect(counter(page)).toHaveText("Cycle 8, clock low");
+});
+
+test("inside a running chip nothing can be changed, a run goes on through opening and leaving, and the view comes back (ADR 0052)", async ({ page }) => {
+  const document = await runningCpu(page, COUNTING);
+  const cpu = sheetOf(document, "cpu");
+  const host = page.getByRole("main", { name: "Circuit canvas" });
+  const cycle = async () => Number(/\d+/.exec((await counter(page).textContent()) ?? "")?.[0]);
+  const running = () => expect(status(page)).toContainText("Running");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await running();
+  const view = await host.getAttribute("data-view");
+  const before = await cycle();
+  await clickPart(page, document.circuit, "cpu", 2);
+  await expect(crumbs(page)).toContainText("Main circuit›CPULive");
+  await running();
+  await expect.poll(cycle).toBeGreaterThan(before + 2);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();
+
+  // `clk` is a pin here, and the clock on the bench: a click selects it and changes nothing.
+  const rows = page.getByRole("list", { name: "Inputs and outputs" }).locator("li");
+  const values = await rows.allTextContents();
+  const at = await grid(page);
+  const clk = cpu.components.find((c) => c.id === "clk");
+  if (!clk) throw new Error("no pin clk");
+  await click(page, at(clk.position.x + 1, clk.position.y + 1));
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByLabel("Label")).toHaveValue("clk");
+  await expect(inspector.getByLabel("Label")).toBeDisabled();
+  await expect(inspector).toContainText("You are looking inside a running chip.");
+  await expect(page.getByRole("button", { name: "AND A", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  // Neither a drag, a wire, Delete nor a part key changes a sheet.
+  await drag(page, at(clk.position.x + 1, clk.position.y + 1), at(clk.position.x + 1, clk.position.y - 6));
+  await click(page, at(clk.position.x + 1, clk.position.y + 1));
+  await expect(inspector.getByLabel("Label")).toHaveValue("clk");
+  await page.keyboard.press("Delete");
+  await expect(status(page)).toContainText("You are looking inside a running chip.");
+  await page.keyboard.press("a");
+  await click(page, at(clk.position.x + 1, clk.position.y - 6));
+  expect(await rows.allTextContents()).toEqual(values);
+  await click(page, at(clk.position.x + 1, clk.position.y + 1));
+
+  // Back with the view it had; the pin selected inside is not the bench's clock selected here.
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  await expect(host).toHaveAttribute("data-view", view ?? "");
+  await expect(inspector).toContainText("Select a component to edit its properties.");
+  await page.keyboard.press("Delete");
+  await expect(rows.filter({ hasText: /^Clock/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+  // Edit component still opens it alone, from the start.
+  await clickPart(page, document.circuit, "cpu");
+  await page.getByRole("button", { name: "Edit component" }).click();
+  await expect(crumbs(page)).toContainText("CPUOn its own");
+  await expect(readout(page, "Register 8 PC q")).toHaveText(`Register 8 PC q: ${byte(0)}`);
+});
+
+test("a chip's memory, program and unwired pins show inside it; with errors there is nothing to look into (ADR 0052)", async ({ page }) => {
+  await page.goto("/simulator/");
+  await page.locator('[data-testid="import-file"]').setInputFiles(solution("11-program"));
+  await expect(status(page)).toContainText("Settled");
+  const document = JSON.parse(readFileSync(solution("11-program"), "utf8")) as CircuitDocument;
+  const chip = document.circuit.components.find((c) => c.definition === "program");
+  if (!chip) throw new Error("no Program chip");
+  await clickPart(page, document.circuit, chip.id, 2);
+  await expect(crumbs(page)).toContainText("Live");
+  const rom = sheetOf(document, "program").components.find((c) => c.kind === "rom");
+  if (!rom) throw new Error("no ROM");
+  await clickPart(page, sheetOf(document, "program"), rom.id);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("textbox", { name: "Assembly" })).toBeDisabled();
+  await expect(inspector.locator("[aria-current]")).toHaveCount(1);
+
+  // A chip with only `a` wired: `b` has a wire inside it and reads 0, and `spare` has none anywhere.
+  const part = (id: string, kind: string, x: number, y: number, more = {}) => ({ id, kind, position: { x, y }, rotation: 0, props: { label: id }, ...more });
+  const wire = (id: string, from: [string, string], to: [string, string]) => ({ id, from: { component: from[0], port: from[1] }, to: { component: to[0], port: to[1] } });
+  const small = (wires: object[]) => ({
+    format: "clockyard",
+    version: 13,
+    metadata: { name: "Small", createdAt: "2026-12-30T00:00:00Z", modifiedAt: "2026-12-30T00:00:00Z" },
+    circuit: { components: [part("s", "switch", 0, 0), part("t", "switch", 0, 6), part("chip", "custom", 8, 0, { definition: "d" })], junctions: [], wires: [wire("w", ["s", "out"], ["chip", "a"]), wire("v", ["t", "out"], ["chip", "clk"]), ...wires] },
+    definitions: [
+      {
+        id: "d",
+        name: "Pair",
+        circuit: {
+          components: [part("a", "switch", 0, 0), part("b", "switch", 0, 4), part("spare", "switch", 0, 8), part("clk", "switch", 0, 12), part("g", "or", 8, 0), part("y", "led", 16, 0), { ...part("m", "ram", 8, 8), props: { label: "m", width: 1, addressWidth: 1 } }],
+          junctions: [],
+          wires: [wire("1", ["a", "out"], ["g", "a"]), wire("2", ["b", "out"], ["g", "b"]), wire("3", ["g", "out"], ["y", "in"]), ...["din", "we"].map((port) => wire(port, ["a", "out"], ["m", port])), wire("5", ["clk", "out"], ["m", "clk"])],
+        },
+      },
+    ],
+  });
+  const open = async (wires: object[]) => {
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.locator('[data-testid="import-file"]').setInputFiles({ name: "small.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(small(wires))) });
+    await expect(page.getByLabel("Project name")).toHaveValue("Small");
+  };
+  await open([]);
+  await expect(crumbs(page)).toHaveCount(0);
+  await click(page, (await grid(page))(1, 1));
+  await expect(readout(page, "Switch s")).toHaveText("Switch s: on");
+  await clickPart(page, small([]).circuit, "chip", 2);
+  for (const row of ["Switch a: on", "Switch b: off", "Switch spare: not connected", "LED y: on"]) await expect(readout(page, row.split(":")[0] ?? "")).toHaveText(row);
+  // Its RAM's words, before and after the switch on the main sheet clocks a 1 into the first.
+  const ram = async () => {
+    await clickPart(page, small([]).definitions[0]?.circuit ?? { components: [] }, "m");
+    return inspector.getByLabel("RAM contents");
+  };
+  await expect(await ram()).toHaveText(/^0x0 0x0/);
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  await click(page, (await grid(page))(1, 7));
+  await clickPart(page, small([]).circuit, "chip", 2);
+  await expect(await ram()).toHaveText(/^0x1 0x0/);
+
+  // Two switches on one input: refused, so nothing runs, and the way in says so.
+  await open([wire("x", ["t", "out"], ["chip", "a"])]);
+  await expect(status(page)).toContainText("Invalid");
+  await clickPart(page, small([]).circuit, "chip", 2);
+  await expect(page.getByRole("button", { name: "Look inside" })).toHaveAttribute("aria-disabled", "true");
+  await expect(status(page)).toContainText("Nothing is running to look into");
+  await expect(crumbs(page)).toHaveCount(0);
+});
+
 test("with Deltas on, a select moving a bus between sources shows it at X or Z for a delta, and no conflict is reported (ADR 0048)", async ({ page }) => {
   await importParts(
     page,

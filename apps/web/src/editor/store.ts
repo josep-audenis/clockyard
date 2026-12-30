@@ -56,7 +56,7 @@ export type EditorState = {
   circuit: Circuit;
   /** Selected component, junction and wire IDs. */
   selection: string[];
-  /** Why the last change of a part's size changed nothing, until the next edit: said in the status bar. */
+  /** Why the last change changed nothing (a part's size, a full sheet, a running chip), until the next edit: said in the status bar. */
   refusal: string | null;
   /** Switch values set by the user (0 or 1, or up to 2^width − 1 when wide). Transient: never saved with the document. */
   inputs: Record<string, number>;
@@ -210,6 +210,15 @@ export type EditorState = {
   main: { circuit: Circuit; past: Circuit[]; future: Circuit[] } | null;
   /** Undo histories of definitions not open, by definition ID. */
   histories: Record<string, { past: Circuit[]; future: Circuit[] }>;
+  /**
+   * The chips looked into (ADR 0052), outermost first, by ID: the shown sheet is the last one's, running as it does in
+   * the simulated sheet, which stays `circuit`. Empty while the simulated sheet itself is shown. See `shownCircuit`.
+   */
+  inside: string[];
+  /** Shows the inside of a chip on the shown sheet, live. Nothing is reloaded, and nothing in it can be changed. */
+  lookInside: (instance: string) => void;
+  /** Back to the sheet `depth` chips down; 0 is the simulated sheet. */
+  lookOut: (depth: number) => void;
   /** Opens a definition on its own sheet. */
   openSheet: (definition: string) => void;
   /** Back to the main circuit. */
@@ -504,7 +513,11 @@ const fresh = {
   armedNote: false,
   draftNote: null,
   watches: [],
+  inside: [],
 };
+
+/** What looking into a chip or back out leaves behind: IDs repeat between sheets, so a selection never outlives its own. */
+const looked = { selection: [], refusal: null, armed: null, armedDefinition: null, armedLabel: false, armedNote: false, draftNote: null };
 
 /** Traces the waveform panel shows at most (ADR 0026). */
 export const MAX_WATCHES = 16;
@@ -521,6 +534,87 @@ export function liveDefinitions(state: Pick<EditorState, "definitions" | "sheet"
 
 /** The main circuit, wherever the editor is. */
 export const mainCircuit = (state: Pick<EditorState, "main" | "circuit">) => state.main?.circuit ?? state.circuit;
+
+const NO_CIRCUIT: Circuit = { components: [], junctions: [], wires: [], notes: [] };
+
+/** The sheet on screen (ADR 0052): the simulated one, or the inside of the chip looked into. */
+export function shownCircuit({ circuit, inside, definitions }: Pick<EditorState, "circuit" | "inside" | "definitions">): Circuit {
+  let shown = circuit;
+  for (const id of inside) {
+    const chip = shown.components.find((c) => c.id === id);
+    shown = definitions.find((d) => d.id === chip?.definition)?.circuit ?? NO_CIRCUIT;
+  }
+  return shown;
+}
+
+/** What the engine puts before the ID of everything on the shown sheet: nothing, or the path of the chip and a `/`. */
+export const shownPrefix = ({ inside }: Pick<EditorState, "inside">) => inside.map((id) => `${id}/`).join("");
+
+/** Why nothing can be changed while looking inside a chip. */
+export const LOOKING = "You are looking inside a running chip. Edit component to change it.";
+
+type Answers = { [K in keyof EditorState]?: EditorState[K] extends (...args: never[]) => infer R ? R : never };
+/**
+ * The actions refused while looking inside a chip (ADR 0052), and what each answers: those that change a sheet, or act on
+ * it by an ID that the simulated sheet may have too. A new action goes here or in the test's list of those that may run.
+ */
+export const REFUSED_INSIDE = {
+  add: "",
+  addLabel: null,
+  addNote: null,
+  arm: undefined,
+  armChip: undefined,
+  armLabel: undefined,
+  armNote: undefined,
+  connect: null,
+  connectToWire: null,
+  copy: undefined,
+  cut: undefined,
+  duplicate: undefined,
+  makeComponent: LOOKING,
+  move: undefined,
+  paste: undefined,
+  record: undefined,
+  redo: undefined,
+  remove: undefined,
+  resetRoute: undefined,
+  revert: undefined,
+  rotate: undefined,
+  setAddressWidth: undefined,
+  setBinding: undefined,
+  setColumns: undefined,
+  setData: undefined,
+  setFields: undefined,
+  setInput: undefined,
+  setInputCount: undefined,
+  setInputs: undefined,
+  setIsa: undefined,
+  setLabel: undefined,
+  setName: undefined,
+  setNoteText: undefined,
+  setWidth: undefined,
+  shape: undefined,
+  toggle: undefined,
+  turnArmed: undefined,
+  undo: undefined,
+  watch: undefined,
+} satisfies Answers;
+/** Refused only with something to arm: Escape disarms on any sheet. */
+const ARMS = new Set(["arm", "armLabel", "armNote"]);
+
+/** `state` with the actions of `REFUSED_INSIDE` guarded, so that no control or key can reach the wrong sheet. */
+function lookOnly(state: EditorState, get: () => EditorState, refuse: () => void): EditorState {
+  const guarded = Object.entries(REFUSED_INSIDE).map(([name, answer]) => {
+    const act = state[name as keyof typeof REFUSED_INSIDE] as (...args: unknown[]) => unknown;
+    const guard = (...args: unknown[]) => {
+      if (get().inside.length === 0 || (ARMS.has(name) && !args[0])) return act(...args);
+      refuse();
+      return answer;
+    };
+    return [name, guard];
+  });
+  return { ...state, ...(Object.fromEntries(guarded) as Partial<EditorState>) };
+}
 
 const uses = (circuit: Circuit, definition: string) => circuit.components.some((c) => c.definition === definition);
 
@@ -543,7 +637,8 @@ const remember = (state: EditorState) => ({ past: [...state.past, state.circuit]
 /** A document edit: undoable, and it clears redo. */
 const edit = (state: EditorState, circuit: Circuit) => ({ ...withCircuit(state, circuit), ...remember(state) });
 
-export const useEditor = create<EditorState>()((set, get) => ({
+type Setter = (change: Partial<EditorState> | ((state: EditorState) => Partial<EditorState>)) => void;
+const editor = (set: Setter, get: () => EditorState): EditorState => ({
   metadata: { name: "Untitled", createdAt: now, modifiedAt: now },
   circuit: { components: [], junctions: [], wires: [], notes: [] },
   selection: [],
@@ -559,6 +654,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   sheet: null,
   main: null,
   histories: {},
+  inside: [],
   opens: 0,
   documents: 0,
   past: [],
@@ -714,6 +810,13 @@ export const useEditor = create<EditorState>()((set, get) => ({
     return null;
   },
 
+  lookInside: (id) =>
+    set((s) => {
+      const chip = shownCircuit(s).components.find((c) => c.id === id);
+      return s.definitions.some((d) => d.id === chip?.definition) ? { ...looked, inside: [...s.inside, id] } : s;
+    }),
+  lookOut: (depth) => set((s) => (depth < s.inside.length ? { ...looked, inside: s.inside.slice(0, depth) } : s)),
+
   openSheet: (id) =>
     set((s) => {
       const definitions = liveDefinitions(s);
@@ -821,8 +924,9 @@ export const useEditor = create<EditorState>()((set, get) => ({
     });
   },
 
-  select: (ids) => set({ selection: ids }),
-  selectAll: () => set(({ circuit }) => ({ selection: items(circuit).map((item) => item.id) })),
+  // Inside a chip there is no next edit to clear a refusal, so the next press does.
+  select: (ids) => set(({ inside }) => ({ selection: ids, ...(inside.length > 0 && { refusal: null }) })),
+  selectAll: () => set((state) => ({ selection: items(shownCircuit(state)).map((item) => item.id) })),
 
   copy: () =>
     set((state) => {
@@ -1160,7 +1264,9 @@ export const useEditor = create<EditorState>()((set, get) => ({
       if (!next) return state;
       return { ...withCircuit(state, next), past: [...state.past, state.circuit], future: rest };
     }),
-}));
+});
+
+export const useEditor = create<EditorState>()((set, get) => lookOnly(editor(set, get), get, () => set({ refusal: LOOKING })));
 
 // Instances are laid out from their definitions' pins, which change while a definition is edited.
 let laidOut: [Definition[], Circuit | null] | null = null;
