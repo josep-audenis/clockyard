@@ -1,13 +1,14 @@
-// Writes examples/reference-cpu-3.clockyard.json: Reference CPU 3 of ADR 0045, as specified in
-// docs/reference-cpu-3.md. Four registers in place of A, read onto two buses through tri-state
+// Writes examples/reference-cpu-3.clockyard.json, Reference CPU 3 of ADR 0045, as specified in
+// docs/reference-cpu-3.md, and examples/multiply.clockyard.json, the same with that page's
+// "Multiply" program. Four registers in place of A, read onto two buses through tri-state
 // buffers, and one control ROM addressed by the opcode, the op or cond bits, Z, C and the phase, so
 // its word is 0 outside the execute cycle and no line needs a gate of its own. The clock, the fetch,
 // the devices and the memory are the first CPU's (scripts/reference-cpu.mjs), the stack, the logic
 // unit and the shifts Reference CPU 2's (scripts/cpu2-pieces.mjs), at the same places in their
 // regions; the rest is new here. Laid out in regions joined by net labels (ADR 0039).
 //
-//   node scripts/reference-cpu-3.mjs           writes the file
-//   node scripts/reference-cpu-3.mjs --check   fails if the file is not what it would write
+//   node scripts/reference-cpu-3.mjs           writes the files
+//   node scripts/reference-cpu-3.mjs --check   fails if either file is not what it would write
 
 import { blocks, chip, io, ones, part, register } from "./cpu-pieces.mjs";
 import { addedParts } from "./cpu2-pieces.mjs";

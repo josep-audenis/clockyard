@@ -57,7 +57,8 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 
 ## Features
 
-> **Status: pre-alpha.** Phases 0–8 are done; Phase 9, a 16-bit computer, is under way: stepping one delta is built.
+> **Status: pre-alpha.** Phases 0–8 are done; Phase 9, a 16-bit computer, is under way: stepping one
+> delta and Reference CPU 4 are built.
 > See the [roadmap](docs/roadmap.md) for what is in and what comes next.
 
 - **Gates to buses.** AND, OR, XOR, NAND, NOR, XNOR, NOT, tri-state buffers,

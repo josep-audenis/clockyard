@@ -21,7 +21,8 @@ solution to challenge 10, which checks that those opcodes do nothing.
 
 [Reference CPU 3](reference-cpu-3.md) (ADR 0045) keeps this
 CPU's return stack and has four registers and an instruction set of its
-own.
+own; [Reference CPU 4](reference-cpu-4.md) (ADR 0049) is that one made 16
+bits wide.
 
 ## Machine
 

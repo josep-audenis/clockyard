@@ -1,11 +1,12 @@
-// Writes examples/reference-cpu-4.clockyard.json: Reference CPU 4 of ADR 0049, as specified in
-// docs/reference-cpu-4.md. It is Reference CPU 3's sheet (scripts/reference-cpu-3.mjs) with a 16-bit
+// Writes examples/reference-cpu-4.clockyard.json, Reference CPU 4 of ADR 0049, as specified in
+// docs/reference-cpu-4.md, and examples/multiply-16.clockyard.json, the same with that page's
+// "Multiply" program. It is Reference CPU 3's sheet (scripts/reference-cpu-3.mjs) with a 16-bit
 // data path: its registers, multiplexers and ALU adder are 16-bit blocks at the same places, and the
 // parts listed here are added, moved or replaced. The PC, the program ROM, the stack and the devices
 // but HEX stay 8 bits wide, so their buses are split and extended where they meet the data path.
 //
-//   node scripts/reference-cpu-4.mjs           writes the file
-//   node scripts/reference-cpu-4.mjs --check   fails if the file is not what it would write
+//   node scripts/reference-cpu-4.mjs           writes the files
+//   node scripts/reference-cpu-4.mjs --check   fails if either file is not what it would write
 
 import { blocks, chip, HEX_DIGITS, io, mux, ones, part, register, wires } from "./cpu-pieces.mjs";
 import { at, emit, inRegions } from "./reference-cpu.mjs";
@@ -381,7 +382,7 @@ const multiply = {
     createdAt: "2026-12-30T12:00:00.000Z",
     modifiedAt: "2026-12-30T12:00:00.000Z",
     notes:
-      "Multiply 16, on Reference CPU 4 (docs/reference-cpu-4.md): 456 × 123 by shifts and adds, the product on the four hex digits and OUT, then a halt. Set the speed to 100 Hz or more, choose Run until Halted lights and press Run: it stops at cycle 108 with DB18 (56,088), too large for the 8-bit CPUs.\n\nR0 holds the multiplicand, doubled each round; R1 the multiplier, halved each round, its low bit going to C; R2 the product; R3 the rounds left, 8 down to 0. Each round adds R0 to R2 when the bit was 1.\n\nRun until Fetch steps it one instruction at a time (two cycles each): watch R2 grow, 456, 1368, 5016, 12312, 26904, 56088. To multiply other numbers, select the ROM, change the LDI and LDH of R0 (its low and high byte) and the LDI of R1, up to 255, and Assemble; a product over 65,535 shows its low 16 bits.",
+      "Multiply 16, on Reference CPU 4 (docs/reference-cpu-4.md): 456 × 123 by shifts and adds, the product on the four hex digits and OUT, then a halt. Set the speed to 100 Hz or more, choose Run until Halted lights and press Run: it stops at cycle 108 with DB18 (56,088), too large for a byte.\n\nR0 holds the multiplicand, doubled each round; R1 the multiplier, halved each round, its low bit going to C; R2 the product; R3 the rounds left, 8 down to 0. Each round adds R0 to R2 when the bit was 1.\n\nRun until Fetch steps it one instruction at a time (two cycles each): watch R2 grow, 456, 1368, 5016, 12312, 26904, 56088. To multiply other numbers, select the ROM, change the LDI and LDH of R0 (its low and high byte) and the LDI of R1, up to 255, and Assemble; a product over 65,535 shows its low 16 bits.",
   },
   circuit: {
     ...sheet,
