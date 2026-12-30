@@ -37,11 +37,13 @@ export const CONTROL3 = [
   "outLoad",
   "hlt",
 ];
-const word = (...names) =>
+/** Makes control words of these lines: `wordOf(lines)("wr", "alu")` has those two bits set. */
+export const wordOf = (lines) => (...names) =>
   names.reduce((w, n) => {
-    if (!CONTROL3.includes(n)) throw new Error(`no control line ${n}`);
-    return w | (1 << CONTROL3.indexOf(n));
+    if (!lines.includes(n)) throw new Error(`no control line ${n}`);
+    return w | (1 << lines.indexOf(n));
   }, 0);
+const word = wordOf(CONTROL3);
 export const field3 = (name) => `cs.f${CONTROL3.indexOf(name)}`;
 
 /** Register operations by op (bits 3-0, docs/reference-cpu-3.md); 9 to 15 do nothing. */
@@ -89,7 +91,7 @@ export const control3 = Array.from({ length: 2048 }, (_, address) => {
 // --- The program the example opens with ------------------------------------------------
 
 // ADR 0045 item 6: the key held, on the digits and OUT, through two registers used as pointers.
-const program = [
+export const program = [
   "; Shows the key held on the hex digits and on OUT, until reset.",
   "",
   "        LDI R1, 0xFF    ; KEY's address",
@@ -101,7 +103,7 @@ const program = [
   "",
 ].join("\n");
 /** `program` as crates/asm assembles it; crates/sim-core/tests/cpu3.rs fails if the two drift apart. */
-const WORDS = [0x14ff, 0x18fc, 0x4100, 0x5200, 0xe000, 0xb002];
+export const WORDS = [0x14ff, 0x18fc, 0x4100, 0x5200, 0xe000, 0xb002];
 
 // --- The sheet -----------------------------------------------------------------------
 
@@ -150,7 +152,7 @@ const WRT = region(
   "Write and Z\nW, the value written: B, read, or\nthe ALU's sum or logic. Z ← 1 if\nW is 0 (for CMP and CPI too).",
 );
 const SHF = region("shifts", 2, 3, "Shifts\nbus A moved one bit left (SHL) or\nright (SHR), and the bit it drops.");
-const regions = [DEV, CLK, FET, MEM, CTL, DEC, REG, ALU, LOG, STK, WRT, SHF];
+export const regions = [DEV, CLK, FET, MEM, CTL, DEC, REG, ALU, LOG, STK, WRT, SHF];
 const R = Object.fromEntries(regions.map((r) => [r.key, r]));
 const put = (key, x, y) => at(R[key], x, y);
 
@@ -234,7 +236,7 @@ export const components = [
 
 const F = field3;
 const clocked = ["irl", "irh", "pc", "t", "h", "r0", "r1", "r2", "r3", "z", "c", "outr", "sptr", "hex", "sp"];
-const range = (n) => Array.from({ length: n }, (_, i) => i);
+export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const pairs = [
   // Clock, constants, phase and halt: the first CPU's.
   ["clk.out", "one.a"],
@@ -484,7 +486,7 @@ export const pairs = [
 ];
 
 /** Names of the nets that cross regions, by one of their ports. */
-const names = {
+export const names = {
   "clk.out": "clk",
   "one.out": "one",
   "zero.out": "zero",
@@ -520,7 +522,7 @@ const names = {
 };
 
 /** Where labels sit, where 3 cells out from their first port does not do: the first two CPUs' where the parts are theirs. */
-const spots = {
+export const spots = {
   // The first CPU's regions, with A now bus A and RAM[n] read.
   "clk@mem": [33, 33],
   "bus A@mem": [35, 38],

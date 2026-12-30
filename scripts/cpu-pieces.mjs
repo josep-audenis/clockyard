@@ -24,25 +24,25 @@ export const ones = (n) => Array(n).fill(1);
 
 // --- Pieces used many times ------------------------------------------------
 
-/** 8-bit 2-to-1 multiplexer: out = s ? b : a. A 1-bit select drives all 8 bits through a merger. */
-export const mux8 = {
-  id: "mux8",
-  name: "Mux 8",
+/** A 2-to-1 multiplexer of `width` bits: out = s ? b : a. A 1-bit select drives every bit through a merger. */
+export const mux = (id, name, width) => ({
+  id,
+  name,
   circuit: {
     components: [
-      part("a", "switch", 0, 0, { label: "a", width: 8 }),
-      part("b", "switch", 0, 4, { label: "b", width: 8 }),
+      part("a", "switch", 0, 0, { label: "a", width }),
+      part("b", "switch", 0, 4, { label: "b", width }),
       part("s", "switch", 0, 8, { label: "s" }),
-      part("fill", "merge", 8, 6, { fields: ones(8) }),
-      part("ns", "not", 14, 6, { width: 8 }),
-      part("ga", "and", 20, 0, { width: 8 }),
-      part("gb", "and", 20, 6, { width: 8 }),
-      part("go", "or", 28, 2, { width: 8 }),
-      part("out", "led", 36, 2, { label: "out", width: 8 }),
+      part("fill", "merge", 8, 6, { fields: ones(width) }),
+      part("ns", "not", 14, 6, { width }),
+      part("ga", "and", 20, 0, { width }),
+      part("gb", "and", 20, 6, { width }),
+      part("go", "or", 28, 2, { width }),
+      part("out", "led", 36, 2, { label: "out", width }),
     ],
     junctions: [],
     wires: wires([
-      ...Array.from({ length: 8 }, (_, i) => ["s.out", `fill.f${i}`]),
+      ...Array.from({ length: width }, (_, i) => ["s.out", `fill.f${i}`]),
       ["fill.out", "ns.in"],
       ["a.out", "ga.a"],
       ["ns.out", "ga.b"],
@@ -53,7 +53,8 @@ export const mux8 = {
       ["go.out", "out.in"],
     ]),
   },
-};
+});
+export const mux8 = mux("mux8", "Mux 8", 8);
 
 /** A register of `width` bits with load enable: on a rising clk, q takes d if en, else keeps its value. */
 export function register(id, name, width) {
