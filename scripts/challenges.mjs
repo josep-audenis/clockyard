@@ -1186,7 +1186,7 @@ const benchChallenges = [
       "Open Program, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 4's instruction set, so Assemble reads that language.",
       `The instructions, by opcode:\n${INSTRUCTIONS_4}`,
       "r and s are registers, R0 to R3, of 16 bits, and n is a number up to 255, such as 16 or 0xFF. A larger one takes two instructions, LDI and then LDH, since LDI clears the high byte: LDI R0, 0xC8 then LDH R0, 0x01 makes 0x01C8. " +
-        "LDR R0, [R1] loads the word R1 points at. RAM[n] is a word of 16 bits: LD and ST reach 0 to 0xEF, and LDR and STR those and 0x0100 to 0xFFFF. " +
+        "LDR R0, [R1] loads the word R1 points at. LD R0, 0xFF reads the number to start from. RAM's words are 16 bits: 0 to 0xEF, for LD, ST, LDR and STR, and 0x0100 to 0xFFFF, for LDR and STR only. " +
         "Every word and register starts at 0, and so do Z and C. Additions and subtractions wrap past 65,535. Every instruction that writes a register sets Z when all 16 bits of it are 0, else clears it. " +
         "ADD, ADI, SUB, SBI, CMP, CPI, SHL and SHR write C: 1 when an addition carries, or when a subtraction or comparison borrows nothing (r at least the other); the bit shifted out for a shift. " +
         "Every other instruction keeps C. CALL and RET keep the registers and flags; the return addresses go on a stack of their own, 16 deep.",

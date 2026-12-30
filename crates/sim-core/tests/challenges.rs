@@ -1251,11 +1251,12 @@ fn with_words(name: &str, words: &[u16]) -> CircuitDescription {
 }
 
 /// A program challenge's solution: its ROM is set to `isa` and holds its source as assembled; on the model (`run`: the
-/// cycles to halt and the RAM) each run's key gives the run's RAM; and the budget, one for every run, is twice the
+/// cycles to halt and the RAM) each run's key gives the run's RAM, which is all of `table`; and the budget, one for every run, is twice the
 /// longest count, rounded up to a hundred, and within the cap.
 fn holds_its_budget(
     name: &str,
     isa: &str,
+    table: std::ops::Range<u32>,
     assemble: impl Fn(&str) -> Vec<u16>,
     run_on_model: impl Fn(&[u16], u8) -> (u32, Vec<u32>),
 ) {
@@ -1298,8 +1299,10 @@ fn holds_its_budget(
             run.name
         );
         let (cycles, ram) = run_on_model(&words, run.steps[0].set["key"] as u8);
-        for (&at, &expected) in &run.steps[1].memory["ram"] {
-            assert_eq!(ram[at as usize], expected, "{}, RAM {at}", run.name);
+        let memory = &run.steps[1].memory["ram"];
+        assert_eq!(memory.len(), table.len(), "{}", run.name);
+        for at in table.clone() {
+            assert_eq!(ram[at as usize], memory[&at], "{}, RAM {at}", run.name);
         }
         longest = longest.max(cycles);
     }
@@ -1317,6 +1320,7 @@ fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_m
     holds_its_budget(
         "18-table",
         "cpu3",
+        0..48,
         |source| asm::cpu3::assemble(source).expect("it assembles"),
         |words, key| {
             let mut model = common::cpu3::Model::new(words);
@@ -1382,6 +1386,7 @@ fn the_collatz_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the
     holds_its_budget(
         "20-collatz",
         "cpu4",
+        0x100..0x140,
         |source| asm::cpu4::assemble(source).expect("it assembles"),
         |words, key| {
             let mut model = common::cpu4::Model::new(words);
