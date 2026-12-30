@@ -155,8 +155,10 @@ a CPU of your own. Three increments, each with its own ADR: an instance
 opened live inside the circuit around it, with the engine reporting parts
 by full path; an instruction set the user describes as a table, held in
 the project file and assembled by `crates/asm`; and a first computer, a
-small example that uses both. Next: increment 1, seeing inside a running
-chip, with its own ADR.
+small example that uses both. Increment 1, seeing inside a running chip,
+is designed in ADR 0052 (accepted). Four steps: the engine's reports by
+full path, the view to look at, what works inside it, and the
+measurements. Next: step 1.
 
 ## Phase 0 — Foundation ✅
 

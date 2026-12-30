@@ -1,6 +1,6 @@
 # 0052. Seeing inside a running chip
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-30
 - Depends on: ADR 0051 (the Phase 10 plan, increment 1); ADRs 0012,
   0016, 0017, 0021, 0026, 0033, 0035, 0038, 0040, 0044, 0048
