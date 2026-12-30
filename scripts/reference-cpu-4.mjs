@@ -64,7 +64,7 @@ const adder16 = {
     ]),
   },
 };
-const wide = [mux("mux16", "Mux 16", 16), register("reg16", "Register 16", 16), adder16];
+export const wide = [mux("mux16", "Mux 16", 16), register("reg16", "Register 16", 16), adder16];
 
 // --- The sheet -----------------------------------------------------------------------
 

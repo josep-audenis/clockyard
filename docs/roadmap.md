@@ -142,7 +142,8 @@ at cycle 108 with `DB18` on the four digits, in Playwright too. Increment
 3, challenges 19 and 20, is designed in ADR 0050 (accepted). Four
 steps: challenge 19, a bench round Reference CPU 4, challenge 20, and the
 about page. Step 1 is done: challenge 19 asks for a 16-bit ALU from 8-bit
-parts, with `LDH`'s byte beside add and subtract.
+parts, with `LDH`'s byte beside add and subtract. Step 2 is done: `challenges/benches/cpu4`,
+Reference CPU 4 cut from its sheet and held to the model on the bench.
 
 ## Phase 0 — Foundation ✅
 

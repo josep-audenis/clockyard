@@ -191,6 +191,17 @@ What exists to build on:
      `high` 1 expects `C`. Eight wrong ALUs fail: those of item 7, with
      `Z` from one byte tried for each byte.
 
+   *As built (step 2):*
+   - **One cut for both sheets:** `cutDefinition` in `scripts/computer.mjs`
+     takes a sheet's parts and wires, the parts left out and the width.
+     The `cpu3` bench it writes is the same as before.
+   - **The bench's read bus is the sheet's:** the devices' bytes are
+     chosen first and extended once, then `HEX`, then RAM or a device.
+   - **`cpu4.rs`** runs the bench through the same `Run` as the sheet, with
+     a reader of its own and the clock set as a switch. It stores to and
+     loads from each device and the RAM at its low byte under each bit of
+     the high byte.
+
 ## Alternatives considered
 
 - **The memory map for 19:** decode a 16-bit address, gate the RAM's
