@@ -1,6 +1,6 @@
 # 0051. Phase 10: see inside a running chip, and program a CPU of your own
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-30
 - Depends on: ADR 0047 (the Phase 9 plan, now built); ADRs 0012, 0017,
   0019, 0026, 0033, 0034, 0037, 0039, 0045, 0048, 0049; brief §2.3, §16

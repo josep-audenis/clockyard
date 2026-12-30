@@ -150,6 +150,14 @@ that writes a Collatz sequence from `0x0100` up, and a report names a
 increment 3 and Phase 9: the about page and the README count twenty
 challenges and list Phase 9 as done.
 
+**Phase 10 — planned** (ADR 0051): see inside a running chip, and program
+a CPU of your own. Three increments, each with its own ADR: an instance
+opened live inside the circuit around it, with the engine reporting parts
+by full path; an instruction set the user describes as a table, held in
+the project file and assembled by `crates/asm`; and a first computer, a
+small example that uses both. Next: increment 1, seeing inside a running
+chip, with its own ADR.
+
 ## Phase 0 — Foundation ✅
 
 Goal: repository set up; browser ↔ Rust/WASM round trip proven.
@@ -988,8 +996,9 @@ Reference CPU 4 (ADR 0049), is built: a 16-bit CPU with 65,536 words of
 RAM, held to a model after every cycle, and the `multiply-16` example.
 Increment 3, challenges 19 and 20 (ADR 0050), is built: a 16-bit ALU from
 8-bit parts, and a program for Reference CPU 4 that writes a Collatz
-sequence from `0x0100` up, on a `cpu4` bench. What follows Phase 9 is not
-decided.
+sequence from `0x0100` up, on a `cpu4` bench. Phase 10,
+seeing inside a running chip and programming a CPU of your own, is planned
+in ADR 0051 (accepted).
 
 Rough edges still open, each by design (ADR 0040):
 
@@ -1030,5 +1039,6 @@ widths above 32 (ADR 0014); the program editor for ROMs
 other than 16 bits wide (ADR 0019: each machine needs its own assembler),
 and Make component on a pass-through whose output reaches the selection's
 edge through an inside junction, which still joins it to the input pin
-(ADR 0040); and the items ADR 0047 leaves out of Phase 9, such as several
-clocks, Markdown in notes, a character display and a guided tutorial.
+(ADR 0040); and the items ADR 0051 leaves out of Phase 10, such as several
+clocks, Markdown in notes, a search in the parts panel, new challenges, a
+character display and a guided tutorial.
