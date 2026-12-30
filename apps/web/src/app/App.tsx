@@ -48,6 +48,7 @@ import { withContents } from "../editor/blueprints";
 import { BINDING, bindingName } from "../editor/buttons";
 import { deleteRefusal, liveDefinitions, liveWatches, mainCircuit, MAX_WATCHES, useEditor } from "../editor/store";
 import { assemble, check, connectEngine, control, disassemble, readMemory, setDeltas, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
+import { cut, cutDiagnostics } from "../simulation/paths";
 import type { AsmError, Diagnostic, Isa, Report } from "../simulation/protocol";
 import { WAVE_STRIDE } from "../simulation/protocol";
 import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "../storage/file";
@@ -1020,7 +1021,7 @@ function traceName(circuit: Circuit, loaded: Loaded, net: number, wire: string):
   const onNet = circuit.wires.filter((w) => loaded.wireNets[w.id] === net);
   const label = circuit.junctions.find((j) => j.name && onNet.some((w) => endOwner(w.from) === j.id || endOwner(w.to) === j.id));
   if (label?.name) return label.name;
-  const part = circuit.components.find((c) => c.id === loaded.netDrivers[net]);
+  const part = circuit.components.find((c) => c.id === cut("", loaded.netDrivers[net] ?? ""));
   if (!part) return wire;
   // A component's pins are keyed by their parts' IDs, which may be random: it is named by itself, as before ADR 0033.
   const port = part.kind === "custom" ? undefined : Object.entries(loaded.portNets[part.id] ?? {}).find(([, n]) => n === net)?.[0];
@@ -3166,7 +3167,7 @@ function StatusBar() {
         `Placing ${kindName({ kind: s.armed, definition: s.armedDefinition ?? undefined, props: { width: s.armedWidth } })}: click to place it, R turns it. Esc cancels.`,
   );
 
-  const diagnostics = [...(loaded?.diagnostics ?? []), ...runtime];
+  const diagnostics = cutDiagnostics("", [...(loaded?.diagnostics ?? []), ...runtime]);
   const errors = diagnostics.filter((d) => d.severity === "error");
   // A loop is reported once as an error; while its X remains, every later settle carries a warning instead (ADR 0035).
   const unsettled = diagnostics.find((d) => d.code === "unsettled");

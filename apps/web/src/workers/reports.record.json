@@ -1,0 +1,1052 @@
+{
+ "conflict": {
+  "netCount": 9,
+  "wireNets": {
+   "1": 7,
+   "2": 7,
+   "3": 5,
+   "4": 6,
+   "5": 6,
+   "6": 8,
+   "7": 8,
+   "cpu-2/1": 7,
+   "cpu-2/2": 6,
+   "cpu-2/3": 8,
+   "cpu-2/u/1": 7,
+   "cpu-2/u/2": 6,
+   "cpu-2/u/3": 8,
+   "cpu/1": 5,
+   "cpu/2": 6,
+   "cpu/3": 8,
+   "cpu/u/1": 5,
+   "cpu/u/2": 6,
+   "cpu/u/3": 8
+  },
+  "wireWidths": {
+   "1": 1,
+   "2": 1,
+   "3": 1,
+   "4": 1,
+   "5": 1,
+   "6": 1,
+   "7": 1,
+   "cpu-2/1": 1,
+   "cpu-2/2": 1,
+   "cpu-2/3": 1,
+   "cpu-2/u/1": 1,
+   "cpu-2/u/2": 1,
+   "cpu-2/u/3": 1,
+   "cpu/1": 1,
+   "cpu/2": 1,
+   "cpu/3": 1,
+   "cpu/u/1": 1,
+   "cpu/u/2": 1,
+   "cpu/u/3": 1
+  },
+  "drivers": [
+   null,
+   "cpu-2",
+   "cpu-2",
+   "cpu",
+   "cpu",
+   "n",
+   "on",
+   "s",
+   "cpu-2"
+  ],
+  "buses": {
+   "8": [
+    "cpu",
+    "cpu-2"
+   ]
+  },
+  "ports": {
+   "s": {
+    "out": 7
+   },
+   "n": {
+    "in": 7,
+    "out": 5
+   },
+   "on": {
+    "out": 6
+   },
+   "cpu-2": {
+    "y": 8
+   },
+   "cpu": {
+    "y": 8
+   },
+   "l": {
+    "in": 8
+   }
+  },
+  "diagnostics": [
+   {
+    "severity": "warning",
+    "code": "unconnectedInput",
+    "message": "input cpu-2/un.in is unconnected and reads 0",
+    "ids": [
+     "cpu-2"
+    ]
+   },
+   {
+    "severity": "warning",
+    "code": "unconnectedInput",
+    "message": "input cpu/un.in is unconnected and reads 0",
+    "ids": [
+     "cpu"
+    ]
+   },
+   {
+    "severity": "warning",
+    "code": "unmatchedLabel",
+    "message": "label `x` joins nothing else on this sheet",
+    "ids": [
+     "cpu-2"
+    ]
+   },
+   {
+    "severity": "warning",
+    "code": "unmatchedLabel",
+    "message": "label `x` joins nothing else on this sheet",
+    "ids": [
+     "cpu"
+    ]
+   }
+  ],
+  "runtime": [],
+  "log": [
+   [],
+   {
+    "delta": 1,
+    "parts": [
+     "s"
+    ]
+   },
+   [],
+   {
+    "delta": 2,
+    "parts": [
+     "cpu-2",
+     "n"
+    ]
+   },
+   [],
+   {
+    "delta": 3,
+    "parts": [
+     "cpu"
+    ]
+   },
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   {
+    "delta": 1,
+    "parts": [
+     "on"
+    ]
+   },
+   [],
+   {
+    "delta": 2,
+    "parts": [
+     "cpu",
+     "cpu-2"
+    ]
+   },
+   [],
+   {
+    "delta": 3,
+    "parts": [
+     "cpu",
+     "cpu-2"
+    ]
+   },
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "busConflict",
+     "message": "tri-state buffers cpu-2/u/t (0x1) and cpu/u/t (0x0) drive one bus at once; it reads X where they differ",
+     "ids": [
+      "cpu-2",
+      "cpu"
+     ],
+     "bus": 7
+    }
+   ],
+   [
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1
+   ]
+  ]
+ },
+ "loop": {
+  "netCount": 6,
+  "wireNets": {
+   "1": 5,
+   "2": 5,
+   "3": 4,
+   "o-2/1": 5,
+   "o-2/2": 1,
+   "o-2/3": 1,
+   "o-2/4": 2,
+   "o-2/5": 2,
+   "o/1": 5,
+   "o/2": 3,
+   "o/3": 3,
+   "o/4": 4,
+   "o/5": 4
+  },
+  "wireWidths": {
+   "1": 1,
+   "2": 1,
+   "3": 1,
+   "o-2/1": 1,
+   "o-2/2": 1,
+   "o-2/3": 1,
+   "o-2/4": 1,
+   "o-2/5": 1,
+   "o/1": 1,
+   "o/2": 1,
+   "o/3": 1,
+   "o/4": 1,
+   "o/5": 1
+  },
+  "drivers": [
+   null,
+   "o-2",
+   "o-2",
+   "o",
+   "o",
+   "s"
+  ],
+  "buses": {},
+  "ports": {
+   "s": {
+    "out": 5
+   },
+   "o-2": {
+    "y": 2
+   },
+   "o": {
+    "y": 4
+   },
+   "l": {
+    "in": 4
+   }
+  },
+  "diagnostics": [],
+  "runtime": [],
+  "log": [
+   [],
+   {
+    "delta": 1,
+    "parts": [
+     "s"
+    ]
+   },
+   [],
+   {
+    "delta": 2,
+    "parts": [
+     "o",
+     "o-2"
+    ]
+   },
+   [],
+   {
+    "delta": 3,
+    "parts": [
+     "o",
+     "o-2"
+    ]
+   },
+   [],
+   {
+    "delta": 4,
+    "parts": [
+     "o",
+     "o-2"
+    ]
+   },
+   [],
+   {
+    "delta": 5,
+    "parts": [
+     "o",
+     "o-2"
+    ]
+   },
+   [
+    {
+     "severity": "error",
+     "code": "unstable",
+     "message": "circuit did not settle within 69 deltas: oscillating loop, now unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   null,
+   [],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "warning",
+     "code": "unsettled",
+     "message": "a loop did not settle, and these outputs are still unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    {
+     "severity": "error",
+     "code": "unstable",
+     "message": "circuit did not settle within 69 deltas: oscillating loop, now unknown (X)",
+     "ids": [
+      "o-2",
+      "o"
+     ]
+    }
+   ],
+   [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1
+   ]
+  ]
+ },
+ "files": {
+  "examples/4-bit-adder.clockyard.json": "a6607d88de8d6a89f794ab1cab79b05bd47d1e292b8e9ca6f4efd48cfc3d9414",
+  "examples/8-bit-adder.clockyard.json": "f1aefdd6c16363bb64b19d0615d73202f711132dc5411413202ab6a4da4a3c90",
+  "examples/8-bit-counter.clockyard.json": "2519f099c05ad0609622a08a1c7279cfceb6074f6c53b364a5b85db8dbe894e3",
+  "examples/and-gate.clockyard.json": "5f663d460d2579cbeaea9b79bdd26d7904f27ec9228303a83c2abdec2e43da1c",
+  "examples/cascade-fanout.clockyard.json": "34149f7944ffde8debc2beb582469761a2fa94f0a4aadaee22f9dbf92de2532b",
+  "examples/catch-2.clockyard.json": "4b7df88c56983c87999c1bb601d2a9cf1e41ef388f0f2a75c795c79b7486257e",
+  "examples/catch.clockyard.json": "45ec9f4eb4a21795de50bdfa8216e062b9bfe7e7c081af4721587ebbb2f1025c",
+  "examples/devices.clockyard.json": "cd956255e12c3accacd8908f44c30ea1fa1fd5d501b7224eae9569b638cb539e",
+  "examples/half-adder.clockyard.json": "311d36a9ae45ccdfc0c5229fa5d06843f69267cbd392939018478e6b04c18a89",
+  "examples/multiply-16.clockyard.json": "46d3434ba4ecb1d3038fb20c9a99c44cdc95270a13b9e65400fb5a6cbd656468",
+  "examples/multiply.clockyard.json": "bf77a86a427327f8e04e7d5dd8905736cc08710fd08ea5ab1d1eac207a8ef796",
+  "examples/reference-cpu-2.clockyard.json": "dd0587373f7fcbea27d58af61823866dc0a1e26ae4bfbf8b52a36cb4cef20a7e",
+  "examples/reference-cpu-3.clockyard.json": "5828c880e90d416438b8137fa81a081e0e42e81e87443f3736b0dd9da95014cc",
+  "examples/reference-cpu-4.clockyard.json": "53075ccec08d0c7bff0b8b41d0175933bd6f3c672769c01f28bda99eaee26f85",
+  "examples/reference-cpu.clockyard.json": "3743a449d522d04418da642741c1a10d2df586ab847e00251eed96d2adffa8f2",
+  "examples/shared-bus.clockyard.json": "9948990de0ece1939ec184fdddc6b88690ab4846928ca0895f244e9a36eb6335",
+  "challenges/benches/cpu.clockyard.json": "52911a9c8dd0162fef33f47471f070ba84cf652da553d455b93339eb0eac6581",
+  "challenges/benches/cpu2.clockyard.json": "b9715b3fb7a7d4c7b67f4dc09f321cc8544c9701dc35418e4fcb368ab87c2512",
+  "challenges/benches/cpu3.clockyard.json": "31d65802488f71c6b473521c4658f56c920f13254667967f7ee1d8d1e7b83027",
+  "challenges/benches/cpu4.clockyard.json": "3c5e16dcf8e609b135a6f364249d857bedc7e999b56d732854e70a3a553b7058",
+  "challenges/benches/display.clockyard.json": "dbc9d9cc3885340a1e8f1db4faf966f14b2c957a05f0db1de3d15bdbdc19e269",
+  "challenges/benches/program.clockyard.json": "e492bf8901bb33c045f571d8e2ba115760020fec2c9fce2960abdeffbc2862a1",
+  "challenges/solutions/01-inverter.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/02-xor.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/03-half-adder.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/04-full-adder.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/05-adder8.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/06-register.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/07-register8.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/08-counter8.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/09-alu.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/10-cpu.clockyard.json": "55673410f31833a32a9042410aebcb75f480077a94a6ffa9e538a0ef9ab2ec65",
+  "challenges/solutions/11-program.clockyard.json": "a83a731bf17efb31f91dca17b9e8395f41ad2857cb5ac5eaf3b78ec414441aeb",
+  "challenges/solutions/12-display.clockyard.json": "746eeca7fc697505432ed9b082eb2ce4011a91cd21113072307030446961736c",
+  "challenges/solutions/13-decoder.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/14-shifter.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/15-stack.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/16-drawing.clockyard.json": "09efad50be32f19e49634eec3c438fcb4bc73f2ba20b36197e9d9d4268b1f87f",
+  "challenges/solutions/17-register-file.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/18-table.clockyard.json": "492c90e64011a10f9c33c2126fd0875c7aaea7b38ef780f301abfa3da237cd26",
+  "challenges/solutions/19-alu16.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/solutions/20-collatz.clockyard.json": "6cf2856a8a7978536fc3420712bb253fb7bde1ff6bd6e6af58a5eb78b93172fc",
+  "challenges/starters/01-inverter.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/02-xor.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/03-half-adder.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/04-full-adder.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/05-adder8.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/06-register.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/07-register8.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/08-counter8.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/09-alu.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/10-cpu.clockyard.json": "52911a9c8dd0162fef33f47471f070ba84cf652da553d455b93339eb0eac6581",
+  "challenges/starters/11-program.clockyard.json": "e492bf8901bb33c045f571d8e2ba115760020fec2c9fce2960abdeffbc2862a1",
+  "challenges/starters/12-display.clockyard.json": "dbc9d9cc3885340a1e8f1db4faf966f14b2c957a05f0db1de3d15bdbdc19e269",
+  "challenges/starters/13-decoder.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/14-shifter.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/15-stack.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/16-drawing.clockyard.json": "b9715b3fb7a7d4c7b67f4dc09f321cc8544c9701dc35418e4fcb368ab87c2512",
+  "challenges/starters/17-register-file.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/18-table.clockyard.json": "31d65802488f71c6b473521c4658f56c920f13254667967f7ee1d8d1e7b83027",
+  "challenges/starters/19-alu16.clockyard.json": "7d528215945f63030eac618647c6a34f7b91d01019a7ca5ccdb357aa3d4e6e84",
+  "challenges/starters/20-collatz.clockyard.json": "3c5e16dcf8e609b135a6f364249d857bedc7e999b56d732854e70a3a553b7058"
+ }
+}

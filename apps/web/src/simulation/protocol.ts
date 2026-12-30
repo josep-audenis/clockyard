@@ -35,7 +35,7 @@ export type Diagnostic = {
   severity: "error" | "warning";
   code: string;
   message: string;
-  /** Document IDs (components, wires) involved. */
+  /** Components and wires involved: by full path (ADR 0052, `paths.ts`), or by top-level ID when it refuses a load. */
   ids: string[];
   /** A `busConflict`'s bus: the same for one bus while the circuit stays loaded (ADR 0044). */
   bus?: number;
@@ -136,7 +136,7 @@ export type Report =
     }
   | { result: "refused"; reason: string };
 
-/** A held settle's next delta (ADR 0048): its number from 1, and the top-level parts it evaluates. */
+/** A held settle's next delta (ADR 0048): its number from 1, and the parts it evaluates, by full path (ADR 0052). */
 export type Held = { delta: number; parts: string[] };
 
 /** Why a run ended by itself: its LED lit (by ID), or a loop did not settle. */
@@ -154,11 +154,11 @@ export type Result =
       wireNets: Record<string, number>;
       /** Wire ID → width of its net in bits (1 for a net of junctions only). */
       wireWidths: Record<string, number>;
-      /** Component ID → port name → net index. */
+      /** Component path → port name → net index: every part, every instance by its output pins, every pin inside one (ADR 0052). */
       portNets: Record<string, Record<string, number>>;
-      /** Net index → ID of the top-level part driving it, null for ground (ADR 0016). */
+      /** Net index → the part driving it, by full path (ADR 0052), null for ground (ADR 0016). */
       netDrivers: (string | null)[];
-      /** Each net several tri-state buffers share → the top-level parts that own its buffers (ADRs 0035, 0040). */
+      /** Each net several tri-state buffers share → the parts that own its buffers, by full path (ADRs 0035, 0040, 0052). */
       busDrivers: Record<number, string[]>;
       diagnostics: Diagnostic[];
     }
@@ -169,7 +169,7 @@ export type Result =
    * `stopped`: why the last run ended by itself (ADR 0021), on every state until the next load, Run, Pause,
    * Step, Reset or delta step; never for a pause.
    * `deltas`: delta stepping is on. `held`: a settle is held (ADR 0048), and its next delta is number `delta`, which
-   * evaluates `parts` (top-level IDs, a bus as all its buffers); the nets are as the last delta left them.
+   * evaluates `parts` (full paths, a bus as all its buffers); the nets are as the last delta left them.
    */
   | {
       type: "state";

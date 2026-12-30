@@ -181,9 +181,9 @@ struct Loaded<'a> {
     /// Wire ID → width of its net. Per wire, since every undriven net is net 0.
     wire_widths: &'a BTreeMap<String, u32>,
     port_nets: &'a PortNets,
-    /// Net index → the top-level part driving it, `null` for ground (ADR 0016).
+    /// Net index → the part driving it, by full path (ADR 0052), `null` for ground (ADR 0016).
     net_drivers: Vec<Option<&'a str>>,
-    /// Each net several tri-state buffers share (ADR 0035) → the top-level parts that own its buffers: Make
+    /// Each net several tri-state buffers share (ADR 0035) → the parts that own its buffers, by full path: Make
     /// component may not split them (ADR 0040).
     bus_drivers: BTreeMap<u32, Vec<&'a str>>,
     /// Validation results: errors, or warnings such as unconnected inputs.
@@ -339,8 +339,8 @@ impl Engine {
         Ok(serde_json::to_string(&self.loaded()?.finish())?)
     }
 
-    /// The held settle's next delta as `{ delta, parts }` JSON: its number from 1, and the top-level parts it will
-    /// evaluate. Nothing while no settle is held or nothing is loaded.
+    /// The held settle's next delta as `{ delta, parts }` JSON: its number from 1, and the parts it will
+    /// evaluate, by full path. Nothing while no settle is held or nothing is loaded.
     pub fn held(&self) -> Option<String> {
         let held = self.sim.as_ref()?.held()?;
         Some(serde_json::json!({ "delta": held.delta, "parts": held.parts }).to_string())

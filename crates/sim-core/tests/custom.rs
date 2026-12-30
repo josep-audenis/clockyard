@@ -137,11 +137,11 @@ fn definitions_nest_and_an_unconnected_instance_input_reads_zero() {
         "components": components, "connections": wires(&list), "definitions": [full_adder(), add2]
     })))
     .expect("valid");
-    // The low adder's carry-in pin is not wired inside add2: reads 0, and is reported as the top-level instance.
+    // The low adder's carry-in pin is not wired inside add2: reads 0, and is reported by its full path (ADR 0052).
     assert!(
-        warnings
-            .iter()
-            .all(|d| d.code == Code::UnconnectedInput && d.ids == vec!["x".to_string()])
+        warnings.iter().all(
+            |d| d.code == Code::UnconnectedInput && d.ids.iter().all(|id| id.starts_with("x/"))
+        )
     );
     assert!(!warnings.is_empty());
     for a in 0..4u32 {
@@ -455,7 +455,7 @@ fn pins_that_drive_one_wire_are_outputs_joined() {
 }
 
 #[test]
-fn net_drivers_name_the_top_level_part_and_an_instance_for_a_gate_inside_it() {
+fn net_drivers_name_a_gate_inside_an_instance_by_its_path() {
     let mut components = vec![json!({ "id": "f", "kind": "custom", "definition": "fa" })];
     for (id, kind) in [
         ("fa", "switch"),
@@ -480,8 +480,8 @@ fn net_drivers_name_the_top_level_part_and_an_instance_for_a_gate_inside_it() {
     assert_eq!(drivers.len(), sim.nets().len());
     assert_eq!(drivers[0], None);
     assert_eq!(driver("f-wa"), Some("fa"));
-    assert_eq!(driver("f-ws"), Some("f"));
-    assert_eq!(driver("f-wo"), Some("f"));
+    assert_eq!(driver("f-ws"), Some("f/x2"));
+    assert_eq!(driver("f-wo"), Some("f/o"));
 }
 
 #[test]
@@ -507,8 +507,7 @@ fn an_instance_reports_its_output_pins_as_ports() {
 }
 
 #[test]
-fn an_output_pin_no_wire_reaches_and_nested_instances_are_not_reported_and_a_kept_load_reports_too()
-{
+fn a_pin_no_wire_reaches_is_not_reported_nested_pins_are_and_a_kept_load_reports_too() {
     // `half` passes A to Y; its pin Z is wired neither inside nor out. `outer` holds a `half` of its own.
     let half = json!({
         "id": "half",
@@ -535,7 +534,15 @@ fn an_output_pin_no_wire_reaches_and_nested_instances_are_not_reported_and_a_kep
     let sim = Simulator::load(&circuit).expect("valid").0;
     assert_eq!(sim.port_nets()["x"].keys().collect::<Vec<_>>(), ["Y"]);
     assert_eq!(sim.port_nets()["o"].keys().collect::<Vec<_>>(), ["Q"]);
-    assert!(!sim.port_nets().contains_key("o/inner"));
+    // Two levels down, by path: the inner instance's output, and each pin by its own port on the net of its wire.
+    let net = |id: &str, port: &str| sim.port_nets()[id][port];
+    assert_eq!(sim.port_nets()["o/inner"].keys().collect::<Vec<_>>(), ["Y"]);
+    assert_eq!(net("o/inner", "Y"), sim.wire_nets()["o/o2"]);
+    assert_eq!(net("o/inner/a", "out"), sim.wire_nets()["o/o1"]);
+    assert_eq!(net("o/inner/y", "in"), sim.wire_nets()["o/inner/i1"]);
+    assert_eq!(net("o/p", "out"), sim.wire_nets()["o/o1"]);
+    assert_eq!(net("o/q", "in"), sim.wire_nets()["o/o2"]);
+    assert!(!sim.port_nets().contains_key("x/z"), "no wire reaches Z");
     let kept = Simulator::load_keeping(&circuit, &sim).expect("valid").0;
-    assert_eq!(kept.port_nets()["x"], sim.port_nets()["x"]);
+    assert_eq!(kept.port_nets(), sim.port_nets());
 }

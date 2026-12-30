@@ -4,8 +4,10 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::catalog::{Kind, Port, mask};
-use crate::description::{CircuitDescription, Code, Diagnostic, Endpoint, Shape};
-use crate::elaborate::{CUSTOM, elaborate, lift, top};
+use crate::description::{
+    CircuitDescription, Code, ComponentDesc, DefinitionDesc, Diagnostic, Endpoint, Shape,
+};
+use crate::elaborate::{CUSTOM, elaborate, lift};
 
 /// Net 0 is never driven: unconnected inputs read it as 0.
 const GROUND: u32 = 0;
@@ -242,7 +244,7 @@ struct Held {
 pub struct Holding {
     /// The number of the next delta, counted from 1.
     pub delta: usize,
-    /// The top-level parts the next delta evaluates, each once, in ID order; a bus as every buffer on it.
+    /// The parts the next delta evaluates, by full path (ADR 0052), each once, in ID order; a bus as every buffer on it.
     pub parts: Vec<String>,
 }
 
@@ -458,49 +460,78 @@ impl Simulator {
             previous.is_none_or(|p| p.held.is_none()),
             "a held settle is finished before a reload"
         );
-        // Custom components are flattened first (ADR 0012); diagnostics name top-level IDs.
+        // Custom components are flattened first (ADR 0012). A circuit that loads names parts by their full path
+        // (ADR 0052); an error refusing one names the top-level ID, as there is nothing to look into.
         let flat = elaborate(description)?;
         match Self::compile(&flat, previous) {
             Ok((mut sim, warnings)) => {
                 sim.report_pins(description, &flat);
-                Ok((sim, lift(warnings)))
+                Ok((sim, warnings))
             }
             Err(errors) => Err(lift(errors)),
         }
     }
 
-    /// Lists each top-level instance's output pins as its ports (ADR 0033), so they can be read like a part's. Inputs
-    /// are left out, so a net an instance drives is named by its output even when wired back to its own input.
-    /// Elaboration makes pin `p` of instance `i` a junction `i/<p's part>`, whose net is that of any wire on it.
+    /// Lists every instance's output pins as its ports (ADR 0033), so they can be read like a part's, and every pin
+    /// inside it by the port it has on its definition's own sheet (ADR 0052). An instance's inputs are left out, so a
+    /// net it drives is named by its output even when wired back to its own input. Elaboration makes pin `p` of
+    /// instance `i` a junction `i/<p's part>`, whose net is that of any wire on it.
     fn report_pins(&mut self, description: &CircuitDescription, flat: &CircuitDescription) {
-        let mut junction_nets = BTreeMap::new();
+        let mut junctions = BTreeMap::new();
         for wire in &flat.connections {
             let Some(&net) = self.wire_nets.get(&wire.id) else {
                 continue;
             };
             for end in [&wire.from, &wire.to] {
                 if let Endpoint::Junction { junction } = end {
-                    junction_nets.entry(junction.as_str()).or_insert(net);
+                    junctions.entry(junction.as_str()).or_insert(net);
                 }
             }
         }
-        for instance in description.components.iter().filter(|c| c.kind == CUSTOM) {
-            let Some(definition) = description
-                .definitions
-                .iter()
-                .find(|d| Some(d.id.as_str()) == instance.definition.as_deref())
-            else {
+        let definitions = description
+            .definitions
+            .iter()
+            .map(|d| (d.id.as_str(), d))
+            .collect();
+        self.report_level("", &description.components, &definitions, &junctions);
+    }
+
+    /// `report_pins` for the instances among `components`, whose IDs start with `prefix`, and those inside them. The
+    /// circuit has been elaborated, so no definition holds itself.
+    fn report_level(
+        &mut self,
+        prefix: &str,
+        components: &[ComponentDesc],
+        definitions: &BTreeMap<&str, &DefinitionDesc>,
+        junctions: &BTreeMap<&str, u32>,
+    ) {
+        for instance in components.iter().filter(|c| c.kind == CUSTOM) {
+            let name = instance.definition.as_deref().unwrap_or("");
+            let Some(definition) = definitions.get(name) else {
                 continue;
             };
-            let pins = definition
-                .outputs
-                .iter()
-                .filter_map(|pin| {
-                    let junction = format!("{}/{}", instance.id, pin.component);
-                    Some((pin.name.clone(), *junction_nets.get(junction.as_str())?))
-                })
-                .collect();
-            self.port_nets.insert(instance.id.clone(), pins);
+            let id = format!("{prefix}{}", instance.id);
+            let mut outputs = BTreeMap::new();
+            let ins = definition.inputs.iter().map(|pin| (pin, "out"));
+            let outs = definition.outputs.iter().map(|pin| (pin, "in"));
+            for (pin, port) in ins.chain(outs) {
+                let part = format!("{id}/{}", pin.component);
+                let Some(&net) = junctions.get(part.as_str()) else {
+                    continue;
+                };
+                if port == "in" {
+                    outputs.insert(pin.name.clone(), net);
+                }
+                self.port_nets
+                    .insert(part, BTreeMap::from([(port.to_string(), net)]));
+            }
+            self.report_level(
+                &format!("{id}/"),
+                &definition.components,
+                definitions,
+                junctions,
+            );
+            self.port_nets.insert(id, outputs);
         }
     }
 
@@ -1151,7 +1182,7 @@ impl Simulator {
         let mut report = self.finish();
         let dirty = self.apply_inputs(&targets);
         let settled = self.settle(dirty);
-        report.extend(lift(self.report(settled)));
+        report.extend(self.report(settled));
         Ok(report)
     }
 
@@ -1215,7 +1246,7 @@ impl Simulator {
             return Vec::new();
         };
         let settled = self.settled(report);
-        lift(self.report(settled))
+        self.report(settled)
     }
 
     /// Runs the rest of a held settle at once (ADR 0048), and returns its report as the input change or tick would
@@ -1226,7 +1257,7 @@ impl Simulator {
         };
         let report = self.run_deltas(held.dirty, self.limit() - held.deltas);
         let settled = self.settled(report);
-        lift(self.report(settled))
+        self.report(settled)
     }
 
     /// The held settle's next delta and the parts it evaluates, if one is held (ADR 0048).
@@ -1235,7 +1266,7 @@ impl Simulator {
         let mut parts: Vec<String> = self
             .parts_of(&held.dirty)
             .iter()
-            .map(|id| top(id).to_string())
+            .map(|id| id.to_string())
             .collect();
         parts.sort_unstable();
         parts.dedup();
@@ -1304,17 +1335,16 @@ impl Simulator {
         &self.wire_widths
     }
 
-    /// Part ID → port name → net, for every part, and for every top-level instance by its output pins' names (a pin no
-    /// wire reaches is left out).
+    /// Part ID → port name → net, for every part, every instance by its output pins' names, and every pin inside an
+    /// instance by its own port (a pin no wire reaches is left out). IDs are full paths (ADR 0052).
     pub fn port_nets(&self) -> &PortNets {
         &self.port_nets
     }
 
     /// Each bus (a net resolved from several tri-state buffers, ADR 0035) →
-    /// the top-level parts that own its buffers, each once, in ID order. A
-    /// buffer inside an instance is reported as the instance, as
-    /// [`Simulator::net_drivers`] does; an instance whose output only follows
-    /// the bus through its pins owns no buffer, so it is not one (ADR 0040).
+    /// the parts that own its buffers, by full path (ADR 0052), each once, in
+    /// ID order. An instance whose output only follows the bus through its
+    /// pins owns no buffer, so none of its parts is named (ADR 0040).
     pub fn bus_drivers(&self) -> BTreeMap<u32, Vec<&str>> {
         let owner = |net: &u32| {
             let buffer = &self.prims[*net as usize - 1];
@@ -1322,7 +1352,7 @@ impl Simulator {
                 matches!(buffer.op, Op::Tri),
                 "a bus is resolved from buffers"
             );
-            top(&self.ids[buffer.part as usize])
+            self.ids[buffer.part as usize].as_str()
         };
         let bus = |(p, prim): (usize, &Prim)| {
             matches!(prim.op, Op::Resolve).then(|| {
@@ -1336,12 +1366,11 @@ impl Simulator {
         self.prims.iter().enumerate().filter_map(bus).collect()
     }
 
-    /// Net index → the top-level part that drives it, `None` for ground.
-    /// Primitive `p` drives net `p + 1`; a part inside an instance is reported
-    /// as the instance (ADR 0016), and a bus as its buffer with the lowest ID
-    /// (ADR 0035).
+    /// Net index → the part that drives it, by full path (ADR 0052), `None`
+    /// for ground. Primitive `p` drives net `p + 1`; a bus is reported as its
+    /// buffer with the lowest ID (ADR 0035).
     pub fn net_drivers(&self) -> Vec<Option<&str>> {
-        let driver = |p: &Prim| Some(top(&self.ids[p.part as usize]));
+        let driver = |p: &Prim| Some(self.ids[p.part as usize].as_str());
         std::iter::once(None)
             .chain(self.prims.iter().map(driver))
             .collect()
@@ -1617,13 +1646,13 @@ impl Simulator {
             // This only moves the waveform window along.
             self.record();
             let standing = self.standing();
-            return lift(self.report(standing));
+            return self.report(standing);
         }
         let (mut last, mut seen) = (None, Vec::new());
         for _ in 0..count {
             last = self.tick_once();
             if last.as_ref().is_some_and(Diagnostic::is_error) {
-                return lift(last.into_iter().collect());
+                return last.into_iter().collect();
             }
             self.note(&mut seen);
         }
@@ -1651,7 +1680,7 @@ impl Simulator {
 
     /// The report of a call that settled many times (ADR 0044 item 3): the last settle's warning, then every bus
     /// seen in conflict, in resolver order, as the last settle found it if it lasts, else as first seen with its
-    /// tick. Lifted to top-level IDs.
+    /// tick.
     fn merged(
         &self,
         last: Option<Diagnostic>,
@@ -1667,7 +1696,7 @@ impl Simulator {
                 }
             }
         });
-        lift(last.into_iter().chain(buses).collect())
+        last.into_iter().chain(buses).collect()
     }
 
     /// Ticks as `tick` does until net `net` rises: it read a known 0 just before a tick
@@ -1711,7 +1740,7 @@ impl Simulator {
                 return Until {
                     ticks: self.time - start,
                     rose,
-                    diagnostics: lift(last.into_iter().collect()),
+                    diagnostics: last.into_iter().collect(),
                 };
             }
             self.note(&mut seen);
@@ -1767,7 +1796,7 @@ impl Simulator {
                 _ => {}
             }
         }
-        lift(self.settle_fresh())
+        self.settle_fresh()
     }
 
     /// Records `nets`, in this order: a net already watched keeps its record,
