@@ -55,10 +55,15 @@ export function benchOf(challenge: Challenge): CircuitDescription | undefined {
 
 /** The steps a pass counts: the challenge's own, or those of all its runs. */
 const stepCount = (challenge: Challenge) => challenge.steps.length + (challenge.runs ?? []).reduce((n, run) => n + run.steps.length, 0);
-/** A mismatch's name in words: an output pin or LED as it is, a memory byte (`ram[16]`) as "RAM byte 16". */
-const named = (name: string) => {
+/**
+ * A mismatch's name in words: an output pin or LED as it is, a memory byte (`ram[16]`) as "RAM byte 16", and a word
+ * wider than a byte as "RAM word 0x0100", since its address may be past 255 (ADR 0050).
+ */
+const named = (name: string, width: number) => {
   const byte = /^(\w+)\[(\d+)\]$/.exec(name);
-  return byte ? `${byte[1] === "ram" ? "RAM" : byte[1]} byte ${byte[2]}` : name;
+  if (!byte) return name;
+  const at = width > 8 ? `word 0x${Number(byte[2]).toString(16).toUpperCase().padStart(4, "0")}` : `byte ${byte[2]}`;
+  return `${byte[1] === "ram" ? "RAM" : byte[1]} ${at}`;
 };
 
 /**
@@ -83,7 +88,7 @@ export function reportText(report: Report, challenge: Challenge): string {
         ? `Passed all ${challenge.runs.length} runs, ${report.steps} steps: ${challenge.runs.map((run) => run.name).join("; ")}.`
         : `Passed, ${report.steps} of ${stepCount(challenge)} steps.`;
     case "failed": {
-      const wrong = report.mismatches.map(({ name, expected, got, unknown, width }) => `${named(name)} should be ${expected} but is ${showUnknown(got, width, unknown)}`).join("; ");
+      const wrong = report.mismatches.map(({ name, expected, got, unknown, width }) => `${named(name, width)} should be ${expected} but is ${showUnknown(got, width, unknown)}`).join("; ");
       // On a bench the run is named, and its steps are counted within it (ADR 0034).
       const steps = challenge.runs?.find((run) => run.name === report.run)?.steps.length ?? challenge.steps.length;
       const where = `${report.run === undefined ? "Step" : `Run ${report.run}, step`} ${report.step + 1} of ${steps} failed.`;

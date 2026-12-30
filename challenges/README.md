@@ -31,7 +31,9 @@ writes them, and `pnpm verify` fails if they are out of date.
 - `benches/cpu4`: the `program` bench round Reference CPU 4 (ADR 0050), cut
   as Reference CPU 3 is. Its data, data addresses, RAM words, `HEX` and
   output are 16 bits wide, its RAM holds 65,536 words, and the devices
-  answer only when an address's high byte is 0. For challenge 20.
+  answer only when an address's high byte is 0. For challenge 20, whose
+  solution, `solutions/20-collatz`, writes each term through a pointer in
+  `R1`; the expected words come from the sequence's rule.
 - `solutions/10-cpu`, `11-program` and `12-display` are those benches with
   the reference part in the slot: the reference CPU cut along its memory
   boundary, a program that sums 1 to the key, and the screen interface. A
@@ -70,6 +72,7 @@ holds the cut CPU and the display, on their benches, to the same model of
 | `17-register-file` | `clk`, `we`, `wsel[2]`, `rsel[2]`, `d[8]` → `q[8]`: four registers on one bus | gates, dff, split, merge, tri (8-bit register provided) |
 | `18-table` | `addr[8]` → `word[16]`: a program for Reference CPU 3 that writes Fibonacci terms through a pointer | rom (Reference CPU 3 provided on the bench) |
 | `19-alu16` | `A[16]`, `B[16]`, `sub`, `high` → `Y[16]`, `C`, `Z`: `ADD`, `SUB` and `LDH` | gates, split, merge (8-bit adder and multiplexer provided) |
+| `20-collatz` | `addr[8]` → `word[16]`: a program for Reference CPU 4 that writes a Collatz sequence from `0x0100` | rom (Reference CPU 4 provided on the bench) |
 
 A clocked challenge changes its data inputs with `clk` low, and nothing
 else in the step that raises `clk`, so every edge samples settled inputs.

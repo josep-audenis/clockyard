@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computers, program } from "./computer.mjs";
 import { mux8, register as pieceRegister } from "./cpu-pieces.mjs";
-import { cpuRuns, DIAGONAL, displayRuns, DRAW_CYCLES, drawRuns, FIBONACCI, FIBONACCI_WORDS, programRuns, SUM, TABLE_CYCLES, tableRuns } from "./cpu-runs.mjs";
+import { COLLATZ, COLLATZ_CYCLES, COLLATZ_WORDS, collatz, collatzRuns, cpuRuns, DIAGONAL, displayRuns, DRAW_CYCLES, drawRuns, FIBONACCI, FIBONACCI_WORDS, programRuns, SUM, TABLE_CYCLES, tableRuns } from "./cpu-runs.mjs";
 import { assemble as assemble2 } from "./reference-cpu-2.mjs";
 
 const root = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -1065,6 +1065,16 @@ const INSTRUCTIONS_3 = [
   "E OUT r: out = r",
   "F HLT: halt",
 ].join("\n");
+// Reference CPU 4's (docs/reference-cpu-4.md), for challenge 20: the third's, but for RET's word and LDH in its place.
+const INSTRUCTIONS_4 = INSTRUCTIONS_3.split("\n")
+  .map((line) => {
+    if (line.startsWith("0 ")) return "0 NOP: nothing / RET, with 1 in bits 3-0: pop PC";
+    if (line.startsWith("1 ")) return "1 LDI r, n: r = n, the high byte 0";
+    if (line.startsWith("A ")) return "A ANI r, n: r = r and n, the high byte 0";
+    if (line.startsWith("D ")) return "D LDH r, n: the high byte of r = n, the low byte kept";
+    return line;
+  })
+  .join("\n");
 const benchChallenges = [
   {
     file: "10-cpu",
@@ -1160,6 +1170,30 @@ const benchChallenges = [
     ].join("\n\n"),
     parts: ["rom"],
     runs: tableRuns,
+  },
+  {
+    file: "20-collatz",
+    slot: "cpu4",
+    title: "Collatz",
+    // The reference: each term written through the pointer in R1, then halved or tripled.
+    reference: program(COLLATZ_WORDS, COLLATZ, "cpu4"),
+    text: [
+      "Write a program for Reference CPU 4 that writes a sequence. It starts from a number n, at least 1, read at address 0xFF. If a term is even, the next is half of it; if it is odd, the next is three times it plus 1. " +
+        `Write n and every term after it, up to and including the first 1, at RAM 0x0100, 0x0101 and so on, then halt. From 7 that is ${collatz(7).join(", ")}.`,
+      `Terms outgrow a byte: from 255 they reach ${Math.max(...collatz(255)).toLocaleString("en")}. And the table is past 0x00FF, the last address LD and ST can name, so write it with STR through a register that holds a 16-bit address.`,
+      `The check starts from ${collatzRuns.length} numbers, each with at most ${Math.max(...collatzRuns.map((run) => collatz(run.steps[0].set.key).length))} terms, and gives each ${COLLATZ_CYCLES.toLocaleString("en")} clock cycles to halt. ` +
+        "Some others take far longer: 27 has 112 terms. The check reads the 64 words from 0x0100: the terms, then zeros. It reads no other RAM, so keep what you like below 0x00F0.",
+      "Open Program, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 4's instruction set, so Assemble reads that language.",
+      `The instructions, by opcode:\n${INSTRUCTIONS_4}`,
+      "r and s are registers, R0 to R3, of 16 bits, and n is a number up to 255, such as 16 or 0xFF. A larger one takes two instructions, LDI and then LDH, since LDI clears the high byte: LDI R0, 0xC8 then LDH R0, 0x01 makes 0x01C8. " +
+        "LDR R0, [R1] loads the word R1 points at. LD R0, 0xFF reads the number to start from. RAM's words are 16 bits: 0 to 0xEF, for LD, ST, LDR and STR, and 0x0100 to 0xFFFF, for LDR and STR only. " +
+        "Every word and register starts at 0, and so do Z and C. Additions and subtractions wrap past 65,535. Every instruction that writes a register sets Z when all 16 bits of it are 0, else clears it. " +
+        "ADD, ADI, SUB, SBI, CMP, CPI, SHL and SHR write C: 1 when an addition carries, or when a subtraction or comparison borrows nothing (r at least the other); the bit shifted out for a shift. " +
+        "Every other instruction keeps C. CALL and RET keep the registers and flags; the return addresses go on a stack of their own, 16 deep.",
+      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program fill RAM. Select Data and enter 0x0100 under From address to see the table.",
+    ].join("\n\n"),
+    parts: ["rom"],
+    runs: collatzRuns,
   },
 ];
 for (const c of benchChallenges) {

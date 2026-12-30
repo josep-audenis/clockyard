@@ -202,6 +202,14 @@ What exists to build on:
      loads from each device and the RAM at its low byte under each bit of
      the high byte.
 
+   *As built (step 3):*
+   - **The reference** is the trial program of item 4: 18 words, 950 cycles
+     from 255, so the limit is 1,900. The text gives 27's 112 terms as an
+     example of a sequence the check leaves out.
+   - **`challenges.rs`** checks both table challenges' solutions and budgets
+     with one function. Besides the wrong programs of item 7, it passes a
+     program that makes the address without `LDH`, as item 3 says it must.
+
 ## Alternatives considered
 
 - **The memory map for 19:** decode a 16-bit address, gate the RAM's
