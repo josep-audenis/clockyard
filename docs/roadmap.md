@@ -94,7 +94,7 @@ Playwright: challenge 18's starter fails and its solution passes through
 the Check button, and challenge 17's file with a read decoder that enables
 two buffers fails with `0xXX` on `q`.
 
-**Phase 9 — done** (ADR 0047): a 16-bit computer, and stepping one
+**Phase 9 — ✅ done** (ADR 0047): a 16-bit computer, and stepping one
 delta. Three increments, each with its own ADR: stepping one delta (the
 brief's single simulation event step), its rule in
 `docs/simulation-model.md` first and held to a whole settle by a property

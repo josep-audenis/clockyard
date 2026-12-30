@@ -3,7 +3,7 @@
 //! switches on its input pins and LEDs on its output pins, and runs the
 //! challenge's steps on a fresh [`Simulator`].
 //!
-//! Challenges 10 to 12 (ADR 0034) are checked on a bench that is a circuit of
+//! Challenges 10 to 12, 16, 18 and 20 (ADR 0034) are checked on a bench that is a circuit of
 //! its own, a computer with one slot: [`check_on`] puts the definition in the
 //! slot and runs the challenge's runs, each a program on a fresh bench.
 

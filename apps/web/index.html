@@ -403,7 +403,7 @@
           <div class="wrap">
             <h3 id="l4">Challenges</h3>
             <p class="layer-lede narrow">
-              Twenty challenges climb from an inverter to a CPU of your own, a program for it and its screen, then to the pieces of the second CPU: a decoder, a shifter, a stack, and a program that draws through a routine. Two are the third CPU's: a register file on one bus, and a program that fills a table through a pointer. The last two are the 16-bit CPU's: its ALU from 8-bit parts, and a program that writes a sequence past the first 256 words of RAM. Each asks for a component with named pins. <em>Check</em> runs it on a test bench inside the
+              Twenty challenges climb from an inverter to a CPU of your own, a program for it and its screen, then to the pieces of the second CPU: a decoder, a shifter, a stack, and a program that draws through a routine. Two are the third CPU's: a register file on one bus, and a program that fills a table through a pointer. The last two are the 16-bit CPU's: an ALU for it from 8-bit parts, and a program that writes a sequence past the first 256 words of RAM. Each asks for a component with named pins. <em>Check</em> runs it on a test bench inside the
               engine, and any circuit built from the allowed parts that behaves correctly passes. When one fails, you see which step failed, the inputs
               it set, and which outputs were wrong.
             </p>
@@ -417,9 +417,9 @@
               <li data-challenge="07-register8"><span>8-bit register</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers</small></li>
               <li data-challenge="08-counter8"><span>8-bit counter</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers</small></li>
               <li data-challenge="09-alu"><span>ALU</span><small><span class="visually-hidden">Parts: </span>gates, splitters, mergers, an 8-bit adder</small></li>
-              <li data-challenge="10-cpu"><span>CPU</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers, ROMs</small></li>
+              <li data-challenge="10-cpu"><span>CPU</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers, ROMs, 8-bit and one-bit registers, an 8-bit multiplexer, an 8-bit adder</small></li>
               <li data-challenge="11-program"><span>Program</span><small><span class="visually-hidden">Parts: </span>assembly, in the CPU's ROM</small></li>
-              <li data-challenge="12-display"><span>Display</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers</small></li>
+              <li data-challenge="12-display"><span>Display</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers, an 8-bit register</small></li>
               <li data-challenge="13-decoder"><span>Instruction decoder</span><small><span class="visually-hidden">Parts: </span>gates, splitters, mergers</small></li>
               <li data-challenge="14-shifter"><span>Shifter</span><small><span class="visually-hidden">Parts: </span>gates, splitters, mergers</small></li>
               <li data-challenge="15-stack"><span>Stack</span><small><span class="visually-hidden">Parts: </span>gates, D flip-flops, splitters, mergers, RAM, a 4-bit register, a full adder</small></li>

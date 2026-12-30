@@ -11,7 +11,7 @@ const starters = import.meta.glob<string>("../../../../challenges/starters/*.clo
   import: "default",
 });
 
-// The benches of challenges 10 to 12 (ADR 0034): circuits with a slot for the part a challenge asks for.
+// The benches of challenges 10 to 12, 16, 18 and 20 (ADR 0034): circuits with a slot for the part a challenge asks for.
 const benches = import.meta.glob<string>("../../../../challenges/benches/*.clockyard.json", {
   eager: true,
   query: "?raw",
