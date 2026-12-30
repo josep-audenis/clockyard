@@ -9,13 +9,13 @@
 
 import { blocks, chip, HEX_DIGITS, io, mux, ones, part, register, wires } from "./cpu-pieces.mjs";
 import { at, emit, inRegions } from "./reference-cpu.mjs";
-import { components as third, CONTROL3, control3, names as names3, pairs as pairs3, program, range, regions as regions3, spots as spots3, WORDS } from "./reference-cpu-3.mjs";
+import { components as third, CONTROL3, control3, names as names3, pairs as pairs3, program, range, regions as regions3, spots as spots3, wordOf, WORDS } from "./reference-cpu-3.mjs";
 
 // --- The control ROM ---------------------------------------------------------------
 
 /** Reference CPU 3's control lines, and `high`: the immediate is n over bus A's low byte (LDH). */
 export const CONTROL4 = [...CONTROL3, "high"];
-const word = (...names) => names.reduce((w, n) => w | (1 << CONTROL4.indexOf(n)), 0);
+const word = wordOf(CONTROL4);
 export const field4 = (name) => `cs.f${CONTROL4.indexOf(name)}`;
 const F = field4;
 /** Reference CPU 3's words, at its addresses, but for RET, now op 1 of opcode 0, and LDH in its place. */
@@ -70,7 +70,7 @@ const wide = [mux("mux16", "Mux 16", 16), register("reg16", "Register 16", 16), 
 /** Region notes that say something else here. */
 const texts = {
   dev: "Devices\nData addresses 0x00FC to 0x00FF: KEY,\nthe key held; the screen's byte SPTR,\nSDATA; HEX on four digits. OUT.",
-  mem: "Memory and I/O\n65,536 words. 0x00F0-0x00FF are I/O:\nRAM writes are gated off there. read is\nRAM or a device, its high byte 0.",
+  mem: "Memory and I/O\n65,536 words. 0x00F0-0x00FF are I/O:\nRAM writes are gated off there. KEY,\nSPTR and SDATA read with high byte 0.",
   ctl: "Control\nA ROM addressed by the opcode, Z, C,\nExecute and sel: op (bits 3-0) for\nopcodes 0-7, cond (11-8) for 8-F.\nimm is n, or n over bus A's low byte.",
   reg: "Registers (R0-R3)\n16 bits each. Register r drives bus A,\ns bus B, through tri-state buffers.\nr takes W when wr is 1.",
   alu: "ALU\nbus A + B, or bus A − B as A + ¬B + 1,\non 16 bits. B is bus B, or imm. C takes\nthe carry, or the bit a shift dropped.",

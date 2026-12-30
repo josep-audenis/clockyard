@@ -37,11 +37,13 @@ export const CONTROL3 = [
   "outLoad",
   "hlt",
 ];
-const word = (...names) =>
+/** Makes control words of these lines: `wordOf(lines)("wr", "alu")` has those two bits set. */
+export const wordOf = (lines) => (...names) =>
   names.reduce((w, n) => {
-    if (!CONTROL3.includes(n)) throw new Error(`no control line ${n}`);
-    return w | (1 << CONTROL3.indexOf(n));
+    if (!lines.includes(n)) throw new Error(`no control line ${n}`);
+    return w | (1 << lines.indexOf(n));
   }, 0);
+const word = wordOf(CONTROL3);
 export const field3 = (name) => `cs.f${CONTROL3.indexOf(name)}`;
 
 /** Register operations by op (bits 3-0, docs/reference-cpu-3.md); 9 to 15 do nothing. */

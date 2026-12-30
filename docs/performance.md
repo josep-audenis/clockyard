@@ -806,7 +806,7 @@ to 10,000 for the second, 9,748 to 9,993 for the third, 9,652 to 9,978 for the f
 
 **Natively,** `examples/bench` on the four files, six runs, each a median of five: medians of about 644,000 ticks per
 second for the first CPU, 596,000 for the second (93%), 323,000 for the third (50%) and 283,000 for the fourth (44%). It
-has 19% more nets than the third and runs at 88% of its speed. It is still fourteen times what the 10,000 setting asks.
+has 19% more nets than the third and runs at 88% of its speed. It is still twenty-eight times what the 10,000 setting asks.
 
 ## Buses (ADR 0044)
 

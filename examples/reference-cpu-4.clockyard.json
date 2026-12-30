@@ -9845,7 +9845,7 @@
           "x": 0,
           "y": 44
         },
-        "text": "Memory and I/O\n65,536 words. 0x00F0-0x00FF are I/O:\nRAM writes are gated off there. read is\nRAM or a device, its high byte 0."
+        "text": "Memory and I/O\n65,536 words. 0x00F0-0x00FF are I/O:\nRAM writes are gated off there. KEY,\nSPTR and SDATA read with high byte 0."
       },
       {
         "id": "note-ctl",

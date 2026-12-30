@@ -417,6 +417,14 @@ fn every_pair_of_registers_reads_and_writes_as_its_fields_say() {
             let mut expected = values;
             expected[r] = values[r].wrapping_add(values[s]);
             assert_eq!((state.r, state.out), (expected, expected[r]), "{r}, {s}");
+            // Every register operation, then STR and LDR, on the pair: the circuit against the model.
+            let mut words = vec![];
+            let fields = (r << 10 | s << 8) as u16;
+            for word in (0x6000..0x6009).chain([0x5000, 0x4000]) {
+                words.extend(assemble(&loads));
+                words.push(word | fields);
+            }
+            after(&words, 2 * words.len());
         }
     }
 }
@@ -591,17 +599,18 @@ fn reserved_words_do_nothing() {
         s
     };
     let nop = run(0);
+    // r = 0 and s = 1, which differ, so a register written in error shows.
     for op in 2..16 {
-        assert_eq!(run(op), nop, "0x0, op {op}");
-        assert_eq!(run(0x0FF0 | op), nop, "0x0, op {op}, ignored bits set");
+        assert_eq!(run(0x0100 | op), nop, "0x0, op {op}");
+        assert_eq!(run(0x01F0 | op), nop, "0x0, op {op}, ignored bits set");
     }
     for op in 9..16 {
-        assert_eq!(run(0x6500 | op), nop, "0x6, op {op}");
+        assert_eq!(run(0x6100 | op), nop, "0x6, op {op}");
     }
     for cond in 5..16 {
         assert_eq!(run(0xB0C8 | cond << 8), nop, "0xB, cond {cond}");
     }
-    assert_eq!(run(0x0FF0), nop, "NOP with ignored bits set");
+    assert_eq!(run(0x01F0), nop, "NOP with ignored bits set");
 }
 
 #[test]
@@ -617,8 +626,9 @@ fn a_word_runs_as_the_assemblers_whatever_its_ignored_bits_hold() {
     let run = |word: u16| {
         let mut words = setup.clone();
         words.push(word);
-        // One word in 64 runs on the circuit too; all of them there would take minutes.
-        let mut s = if word % 64 == 0 {
+        // One word in 61 runs on the circuit too, a step that meets every op and field; all of them there would take
+        // minutes.
+        let mut s = if word.is_multiple_of(61) {
             after(&words, 2 * words.len())
         } else {
             let mut model = Model::new(&words);
