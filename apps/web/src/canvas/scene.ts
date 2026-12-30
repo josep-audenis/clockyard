@@ -28,7 +28,7 @@ import { buttonValues, keyHolds } from "../editor/buttons";
 import { armedProps, shownCircuit, shownPrefix, useEditor } from "../editor/store";
 import { cutDiagnostics, cutSorted } from "../simulation/paths";
 import type { Endpoint } from "../simulation/protocol";
-import { awaitingInputs, useSim, watchMemory } from "../simulation/sync";
+import { awaitingInputs, useSim, watchMemory, type Loaded } from "../simulation/sync";
 import {
   endAt,
   dragSegment,
@@ -119,16 +119,17 @@ export const useCanvasHints = create<{
 /** The zoom controls' commands, bound while a canvas is mounted; `letGo` ends a drag and every hold on a button or key. */
 export const viewControls: { zoomBy?: (factor: number) => void; fit?: () => void; show?: (p: Point) => void; letGo?: () => void } = {};
 
-/** Why a chip cannot be looked into while the circuit has errors. */
-export const NOT_RUNNING = "Nothing is running to look into: the circuit has errors.";
+/** Why a chip cannot be looked into with no circuit loaded, or null when one is. */
+export const whyNotInside = (loaded: Loaded | null) =>
+  loaded === null ? "Nothing is running to look into yet: the engine is starting." : loaded.netCount === 0 ? "Nothing is running to look into: the circuit has errors." : null;
 
 /**
  * Shows the inside of a chip on the shown sheet, live (ADR 0052). Whatever is held is let go first, under the sheet it is
  * on: nothing is reloaded, so nothing else would release it.
  */
 export function lookInside(chip: string) {
-  // With errors nothing is loaded, so there is nothing running to look into.
-  if (!useSim.getState().loaded?.netCount) return useEditor.setState({ refusal: NOT_RUNNING });
+  const refusal = whyNotInside(useSim.getState().loaded);
+  if (refusal) return useEditor.setState({ refusal });
   viewControls.letGo?.();
   useEditor.getState().lookInside(chip);
 }
@@ -1214,6 +1215,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const editor = useEditor.getState();
     const looking = editor.inside.length > 0;
+    // Said until the next press: the circuit's own error is what needs reading.
+    if (editor.refusal !== null && editor.refusal === whyNotInside(useSim.getState().loaded)) useEditor.setState({ refusal: null });
+    const plain = e.button === 0 && !e.shiftKey && !spaceHeld && !editor.armed && !editor.armedLabel && !editor.armedNote;
+    const pressed = plain ? hitTest(shownCircuit(editor), p, pick(), currentRoutes(shownCircuit(editor))) : null;
+    presses = [presses[1], pressed?.type === "component" ? pressed.id : null];
     // ADR 0038: a press on a push button's cap holds it until this pointer lets go, starts no gesture, and keeps the
     // keys where they are; on a bound button it gives the circuit the keys. Its port, nearer, still draws a wire.
     if (e.button === 0 && !spaceHeld && !editor.armed && !editor.armedLabel && !looking) {
@@ -1328,6 +1334,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       g.moved ||= Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) > DRAG_THRESHOLD;
       const anchor = g.starts[g.id];
       const current = positionOf(editor.circuit, g.id);
+      if (g.moved) presses[1] = null;
       if (g.moved && anchor && current) {
         // Snap the item under the pointer; everything else selected moves by the same cells.
         const dx = Math.round(p.x - g.grab.x) - anchor.x;
@@ -1412,13 +1419,16 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     else schedule();
   };
 
+  /**
+   * The part each of the last two presses only pressed: null for one that hit no part, placed something or dragged. A
+   * double-click's first press may have placed the chip under its second.
+   */
+  let presses: [string | null, string | null] = [null, null];
   /** A double-click on a chip looks inside it (ADR 0052). */
-  const onDoubleClick = (e: MouseEvent) => {
-    const editor = useEditor.getState();
-    if (e.shiftKey || spaceHeld || editor.armed || editor.armedLabel || editor.armedNote) return;
-    const circuit = shownCircuit(editor);
-    const hit = hitTest(circuit, toWorld(e), pick(), currentRoutes(circuit));
-    if (hit?.type === "component" && circuit.components.some((c) => c.id === hit.id && c.kind === "custom")) lookInside(hit.id);
+  const onDoubleClick = () => {
+    const [first, second] = presses;
+    presses = [null, null];
+    if (second !== null && first === second && shownCircuit(useEditor.getState()).components.some((c) => c.id === second && c.kind === "custom")) lookInside(second);
   };
 
   /** Zooms to `wanted` (clamped), keeping screen point (sx, sy) over the same world point. */
@@ -1521,7 +1531,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       Object.assign(view, back);
       useCanvasHints.setState({ zoom: back.zoom });
       behind.length = depth;
-    } else {
+    } else if (depth > 0) {
       behind.push({ ...view });
       fit();
     }
@@ -1784,10 +1794,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
   const unsubscribe = [
     useEditor.subscribe(schedule),
     useEditor.subscribe((s, before) => {
-      // Another sheet or document: the simulated sheet is shown again, and views kept were of sheets it held.
-      if (s.opens !== before.opens) behind.length = 0;
-      if (s.documents !== before.documents) safely(frameOpened);
-      else if (s.opens === before.opens && s.inside !== before.inside) safely(() => showInside(s.inside.length));
+      // Another document is framed afresh; another sheet gets the view the simulated one had, as without a look inside.
+      if (s.documents !== before.documents) {
+        behind.length = 0;
+        safely(frameOpened);
+      } else if (s.inside !== before.inside) safely(() => showInside(s.inside.length));
     }),
     useSim.subscribe(schedule),
     // A reload that failed (components added while looking) leaves nothing running to look into.

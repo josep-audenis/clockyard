@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { definitionName, definitionsVersion, layoutOf } from "../canvas/layout";
-import { lookInside, lookOut, mountCanvas, NOT_RUNNING, useCanvasHints, viewControls } from "../canvas/scene";
+import { lookInside, lookOut, mountCanvas, useCanvasHints, viewControls, whyNotInside } from "../canvas/scene";
 import {
   contains,
   endOwner,
@@ -2172,7 +2172,7 @@ function CommitField({
 function PartProperties({ part }: { part: CircuitComponent }) {
   const name = useEditor((s) => s.definitions.find((d) => d.id === part.definition)?.name);
   const looking = useEditor(isLooking);
-  const running = useSim((s) => (s.loaded?.netCount ?? 0) > 0);
+  const closed = useSim((s) => whyNotInside(s.loaded));
   const id = useId();
   return (
     <div className="inspector-body">
@@ -2274,17 +2274,17 @@ function PartProperties({ part }: { part: CircuitComponent }) {
           <button
             type="button"
             className="button type-label"
-            aria-disabled={!running || undefined}
+            aria-disabled={closed !== null || undefined}
             aria-describedby={`${id}-look`}
             onClick={() => {
               lookInside(part.id);
-              focusCanvas();
+              if (closed === null) focusCanvas();
             }}
           >
             Look inside
           </button>
           <p id={`${id}-look`} className="field-hint">
-            {running ? "Shows it as it runs here, to look at." : NOT_RUNNING}
+            {closed ?? "Shows it as it runs here, to look at."}
           </p>
           <button
             type="button"
