@@ -55,6 +55,7 @@ replacement.
 | [0047](0047-phase-9-plan.md) | Phase 9: a 16-bit computer, and stepping one delta | Accepted |
 | [0048](0048-stepping-one-delta.md) | Stepping one delta | Accepted |
 | [0049](0049-reference-cpu-4.md) | Reference CPU 4: a 16-bit CPU | Accepted |
+| [0050](0050-challenges-19-and-20.md) | Challenges 19 and 20: a 16-bit ALU made from bytes, and a sequence written above address 0x00FF | Accepted |
 
 ## Template
 
