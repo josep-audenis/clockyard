@@ -2803,7 +2803,7 @@ test("rough edges (ADR 0040): Make component on one gate gives a chip clear of t
   await expect(challenge(page).getByText(/^The opcodes:/)).toContainText("0 NOP: nothing");
 });
 
-test("challenges 13 to 15 and 17: each starter fails and each solution passes (ADR 0041, ADR 0046)", async ({ page }) => {
+test("challenges 13 to 15, 17 and 19: each starter fails and each solution passes (ADRs 0041, 0046 and 0050)", async ({ page }) => {
   await page.goto("/simulator/");
   for (const [button, name, title, steps, failure] of [
     ["13. Instruction decoder", "13-decoder", "Instruction decoder", 256, /^Step 241 of 256 failed\. With hi = /],
@@ -2811,6 +2811,7 @@ test("challenges 13 to 15 and 17: each starter fails and each solution passes (A
     ["15. Stack", "15-stack", "Stack", 115, /^Step 6 of 115 failed\. .*sp should be 1 but is 0\.$/],
     // Nothing is wired to the starter's q, which reads ground: 0, not Z.
     ["17. Register file", "17-register-file", "Register file", 66, /^Step 8 of 66 failed\. .*q should be 60 but is 0\.$/],
+    ["19. 16-bit ALU", "19-alu16", "16-bit ALU", 61, /^Step 1 of 61 failed\. With A = 255, B = 1, sub = 0, high = 0: Y should be 256 but is 0\.$/],
   ] as const) {
     await openTab(page, "Learn");
     await challenges(page).getByRole("button", { name: button }).click();

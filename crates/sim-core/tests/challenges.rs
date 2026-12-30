@@ -70,7 +70,7 @@ fn refusal(report: Report) -> String {
 }
 
 #[test]
-fn there_are_eighteen_challenges() {
+fn the_challenges_are_listed_in_order() {
     assert_eq!(
         all(),
         [
@@ -91,7 +91,8 @@ fn there_are_eighteen_challenges() {
             "15-stack",
             "16-drawing",
             "17-register-file",
-            "18-table"
+            "18-table",
+            "19-alu16"
         ]
     );
 }
@@ -391,6 +392,22 @@ fn plausible_wrong_circuits_fail() {
     Mutant::new("15-stack")
         .rewire(("ad2", "a"), ("spr", "q"))
         .fails();
+    // The 16-bit ALU (ADR 0050 item 7): the low byte's carry left out (high is 0 in every sum); the high adder's carry
+    // in taken from sub; C from the low adder; Z from the low byte, the high byte, or the adder; high taking B's high
+    // byte; and high losing A's low byte.
+    let alu16 = || Mutant::new("19-alu16");
+    alu16().rewire(("hi", "Cin"), ("high", "out")).fails();
+    alu16().rewire(("hi", "Cin"), ("sub", "out")).fails();
+    alu16().rewire(("C", "in"), ("lo", "Cout")).fails();
+    alu16().rewire(("zo", "b"), ("ml", "out")).fails();
+    alu16().rewire(("zo", "a"), ("mh", "out")).fails();
+    alu16()
+        .rewire(("zo", "a"), ("lo", "S"))
+        .rewire(("zo", "b"), ("hi", "S"))
+        .fails();
+    alu16().rewire(("mh", "b"), ("sb", "f1")).fails();
+    alu16().rewire(("ml", "b"), ("lo", "S")).fails();
+
     // The register file (ADR 0046 item 7): a write that ignores we, line 1 decoding wsel 2, a register that loads on
     // every we, and one that also loads on wsel 1 (line 3 with bit 0 in place of bit 1).
     Mutant::new("17-register-file")

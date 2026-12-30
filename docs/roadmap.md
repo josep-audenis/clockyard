@@ -139,7 +139,10 @@ browser it runs at 98.6% of the first CPU's speed at the 10,000 setting
 (`docs/performance.md`). Step 5 is done, and with it increment 2: the
 `multiply-16` example, from the same generator, runs 456 × 123 to its halt
 at cycle 108 with `DB18` on the four digits, in Playwright too. Increment
-3, challenges 19 and 20, is designed in ADR 0050 (accepted).
+3, challenges 19 and 20, is designed in ADR 0050 (accepted). Four
+steps: challenge 19, a bench round Reference CPU 4, challenge 20, and the
+about page. Step 1 is done: challenge 19 asks for a 16-bit ALU from 8-bit
+parts, with `LDH`'s byte beside add and subtract.
 
 ## Phase 0 — Foundation ✅
 

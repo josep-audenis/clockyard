@@ -183,6 +183,14 @@ What exists to build on:
 
    Each challenge's Playwright test goes in with the challenge.
 
+   *As built (step 1):*
+   - **The adder provided is challenge 9's,** with its full adder, since
+     the user built that one in challenge 5 and used it in 9. The
+     multiplexer is the CPUs' `mux8`.
+   - **61 steps.** No step sets `sub` and `high` together, and none with
+     `high` 1 expects `C`. Eight wrong ALUs fail: those of item 7, with
+     `Z` from one byte tried for each byte.
+
 ## Alternatives considered
 
 - **The memory map for 19:** decode a 16-bit address, gate the RAM's

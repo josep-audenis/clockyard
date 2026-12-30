@@ -1,0 +1,111 @@
+{
+  "title": "16-bit ALU",
+  "text": "Build a 16-bit ALU from 8-bit parts. With high 0, Y is A + B, or A - B when sub is 1, modulo 65,536; C is the carry out of bit 15, and when subtracting it is 1 when nothing is borrowed (A is at least B). With high 1, Y is A with its high byte replaced by B's low byte: from A = 0x00C8 and B = 0x0001, Y is 0x01C8. B's high byte is ignored, and C is not checked. sub and high are never 1 together. Z is 1 when all 16 bits of Y are 0, whatever high is. An 8-bit adder and an 8-bit multiplexer are provided. Reference CPU 4 joins two 8-bit adders the same way; high is its LDH instruction, which loads the high byte of a register, though it makes that value beside its ALU and not in it.",
+  "definition": "alu16",
+  "inputs": [
+    {
+      "name": "A",
+      "width": 16
+    },
+    {
+      "name": "B",
+      "width": 16
+    },
+    {
+      "name": "sub",
+      "width": 1
+    },
+    {
+      "name": "high",
+      "width": 1
+    }
+  ],
+  "outputs": [
+    {
+      "name": "Y",
+      "width": 16
+    },
+    {
+      "name": "C",
+      "width": 1
+    },
+    {
+      "name": "Z",
+      "width": 1
+    }
+  ],
+  "parts": [
+    "not",
+    "and",
+    "nand",
+    "or",
+    "nor",
+    "xor",
+    "xnor",
+    "split",
+    "merge"
+  ],
+  "steps": [
+    {"set":{"A":255,"B":1,"sub":0,"high":0},"expect":{"Y":256,"C":0,"Z":0}},
+    {"set":{"A":256,"B":1,"sub":1,"high":0},"expect":{"Y":255,"C":1,"Z":0}},
+    {"set":{"A":4660,"B":17185,"sub":0,"high":0},"expect":{"Y":21845,"C":0,"Z":0}},
+    {"set":{"A":17185,"B":4660,"sub":1,"high":0},"expect":{"Y":12525,"C":1,"Z":0}},
+    {"set":{"A":32768,"B":32769,"sub":0,"high":0},"expect":{"Y":1,"C":1,"Z":0}},
+    {"set":{"A":65535,"B":65535,"sub":0,"high":0},"expect":{"Y":65534,"C":1,"Z":0}},
+    {"set":{"A":1,"B":2,"sub":1,"high":0},"expect":{"Y":65535,"C":0,"Z":0}},
+    {"set":{"A":512,"B":768,"sub":1,"high":0},"expect":{"Y":65280,"C":0,"Z":0}},
+    {"set":{"A":255,"B":1,"sub":1,"high":0},"expect":{"Y":254,"C":1,"Z":0}},
+    {"set":{"A":456,"B":200,"sub":1,"high":0},"expect":{"Y":256,"C":1,"Z":0}},
+    {"set":{"A":0,"B":0,"sub":0,"high":0},"expect":{"Y":0,"C":0,"Z":1}},
+    {"set":{"A":65535,"B":1,"sub":0,"high":0},"expect":{"Y":0,"C":1,"Z":1}},
+    {"set":{"A":43981,"B":43981,"sub":1,"high":0},"expect":{"Y":0,"C":1,"Z":1}},
+    {"set":{"A":21760,"B":4608,"sub":0,"high":1},"expect":{"Y":0,"Z":1}},
+    {"set":{"A":200,"B":1,"sub":0,"high":1},"expect":{"Y":456,"Z":0}},
+    {"set":{"A":65480,"B":60929,"sub":0,"high":1},"expect":{"Y":456,"Z":0}},
+    {"set":{"A":4808,"B":13312,"sub":0,"high":1},"expect":{"Y":200,"Z":0}},
+    {"set":{"A":0,"B":255,"sub":0,"high":1},"expect":{"Y":65280,"Z":0}},
+    {"set":{"A":65281,"B":255,"sub":0,"high":1},"expect":{"Y":65281,"Z":0}},
+    {"set":{"A":1,"B":0,"sub":0,"high":0},"expect":{"Y":1,"C":0,"Z":0}},
+    {"set":{"A":2,"B":0,"sub":0,"high":0},"expect":{"Y":2,"C":0,"Z":0}},
+    {"set":{"A":4,"B":0,"sub":0,"high":0},"expect":{"Y":4,"C":0,"Z":0}},
+    {"set":{"A":8,"B":0,"sub":0,"high":0},"expect":{"Y":8,"C":0,"Z":0}},
+    {"set":{"A":16,"B":0,"sub":0,"high":0},"expect":{"Y":16,"C":0,"Z":0}},
+    {"set":{"A":32,"B":0,"sub":0,"high":0},"expect":{"Y":32,"C":0,"Z":0}},
+    {"set":{"A":64,"B":0,"sub":0,"high":0},"expect":{"Y":64,"C":0,"Z":0}},
+    {"set":{"A":128,"B":0,"sub":0,"high":0},"expect":{"Y":128,"C":0,"Z":0}},
+    {"set":{"A":256,"B":0,"sub":0,"high":0},"expect":{"Y":256,"C":0,"Z":0}},
+    {"set":{"A":512,"B":0,"sub":0,"high":0},"expect":{"Y":512,"C":0,"Z":0}},
+    {"set":{"A":1024,"B":0,"sub":0,"high":0},"expect":{"Y":1024,"C":0,"Z":0}},
+    {"set":{"A":2048,"B":0,"sub":0,"high":0},"expect":{"Y":2048,"C":0,"Z":0}},
+    {"set":{"A":4096,"B":0,"sub":0,"high":0},"expect":{"Y":4096,"C":0,"Z":0}},
+    {"set":{"A":8192,"B":0,"sub":0,"high":0},"expect":{"Y":8192,"C":0,"Z":0}},
+    {"set":{"A":16384,"B":0,"sub":0,"high":0},"expect":{"Y":16384,"C":0,"Z":0}},
+    {"set":{"A":32768,"B":0,"sub":0,"high":0},"expect":{"Y":32768,"C":0,"Z":0}},
+    {"set":{"A":0,"B":0,"sub":1,"high":0},"expect":{"Y":0,"C":1,"Z":1}},
+    {"set":{"A":1792,"B":0,"sub":1,"high":0},"expect":{"Y":1792,"C":1,"Z":0}},
+    {"set":{"A":57784,"B":17901,"sub":0,"high":0},"expect":{"Y":10149,"C":1,"Z":0}},
+    {"set":{"A":12377,"B":32992,"sub":1,"high":0},"expect":{"Y":44921,"C":0,"Z":0}},
+    {"set":{"A":35490,"B":31609,"sub":0,"high":1},"expect":{"Y":31138,"Z":0}},
+    {"set":{"A":50082,"B":14997,"sub":0,"high":0},"expect":{"Y":65079,"C":0,"Z":0}},
+    {"set":{"A":57065,"B":57333,"sub":1,"high":0},"expect":{"Y":65268,"C":0,"Z":0}},
+    {"set":{"A":28141,"B":17785,"sub":0,"high":1},"expect":{"Y":31213,"Z":0}},
+    {"set":{"A":5188,"B":20733,"sub":0,"high":0},"expect":{"Y":25921,"C":0,"Z":0}},
+    {"set":{"A":36102,"B":31417,"sub":1,"high":0},"expect":{"Y":4685,"C":1,"Z":0}},
+    {"set":{"A":57912,"B":28597,"sub":0,"high":1},"expect":{"Y":46392,"Z":0}},
+    {"set":{"A":39944,"B":4014,"sub":0,"high":0},"expect":{"Y":43958,"C":0,"Z":0}},
+    {"set":{"A":45128,"B":45444,"sub":1,"high":0},"expect":{"Y":65220,"C":0,"Z":0}},
+    {"set":{"A":39782,"B":35583,"sub":0,"high":1},"expect":{"Y":65382,"Z":0}},
+    {"set":{"A":31450,"B":49299,"sub":0,"high":0},"expect":{"Y":15213,"C":1,"Z":0}},
+    {"set":{"A":60856,"B":61299,"sub":1,"high":0},"expect":{"Y":65093,"C":0,"Z":0}},
+    {"set":{"A":6891,"B":26628,"sub":0,"high":1},"expect":{"Y":1259,"Z":0}},
+    {"set":{"A":13639,"B":47255,"sub":0,"high":0},"expect":{"Y":60894,"C":0,"Z":0}},
+    {"set":{"A":23666,"B":2034,"sub":1,"high":0},"expect":{"Y":21632,"C":1,"Z":0}},
+    {"set":{"A":32343,"B":1299,"sub":0,"high":1},"expect":{"Y":4951,"Z":0}},
+    {"set":{"A":3989,"B":19757,"sub":0,"high":0},"expect":{"Y":23746,"C":0,"Z":0}},
+    {"set":{"A":49719,"B":2764,"sub":1,"high":0},"expect":{"Y":46955,"C":1,"Z":0}},
+    {"set":{"A":143,"B":43186,"sub":0,"high":1},"expect":{"Y":45711,"Z":0}},
+    {"set":{"A":36617,"B":45243,"sub":0,"high":0},"expect":{"Y":16324,"C":1,"Z":0}},
+    {"set":{"A":33372,"B":49900,"sub":1,"high":0},"expect":{"Y":49008,"C":0,"Z":0}},
+    {"set":{"A":24658,"B":60040,"sub":0,"high":1},"expect":{"Y":34898,"Z":0}}
+  ]
+}

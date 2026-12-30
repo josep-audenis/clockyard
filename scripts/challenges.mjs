@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computers, program } from "./computer.mjs";
-import { register as pieceRegister } from "./cpu-pieces.mjs";
+import { mux8, register as pieceRegister } from "./cpu-pieces.mjs";
 import { cpuRuns, DIAGONAL, displayRuns, DRAW_CYCLES, drawRuns, FIBONACCI, FIBONACCI_WORDS, programRuns, SUM, TABLE_CYCLES, tableRuns } from "./cpu-runs.mjs";
 import { assemble as assemble2 } from "./reference-cpu-2.mjs";
 
@@ -286,6 +286,69 @@ function alu() {
         ["o3.out", "o5.b"],
         ["o4.out", "z.a"],
         ["o5.out", "z.b"],
+        ["z.out", "Z.in"],
+      ]),
+    },
+  };
+}
+
+/**
+ * Challenge 19 (ADR 0050): challenge 9's ALU on 16 bits, from two 8-bit adders, the low one's carry feeding the high
+ * one. With high 1, Y is A with B's low byte as its high byte, as Reference CPU 4's LDH makes it.
+ */
+function alu16() {
+  const s = widen("sw", "sub.out", 8, 14);
+  return {
+    id: "alu16",
+    name: "16-bit ALU",
+    circuit: {
+      components: [
+        ...pins([["A", 16], ["B", 16], ["sub", 1], ["high", 1]], [["Y", 16], ["C", 1], ["Z", 1]], 84),
+        part("sa", "split", 8, 0, { fields: [8, 8] }),
+        part("sb", "split", 8, 6, { fields: [8, 8] }),
+        s.part,
+        part("xl", "xor", 18, 8, { width: 8 }),
+        part("xh", "xor", 18, 16, { width: 8 }),
+        chip("lo", "adder8", 26, 0),
+        chip("hi", "adder8", 36, 12),
+        chip("ml", "mux8", 46, 0),
+        chip("mh", "mux8", 46, 12),
+        part("y", "merge", 56, 6, { fields: [8, 8] }),
+        part("zo", "or", 56, 14, { width: 8 }),
+        part("zs", "split", 64, 14, { fields: ones(8) }),
+        part("z", "nor", 74, 14, { inputCount: 8 }),
+      ],
+      junctions: [],
+      wires: wires([
+        ...s.wires,
+        ["A.out", "sa.in"],
+        ["B.out", "sb.in"],
+        // Each byte of B, inverted when subtracting: A - B is A + ~B + 1.
+        ["sb.f0", "xl.a"],
+        ["sw.out", "xl.b"],
+        ["sb.f1", "xh.a"],
+        ["sw.out", "xh.b"],
+        ["sa.f0", "lo.A"],
+        ["xl.out", "lo.B"],
+        ["sub.out", "lo.Cin"],
+        ["sa.f1", "hi.A"],
+        ["xh.out", "hi.B"],
+        ["lo.Cout", "hi.Cin"],
+        ["hi.Cout", "C.in"],
+        // The sum, or A's low byte under B's.
+        ["lo.S", "ml.a"],
+        ["sa.f0", "ml.b"],
+        ["high.out", "ml.s"],
+        ["hi.S", "mh.a"],
+        ["sb.f0", "mh.b"],
+        ["high.out", "mh.s"],
+        ["ml.out", "y.f0"],
+        ["mh.out", "y.f1"],
+        ["y.out", "Y.in"],
+        ["ml.out", "zo.a"],
+        ["mh.out", "zo.b"],
+        ["zo.out", "zs.in"],
+        ...[..."abcdefgh"].map((port, i) => [`zs.f${i}`, `z.${port}`]),
         ["z.out", "Z.in"],
       ]),
     },
@@ -582,6 +645,48 @@ function aluSteps() {
   });
 }
 
+/** Challenge 19's steps: [A, B, sub, high]. C is not expected with high 1, nor are sub and high ever 1 together. */
+function alu16Steps() {
+  const edges = [
+    // Carries and borrows across bit 8 and out of bit 15, and neither.
+    [0x00ff, 0x0001, 0, 0],
+    [0x0100, 0x0001, 1, 0],
+    [0x1234, 0x4321, 0, 0],
+    [0x4321, 0x1234, 1, 0],
+    [0x8000, 0x8001, 0, 0],
+    [0xffff, 0xffff, 0, 0],
+    [0x0001, 0x0002, 1, 0],
+    [0x0200, 0x0300, 1, 0],
+    [0x00ff, 0x0001, 1, 0],
+    [0x01c8, 0x00c8, 1, 0],
+    // Y 0: by a sum that wraps, by subtracting, and by high where A + B is not 0.
+    [0x0000, 0x0000, 0, 0],
+    [0xffff, 0x0001, 0, 0],
+    [0xabcd, 0xabcd, 1, 0],
+    [0x5500, 0x1200, 0, 1],
+    // LDH: over a low byte, with B's high byte ignored and A's replaced; and 0 over a low byte that is not 0.
+    [0x00c8, 0x0001, 0, 1],
+    [0xffc8, 0xee01, 0, 1],
+    [0x12c8, 0x3400, 0, 1],
+    [0x0000, 0x00ff, 0, 1],
+    // The sum is 0 and Y is not.
+    [0xff01, 0x00ff, 0, 1],
+  ];
+  // Every single bit of Y alone, so a Z that misses one fails; A - 0, which borrows nothing.
+  const bits = Array.from({ length: 16 }, (_, i) => [1 << i, 0, 0, 0]);
+  const minusZero = [
+    [0, 0, 1, 0],
+    [0x0700, 0, 1, 0],
+  ];
+  const r = random(19);
+  const more = Array.from({ length: 24 }, (_, i) => [r.next().value, r.next().value, i % 3 === 1 ? 1 : 0, i % 3 === 2 ? 1 : 0]);
+  return [...edges, ...bits, ...minusZero, ...more].map(([A, B, sub, high]) => {
+    const total = A + (sub ? ~B & 0xffff : B) + sub;
+    const Y = high ? ((B & 255) << 8) | (A & 255) : total & 0xffff;
+    return { set: { A, B, sub, high }, expect: { Y, ...(!high && { C: total >> 16 }), Z: Y === 0 ? 1 : 0 } };
+  });
+}
+
 const challenges = [
   {
     file: "01-inverter",
@@ -820,6 +925,15 @@ const challenges = [
       ...[0, 1, 2, 3].flatMap((wsel) => [{ wsel, d: 0x18 + wsel }, P]),
       ...[0, 1, 2, 3].map((rsel) => ({ rsel })),
     ]),
+  },
+  {
+    file: "19-alu16",
+    title: "16-bit ALU",
+    text: "Build a 16-bit ALU from 8-bit parts. With high 0, Y is A + B, or A - B when sub is 1, modulo 65,536; C is the carry out of bit 15, and when subtracting it is 1 when nothing is borrowed (A is at least B). With high 1, Y is A with its high byte replaced by B's low byte: from A = 0x00C8 and B = 0x0001, Y is 0x01C8. B's high byte is ignored, and C is not checked. sub and high are never 1 together. Z is 1 when all 16 bits of Y are 0, whatever high is. An 8-bit adder and an 8-bit multiplexer are provided. Reference CPU 4 joins two 8-bit adders the same way; high is its LDH instruction, which loads the high byte of a register, though it makes that value beside its ALU and not in it.",
+    parts: [...GATES, "split", "merge"],
+    definition: alu16(),
+    given: [adder8(), fullAdder, mux8],
+    steps: alu16Steps(),
   },
   {
     file: "15-stack",
