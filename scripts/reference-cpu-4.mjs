@@ -353,7 +353,48 @@ const document = {
   definitions: [...blocks, register("reg4", "Register 4", 4), ...wide],
 };
 
+// Multiply 16 (ADR 0049 item 9): the same sheet with docs/reference-cpu-4.md's "Multiply" program in its ROM.
+const multiplySource = [
+  "; 456 × 123 by shifts and adds: the product, modulo 65,536, on HEX and OUT.",
+  "        LDI R0, 0xC8    ; multiplicand 456: low byte",
+  "        LDH R0, 0x01    ;   high byte",
+  "        LDI R1, 123     ; multiplier",
+  "        LDI R2, 0       ; product",
+  "        LDI R3, 8       ; rounds left",
+  "loop:   SHR R1          ; the low bit goes to C",
+  "        JNC skip",
+  "        ADD R2, R0",
+  "skip:   SHL R0",
+  "        SBI R3, 1",
+  "        JNZ loop",
+  "        ST R2, 0xFC     ; HEX",
+  "        OUT R2",
+  "        HLT",
+  "",
+].join("\n");
+/** `multiplySource` as crates/asm assembles it, as the specification lists it; crates/sim-core/tests/cpu4.rs checks both. */
+const MULTIPLY = [0x10c8, 0xd001, 0x147b, 0x1800, 0x1c08, 0x6408, 0xb408, 0x6801, 0x6007, 0x8c01, 0xb205, 0x38fc, 0xe800, 0xf000];
+const multiply = {
+  ...document,
+  metadata: {
+    name: "Multiply 16",
+    createdAt: "2026-12-30T12:00:00.000Z",
+    modifiedAt: "2026-12-30T12:00:00.000Z",
+    notes:
+      "Multiply 16, on Reference CPU 4 (docs/reference-cpu-4.md): 456 × 123 by shifts and adds, the product on the four hex digits and OUT, then a halt. Set the speed to 100 Hz or more, choose Run until Halted lights and press Run: it stops at cycle 108 with DB18 (56,088), too large for the 8-bit CPUs.\n\nR0 holds the multiplicand, doubled each round; R1 the multiplier, halved each round, its low bit going to C; R2 the product; R3 the rounds left, 8 down to 0. Each round adds R0 to R2 when the bit was 1.\n\nRun until Fetch steps it one instruction at a time (two cycles each): watch R2 grow, 456, 1368, 5016, 12312, 26904, 56088. To multiply other numbers, select the ROM, change the LDI and LDH of R0 (its low and high byte) and the LDI of R1, up to 255, and Assemble; a product over 65,535 shows its low 16 bits.",
+  },
+  circuit: {
+    ...sheet,
+    components: sheet.components.map((c) =>
+      c.id === "rom" ? { ...c, props: { ...c.props, data: MULTIPLY, source: multiplySource } } : c,
+    ),
+  },
+};
+
 if (import.meta.main === undefined) throw new Error("this script needs Node 22.18 or 24.2 or later");
 if (import.meta.main) {
-  emit("reference-cpu-4.mjs", [["reference-cpu-4", document]]);
+  emit("reference-cpu-4.mjs", [
+    ["reference-cpu-4", document],
+    ["multiply-16", multiply],
+  ]);
 }

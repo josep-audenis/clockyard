@@ -272,7 +272,10 @@ skip:   SHL R0
 
 #[test]
 fn the_multiplication_halts_with_56088_after_108_cycles() {
-    let mut run = Run::new(&assemble(MULTIPLY));
+    // The page's program, which is the one shipped.
+    let words = shipped("multiply-16");
+    assert_eq!(words, assemble(MULTIPLY));
+    let mut run = Run::new(&words);
     let mut products = vec![0];
     while !run.state.h {
         run.cycle();
@@ -281,7 +284,7 @@ fn the_multiplication_halts_with_56088_after_108_cycles() {
         }
     }
     assert_eq!(products, [0, 456, 1368, 5016, 12312, 26904, 56088]);
-    let mut run = Run::new(&assemble(MULTIPLY));
+    let mut run = Run::new(&words);
     assert_eq!(run.run(1_000), 108);
     let s = &run.state;
     assert_eq!((s.hex, s.out), (0xDB18, 0xDB18));
