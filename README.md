@@ -57,8 +57,7 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 
 ## Features
 
-> **Status: pre-alpha.** Phases 0–8 are done; Phase 9, a 16-bit computer, is under way: stepping one
-> delta and Reference CPU 4 are built.
+> **Status: pre-alpha.** Phases 0–9 are done.
 > See the [roadmap](docs/roadmap.md) for what is in and what comes next.
 
 - **Gates to buses.** AND, OR, XOR, NAND, NOR, XNOR, NOT, tri-state buffers,
@@ -75,9 +74,9 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 - **Games on real hardware.** Catch and Catch 2 run on the reference CPUs,
   through the simulated components.
 - **Waveforms.** Record signals over time and read any tick with a cursor.
-- **Eighteen challenges.** From an inverter to a CPU of your own, a program
-  that draws on the screen, a register file on one bus and a program that
-  fills a table through a pointer, each checked by behavioural tests.
+- **Twenty challenges.** From an inverter to a CPU of your own, a program
+  that draws on the screen, a register file on one bus, a 16-bit ALU and
+  programs that write through a pointer, each checked by behavioural tests.
 - **Honest simulation.** Four-state signals, bounded settling, and a
   diagnostic instead of a hang when a loop oscillates.
 - **Share without a server.** Export a project file, or copy a link that
