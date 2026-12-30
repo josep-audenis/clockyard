@@ -1,6 +1,6 @@
 # 0050. Challenges 19 and 20: a 16-bit ALU made from bytes, and a sequence written above address 0x00FF
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-30
 - Depends on: ADR 0047 (the Phase 9 plan, increment 3); ADR 0049
   (Reference CPU 4); ADR 0046 (challenges 17 and 18, the `cpu3` bench);
