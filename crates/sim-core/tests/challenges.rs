@@ -92,7 +92,8 @@ fn the_challenges_are_listed_in_order() {
             "16-drawing",
             "17-register-file",
             "18-table",
-            "19-alu16"
+            "19-alu16",
+            "20-collatz"
         ]
     );
 }
@@ -1224,24 +1225,17 @@ fn the_drawing_challenge_takes_a_program_without_a_call_and_fails_a_pixel_too_ma
     }
 }
 
-// --- Challenge 18 (ADR 0046) ------------------------------------------------------------
-
-/// `words` run on Reference CPU 3's model with `key` held: the cycles to its halt, and RAM 0 to 47.
-fn tabled(words: &[u16], key: u8) -> (u32, Vec<u8>) {
-    let mut model = common::cpu3::Model::new(words);
-    model.key = key;
-    let mut cycles = 0;
-    while !model.state.h {
-        assert!(cycles < 10_000, "the program halts");
-        model.cycle();
-        cycles += 1;
-    }
-    (cycles, model.state.ram[..48].to_vec())
-}
+// --- Challenges 18 (ADR 0046) and 20 (ADR 0050) -----------------------------------------
 
 /// A copy of challenge 18's solution with `source` assembled for Reference CPU 3 into its program ROM.
 fn table(source: &str) -> CircuitDescription {
-    let mut document = solution("18-table");
+    let words = asm::cpu3::assemble(source).unwrap_or_else(|e| panic!("{source} assembles: {e:?}"));
+    with_words("18-table", &words)
+}
+
+/// A copy of a program challenge's solution with `words` in its program ROM.
+fn with_words(name: &str, words: &[u16]) -> CircuitDescription {
+    let mut document = solution(name);
     let program = document
         .definitions
         .iter_mut()
@@ -1252,16 +1246,23 @@ fn table(source: &str) -> CircuitDescription {
         .iter_mut()
         .find(|c| c.kind == "rom")
         .unwrap();
-    let words = asm::cpu3::assemble(source).unwrap_or_else(|e| panic!("{source} assembles: {e:?}"));
     rom.data = Some(words.iter().map(|&w| f64::from(w)).collect());
     document
 }
 
-#[test]
-fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_model() {
-    let c = challenge("18-table");
+/// A program challenge's solution: its ROM is set to `isa` and holds its source as assembled; on the model (`run`: the
+/// cycles to halt and the RAM) each run's key gives the run's RAM; and the budget, one for every run, is twice the
+/// longest count, rounded up to a hundred, and within the cap.
+fn holds_its_budget(
+    name: &str,
+    isa: &str,
+    assemble: impl Fn(&str) -> Vec<u16>,
+    run_on_model: impl Fn(&[u16], u8) -> (u32, Vec<u32>),
+) {
+    let c = challenge(name);
     let document: serde_json::Value =
-        serde_json::from_str(&read("solutions/18-table.clockyard.json")).expect("a document");
+        serde_json::from_str(&read(&format!("solutions/{name}.clockyard.json")))
+            .expect("a document");
     let rom = document["definitions"]
         .as_array()
         .expect("definitions")
@@ -1274,10 +1275,7 @@ fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_m
                 .find(|c| c["kind"] == "rom")
         })
         .expect("the program's ROM");
-    assert_eq!(
-        rom["props"]["isa"], "cpu3",
-        "the ROM assembles Reference CPU 3"
-    );
+    assert_eq!(rom["props"]["isa"], isa, "the ROM's instruction set");
     let words: Vec<u16> = rom["props"]["data"]
         .as_array()
         .expect("words")
@@ -1287,11 +1285,10 @@ fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_m
     let source = rom["props"]["source"].as_str().expect("its source");
     assert_eq!(
         words,
-        asm::cpu3::assemble(source).expect("it assembles"),
+        assemble(source),
         "the ROM holds its source as assembled"
     );
 
-    // On the model, each run's key gives the run's bytes, inside its budget.
     let budget = c.runs[0].steps[1].cycles;
     let mut longest = 0;
     for run in &c.runs {
@@ -1300,15 +1297,12 @@ fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_m
             "{}: one budget for every run",
             run.name
         );
-        let key = run.steps[0].set["key"];
-        let (cycles, ram) = tabled(&words, key as u8);
-        let expected: Vec<u8> = (0..48)
-            .map(|i| run.steps[1].memory["ram"][&i] as u8)
-            .collect();
-        assert_eq!(ram, expected, "{}", run.name);
+        let (cycles, ram) = run_on_model(&words, run.steps[0].set["key"] as u8);
+        for (&at, &expected) in &run.steps[1].memory["ram"] {
+            assert_eq!(ram[at as usize], expected, "{}, RAM {at}", run.name);
+        }
         longest = longest.max(cycles);
     }
-    // Twice the count for 32 terms, rounded up to a hundred (ADR 0046 item 6), and within the cap.
     assert_eq!(
         budget,
         (2 * longest).div_ceil(100) * 100,
@@ -1316,6 +1310,25 @@ fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_m
     );
     let total: u32 = c.runs[0].steps.iter().map(|s| s.cycles).sum();
     assert!(total <= sim_core::check::MAX_RUN_CYCLES, "{total} cycles");
+}
+
+#[test]
+fn the_table_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_model() {
+    holds_its_budget(
+        "18-table",
+        "cpu3",
+        |source| asm::cpu3::assemble(source).expect("it assembles"),
+        |words, key| {
+            let mut model = common::cpu3::Model::new(words);
+            model.key = key;
+            let cycles = model.run(10_000);
+            assert!(model.state.h, "the program halts");
+            (
+                cycles as u32,
+                model.state.ram.iter().map(|&b| b.into()).collect(),
+            )
+        },
+    );
 }
 
 #[test]
@@ -1360,6 +1373,66 @@ fn the_table_challenge_takes_fixed_addresses_and_fails_a_term_too_many_or_too_fe
                 assert_eq!(failed.as_deref(), Some(run), "{change}")
             }
             other => panic!("{change}: expected a failed run, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn the_collatz_solution_is_as_assembled_and_the_budget_is_twice_its_count_on_the_model() {
+    holds_its_budget(
+        "20-collatz",
+        "cpu4",
+        |source| asm::cpu4::assemble(source).expect("it assembles"),
+        |words, key| {
+            let mut model = common::cpu4::Model::new(words);
+            model.key = key;
+            let cycles = model.run(10_000);
+            assert!(model.state.h, "the program halts");
+            (
+                cycles as u32,
+                model.state.ram.iter().map(|&w| w.into()).collect(),
+            )
+        },
+    );
+}
+
+#[test]
+fn the_collatz_challenge_fails_a_term_too_many_or_too_few_and_a_table_in_the_wrong_place() {
+    let c = challenge("20-collatz");
+    // The reference: its pointer made by `pointer`, then for each term `before` the test for 1 and `after` it.
+    let program = |pointer: &str, before: &str, after: &str| {
+        let source = format!(
+            "{pointer}LD R0, 0xFF\nloop: {before}CPI R0, 1\nJZ done\n{after}ADI R1, 1\nMOV R2, R0\nSHR R2\nJC odd\nMOV R0, R2\nJMP loop\n\
+             odd: MOV R2, R0\nSHL R0\nADD R0, R2\nADI R0, 1\nJMP loop\ndone: HLT"
+        );
+        let words = asm::cpu4::assemble(&source).unwrap_or_else(|e| panic!("{source}: {e:?}"));
+        report(&with_words("20-collatz", &words), &c)
+    };
+    let store = "STR R0, [R1]\n";
+    let at_0x0100 = "LDI R1, 0\nLDH R1, 1\n";
+    let passed = Report::Passed { steps: steps(&c) };
+    assert_eq!(program(at_0x0100, store, ""), passed);
+    // The address made without LDH: the check reads the table, not how the program points at it.
+    assert_eq!(program("LDI R1, 255\nADI R1, 1\n", store, ""), passed);
+
+    // The 1 left out; a 4 after the 1; and the table at 0, its LDH forgotten.
+    let four = "STR R0, [R1]\nLDI R3, 4\nADI R1, 1\nSTR R3, [R1]\nSBI R1, 1\n";
+    for (what, report, at) in [
+        ("no 1", program(at_0x0100, "", store), "ram[256]"),
+        ("a term too many", program(at_0x0100, four, ""), "ram[257]"),
+        ("no LDH", program("LDI R1, 0\n", store, ""), "ram[256]"),
+    ] {
+        match report {
+            Report::Failed {
+                run, mismatches, ..
+            } => {
+                assert_eq!(run.as_deref(), Some("from 1"), "{what}");
+                let [m] = &mismatches[..] else {
+                    panic!("{what}: one mismatch: {mismatches:?}")
+                };
+                assert_eq!((m.name.as_str(), m.width), (at, 16), "{what}");
+            }
+            other => panic!("{what}: expected a failed run, got {other:?}"),
         }
     }
 }

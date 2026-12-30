@@ -88,7 +88,7 @@ pub struct Step {
     /// A bench LED that ends the cycles once it reads 1; not reading 1 by the last cycle fails the step.
     #[serde(default)]
     pub until: Option<String>,
-    /// Bytes expected in a bench memory, by its part ID and address.
+    /// Words expected in a bench memory, by its part ID and address.
     #[serde(default)]
     pub memory: BTreeMap<String, BTreeMap<u32, u32>>,
 }
@@ -114,7 +114,7 @@ pub struct Reading {
 /// An output that read other than the step expects.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Mismatch {
-    /// The output pin or bench LED, or a memory byte such as `ram[16]`.
+    /// The output pin or bench LED, or a memory word such as `ram[16]`.
     pub name: String,
     /// What the step expects.
     pub expected: u32,
@@ -142,7 +142,7 @@ pub enum Report {
     },
     /// The first step whose outputs differ: its 0-based index, every input's
     /// value at that point, and the outputs that differ.
-    /// On a bench, `run` names the run, and a memory byte is named `ram[16]`.
+    /// On a bench, `run` names the run, and a memory word is named `ram[16]`.
     Failed {
         /// The run's name, on a bench.
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -152,7 +152,7 @@ pub enum Report {
         /// The inputs' values at that step: every input pin, or on a bench each
         /// input the run's steps have set so far.
         inputs: Vec<Reading>,
-        /// The outputs and memory bytes that differ.
+        /// The outputs and memory words that differ.
         mismatches: Vec<Mismatch>,
     },
     /// Why the bench could not run: a missing or mis-sized pin, a part not

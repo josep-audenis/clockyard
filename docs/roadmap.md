@@ -144,7 +144,9 @@ steps: challenge 19, a bench round Reference CPU 4, challenge 20, and the
 about page. Step 1 is done: challenge 19 asks for a 16-bit ALU from 8-bit
 parts, with `LDH`'s byte beside add and subtract. Step 2 is done:
 `challenges/benches/cpu4`, Reference CPU 4 cut from its sheet and held to
-the model on the bench.
+the model on the bench. Step 3 is done: challenge 20 asks for a program
+that writes a Collatz sequence from `0x0100` up, and a report names a
+16-bit memory word by its address in hex.
 
 ## Phase 0 — Foundation ✅
 

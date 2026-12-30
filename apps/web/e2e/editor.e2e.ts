@@ -2869,3 +2869,18 @@ test("challenge 18: the starter never halts, and the reference table passes ever
   await challenge(page).getByRole("button", { name: "Check" }).click();
   await expect(checked(page)).toHaveText("Passed all 5 runs, 15 steps: 1 term; 2 terms; 3 terms; 13 terms; 32 terms.", BENCH_CHECK);
 });
+
+test("challenge 20: the starter never halts, and the reference sequence passes every run on Reference CPU 4 (ADR 0050)", async ({ page }) => {
+  test.slow();
+  await page.goto("/simulator/");
+  await openTab(page, "Learn");
+  await challenges(page).getByRole("button", { name: "20. Collatz" }).click();
+  await expect(challenge(page)).toContainText("Write a program for Reference CPU 4 that writes a sequence");
+  await challenge(page).getByRole("button", { name: "Check" }).click();
+  await expect(checked(page)).toHaveText("Run from 1, step 2 of 3 failed. With key = 1: halt should be 1 but is 0; RAM word 0x0100 should be 1 but is 0.", BENCH_CHECK);
+
+  await page.locator('[data-testid="import-file"]').setInputFiles(solution("20-collatz"));
+  await expect(page.getByLabel("Project name")).toHaveValue("Collatz: solution");
+  await challenge(page).getByRole("button", { name: "Check" }).click();
+  await expect(checked(page)).toHaveText("Passed all 6 runs, 18 steps: from 1; from 2; from 7; from 39; from 135; from 255.", BENCH_CHECK);
+});

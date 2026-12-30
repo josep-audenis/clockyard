@@ -328,3 +328,57 @@ export const tableRuns = [1, 2, 3, 13, 32].map((n) => {
     ],
   };
 });
+
+// Challenge 20 (ADR 0050): a program for Reference CPU 4 that writes the Collatz sequence from n, the key, at 0x0100
+// and up. The expected words come from the rule itself; the program's words are crates/asm's, as for challenge 18.
+export const COLLATZ = [
+  "; Writes n (KEY, at least 1) and the terms after it at 0x0100 and up, to the first 1, then halts:",
+  "; half an even term, three times an odd one plus 1. R0 is the term, R1 points where it goes.",
+  "",
+  "        LDI R1, 0x00",
+  "        LDH R1, 0x01    ; R1 = 0x0100",
+  "        LD R0, 0xFF     ; KEY: n",
+  "loop:   STR R0, [R1]",
+  "        CPI R0, 1",
+  "        JZ done",
+  "        ADI R1, 1",
+  "        MOV R2, R0",
+  "        SHR R2          ; half of it, and its low bit in C",
+  "        JC odd",
+  "        MOV R0, R2",
+  "        JMP loop",
+  "odd:    MOV R2, R0",
+  "        SHL R0",
+  "        ADD R0, R2      ; twice it, and once more",
+  "        ADI R0, 1",
+  "        JMP loop",
+  "done:   HLT",
+].join("\n");
+export const COLLATZ_WORDS = [0x1400, 0xd401, 0x20ff, 0x5100, 0x9001, 0xb111, 0x7401, 0x6800, 0x6808, 0xb30c, 0x6200, 0xb003, 0x6800, 0x6007, 0x6201, 0x7001, 0xb003, 0xf000];
+
+/** Cycles a run allows: twice the reference program's longest count, for 255, rounded up to a hundred. */
+export const COLLATZ_CYCLES = 1900;
+
+/** The sequence from n: n, then each term's half or three times it plus 1, to the first 1. */
+export function collatz(n) {
+  const terms = [n];
+  for (let x = n; x !== 1; ) terms.push((x = x % 2 === 0 ? x / 2 : 3 * x + 1));
+  return terms;
+}
+
+/**
+ * A run of challenge 20: the key, then cycles until the CPU halts, then the 64 words from 0x0100, the terms and zeros;
+ * four more change nothing. 135 is there so that a program which only stores words chosen by the key does not fit.
+ */
+export const collatzRuns = [1, 2, 7, 39, 135, 255].map((n) => {
+  const terms = collatz(n);
+  const memory = { ram: Object.fromEntries(Array.from({ length: 64 }, (_, i) => [0x100 + i, terms[i] ?? 0])) };
+  return {
+    name: `from ${n}`,
+    steps: [
+      { set: { key: n }, cycles: 2, expect: { fetch: 1, halt: 0 } },
+      { cycles: COLLATZ_CYCLES, until: "halt", memory },
+      { cycles: 4, expect: { halt: 1, fetch: 0 }, memory },
+    ],
+  };
+});

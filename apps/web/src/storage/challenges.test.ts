@@ -6,7 +6,7 @@ if (!entry) throw new Error("the inverter challenge is missing");
 const inverter = entry.challenge;
 
 test("every bundled challenge is listed in order, with a starter on its definition", () => {
-  expect(CHALLENGES.map((c) => c.name)).toEqual(["01-inverter", "02-xor", "03-half-adder", "04-full-adder", "05-adder8", "06-register", "07-register8", "08-counter8", "09-alu", "10-cpu", "11-program", "12-display", "13-decoder", "14-shifter", "15-stack", "16-drawing", "17-register-file", "18-table", "19-alu16"]);
+  expect(CHALLENGES.map((c) => c.name)).toEqual(["01-inverter", "02-xor", "03-half-adder", "04-full-adder", "05-adder8", "06-register", "07-register8", "08-counter8", "09-alu", "10-cpu", "11-program", "12-display", "13-decoder", "14-shifter", "15-stack", "16-drawing", "17-register-file", "18-table", "19-alu16", "20-collatz"]);
   for (const { name, challenge } of CHALLENGES) {
     const document = starterDocument(name, "2026-11-15T13:00:00.000Z");
     expect(document.metadata).toEqual({ name: challenge.title, createdAt: "2026-11-15T13:00:00.000Z", modifiedAt: "2026-11-15T13:00:00.000Z", challenge: name });
@@ -70,6 +70,10 @@ test("a challenge with a bench gets it projected, and its reports name the run a
     cpu,
   );
   expect(failed).toBe("Run Store and load, step 1 of 3 failed. With key = 0: halt should be 1 but is 0; RAM byte 16 should be 7 but is 0; screen byte 3 should be 129 but is 0.");
+  // A word wider than a byte is a word, at an address in hex (ADR 0050).
+  expect(reportText({ result: "failed", run: "from 7", step: 1, inputs: [], mismatches: [{ name: "ram[266]", expected: 20, got: 0, width: 16 }] }, cpu)).toContain(
+    "RAM word 0x010A should be 20 but is 0.",
+  );
   // A run that set nothing says nothing of inputs.
   expect(reportText({ result: "failed", run: "Devices", step: 0, inputs: [], mismatches: [{ name: "out", expected: 3, got: 0, width: 8 }] }, cpu)).toBe(
     "Run Devices, step 1 of 3 failed. out should be 3 but is 0.",
@@ -101,7 +105,7 @@ test("a value with unknown bits is written with X and Z digits at its width (ADR
 
 test("a bench challenge's text comes in paragraphs, its instructions one to a line; the others are one paragraph (ADR 0040)", () => {
   const text = (name: string) => findChallenge(name)?.challenge.text ?? "";
-  for (const name of ["10-cpu", "11-program", "12-display", "16-drawing", "18-table"]) expect(text(name).split("\n\n").length).toBeGreaterThan(2);
+  for (const name of ["10-cpu", "11-program", "12-display", "16-drawing", "18-table", "20-collatz"]) expect(text(name).split("\n\n").length).toBeGreaterThan(2);
   expect(text("10-cpu")).toContain("The opcodes:\n0 NOP: nothing\n1 LDI n: A = n\n");
   expect(text("11-program")).toContain("The instructions:\n0 NOP: nothing\n");
   for (const { name, challenge } of CHALLENGES) if (!challenge.bench) expect(challenge.text, name).not.toContain("\n");
