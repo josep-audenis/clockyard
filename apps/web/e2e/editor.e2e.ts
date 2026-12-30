@@ -938,6 +938,14 @@ test("inside a chip its button and keyboard work, its wires are watched, and wha
   await page.keyboard.up("q");
   await expect(readout(page, "LED code")).toHaveText("LED code: 0 (0x00)");
 
+  // A key still down on the way out is let go too: its code is gone when the chip is opened again.
+  await page.keyboard.down("q");
+  await expect(readout(page, "LED code")).toHaveText("LED code: 113 (0x71)");
+  await back();
+  await page.keyboard.up("q");
+  await clickPart(page, main, "chip", 2);
+  await expect(readout(page, "LED code")).toHaveText("LED code: 0 (0x00)");
+
   // A wire driven from around the chip is named by its pin, one driven inside by its part, both after the chip.
   for (const y of [1, 7]) {
     await click(page, (await grid(page))(11, y));

@@ -132,8 +132,8 @@ gate there is now. NOT has one input, `in`.
 switch: no inputs, an output `out` of 1 bit, set through `setInputs`,
 `1` while held. It takes no `width`; one is `invalidWidth`. It is its own
 kind only so that the editor can tell it from a switch; inside a custom
-component it is not a pin, and it stays at `0` wherever the component is
-used.
+component it is not a pin, and reads `0` unless it is held by its full path,
+as the editor's live view of a chip does (ADR 0052).
 
 Split field *i* is
 `in` shifted right past the fields below it and masked to its width; a merge

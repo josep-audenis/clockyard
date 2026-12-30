@@ -1037,7 +1037,12 @@ function nameOnSheet(circuit: Circuit, prefix: string, loaded: Loaded, net: numb
   if (label?.name) return label.name;
   const from = cut(prefix, loaded.netDrivers[net] ?? "");
   // Net 0 is shared by every wire that nothing drives, so it names no pin.
-  const entry = () => (net === 0 ? undefined : circuit.components.find((c) => c.kind === "switch" && loaded.portNets[prefix + c.id]?.out === net));
+  const entry = () => {
+    const pins = net === 0 ? [] : circuit.components.filter((c) => c.kind === "switch" && loaded.portNets[prefix + c.id]?.out === net);
+    // Several pins may be fed by one net outside: the one this wire comes from.
+    const ends = circuit.wires.filter((w) => w.id === wire).flatMap((w) => [endOwner(w.from), endOwner(w.to)]);
+    return pins.find((c) => ends.includes(c.id)) ?? pins[0];
+  };
   const part = circuit.components.find((c) => c.id === from) ?? entry();
   if (!part) return wire;
   // A component's pins are keyed by their parts' IDs, which may be random: it is named by itself, as before ADR 0033.
@@ -2088,12 +2093,15 @@ const chipNames = (s: Sheets & Pick<EditorState, "inside">) =>
     const chip = components.find((c) => c.id === id);
     return chip ? partName(components, chip) : id;
   });
-/** A part named with the chips it is in, by its full path (ADR 0052); nothing for a wire or a junction. */
-function pathName(state: Sheets, path: string): string | undefined {
+/** A part or a label named with the chips it is in, by its full path (ADR 0052); a wire, by its chips alone. */
+function pathName(state: Sheets, path: string): string {
   const { sheet, id, inside } = located(state, path);
   const part = sheet.components.find((c) => c.id === id);
-  return part && [...chipNames({ ...state, inside }), partName(sheet.components, part)].join(" › ");
+  const label = sheet.junctions.find((j) => j.id === id)?.name;
+  return [...chipNames({ ...state, inside }), ...(part ? [partName(sheet.components, part)] : label ? [`label ${label}`] : [])].join(" › ");
 }
+/** Names listed for a problem elsewhere, at most: a loop may hold thousands, each looked up on its sheet. */
+const NAMED_ELSEWHERE = 10;
 /** What the engine calls a part of the shown sheet: its ID, after the path of the chip looked into. */
 const usePath = (id: string) => useEditor((s) => shownPrefix(s) + id);
 
@@ -2997,7 +3005,7 @@ function conflictText(state: Sheets & Pick<EditorState, "inside">, d: Diagnostic
     const id = cut(prefix, path);
     const part = components.find((c) => c.id === id);
     const name = id === null ? pathName(state, path) : part && partName(components, part) + path.slice(prefix.length + id.length);
-    if (name === undefined) continue;
+    if (!name) continue;
     const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // Only where a buffer is named: first, or after ", " or " and ", and before its value.
     text = text.replace(new RegExp(`(?<=^|, | and )${escaped}(?= \\()`, "g"), () => name);
@@ -3014,7 +3022,7 @@ const PLAIN: Record<string, string> = {
   unstable: "The circuit did not settle: a loop keeps oscillating.",
   unsettled: "A loop did not settle: its outputs are unknown.",
   widthMismatch: "Ports of different widths are wired together.",
-  unmatchedLabel: "A label has no partner on this sheet.",
+  unmatchedLabel: "A label has no partner on its sheet.",
   invalidContents: "A ROM's words do not fit its width or its address space.",
   invalidWidth: "A part has a width or fields the engine cannot use.",
   unknownDefinition: "A component's definition is missing.",
@@ -3315,11 +3323,12 @@ function StatusBar() {
                     : ["Settled", "ok"];
   const first = errors[0] ?? unsettled ?? diagnostics[0];
   // The parts of a problem by name: those on the shown sheet, or, when it is nowhere on it, each with the chips it is in.
-  // In brief, for the bar: the labelled ones, or the first elsewhere, as a loop may hold thousands.
+  // In brief, for the bar: the labelled ones, or the first elsewhere.
   const partsOf = (paths: string[], brief = false) => {
     const ids = new Set(cutAll(prefix, paths));
     if (ids.size > 0) return shown.filter((c) => ids.has(c.id) && (!brief || c.props.label)).map((c) => partName(shown, c));
-    return (brief ? paths.slice(0, 1) : paths).flatMap((path) => pathName(sheets, path) ?? []);
+    const names = [...new Set(paths.slice(0, brief ? 1 : NAMED_ELSEWHERE).map((path) => pathName(sheets, path)))];
+    return brief || paths.length <= NAMED_ELSEWHERE ? names : [...names, `and ${paths.length - NAMED_ELSEWHERE} more`];
   };
   // Name the labelled parts involved; unlabelled ones are highlighted on the canvas.
   // A bus conflict names its buffers in its own sentence.

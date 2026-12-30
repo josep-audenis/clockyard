@@ -408,7 +408,10 @@ function withCircuit(state: EditorState, circuit: Circuit) {
     inputs: Object.fromEntries(
       Object.entries(state.inputs).flatMap(([id, value]) => {
         const bits = width.get(id);
-        return bits === undefined ? [] : [[id, value % 2 ** bits]];
+        if (bits !== undefined) return [[id, value % 2 ** bits]];
+        // A button or keyboard in a chip, by its path (ADR 0052): its chip's own sheet is not edited here.
+        const { sheet, id: part, inside } = located({ circuit, definitions: state.definitions }, id);
+        return inside.length > 0 && sheet.components.some((c) => c.id === part) ? [[id, value]] : [];
       }),
     ),
   };

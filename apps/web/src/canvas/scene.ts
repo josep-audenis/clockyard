@@ -1269,7 +1269,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       // takes the keys at once, with no drag to tell a click from.
       const circuit = shownCircuit(editor);
       const hit = hitTest(circuit, p, pick(), currentRoutes(circuit));
-      if (hit?.type === "component" && circuit.components.some((c) => c.id === hit.id && c.kind === "keyboard")) focusKeyboard(shownPrefix(editor) + hit.id);
+      if (!e.shiftKey && hit?.type === "component" && circuit.components.some((c) => c.id === hit.id && c.kind === "keyboard")) focusKeyboard(shownPrefix(editor) + hit.id);
       const item = hit?.type === "port" ? endOwner(hit.ref) : (tagAt(p) ?? hit?.id);
       if (item) editor.select(e.shiftKey ? toggled(editor.selection, item) : [item]);
       else {
