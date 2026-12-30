@@ -57,7 +57,8 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 
 ## Features
 
-> **Status: pre-alpha.** Phases 0–9 are done.
+> **Status: pre-alpha.** Phases 0–9 are done; Phase 10, seeing inside a running chip and
+> programming a CPU of your own, is planned.
 > See the [roadmap](docs/roadmap.md) for what is in and what comes next.
 
 - **Gates to buses.** AND, OR, XOR, NAND, NOR, XNOR, NOT, tri-state buffers,
