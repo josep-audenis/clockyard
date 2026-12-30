@@ -793,6 +793,21 @@ CPU, 685,000 for the second (88%) and 367,000 for the third (47%). The
 third has 63% more nets than the first, and every settle of a circuit with a buffer takes the two-word path and checks
 its buses for conflicts (ADR 0044). It is still eighteen times what the 10,000 setting asks.
 
+## Reference CPU 4 (ADR 0049)
+
+Reference CPU 4 is Reference CPU 3 made 16 bits wide: 154 parts and 576 nets, and 65,536 words of RAM. Each CPU ran an
+endless loop that reads the key, as above: the first CPU's example program on the first two, and the third's and the
+fourth's own, which is the same program on both. Measured 2026-12-30 on the Intel Core i7-13700H above.
+
+**In the browser,** at the 10,000 setting, headless Chromium, the four were imported and run in turn in one session, four
+rounds, reading the cycle counter 3 s apart after 1 s of running: 9,952 to 10,050 cycles per second for the first, 9,889
+to 10,000 for the second, 9,748 to 9,993 for the third, 9,652 to 9,978 for the fourth. Medians 10,013, 9,968, 9,955 and
+9,873: the fourth is 98.6% of the first, where ADR 0049 item 8 asks for 95%.
+
+**Natively,** `examples/bench` on the four files, six runs, each a median of five: medians of about 644,000 ticks per
+second for the first CPU, 596,000 for the second (93%), 323,000 for the third (50%) and 283,000 for the fourth (44%). It
+has 19% more nets than the third and runs at 88% of its speed. It is still fourteen times what the 10,000 setting asks.
+
 ## Buses (ADR 0044)
 
 The `bus` family has one clock, a 3-bit ripple counter and a decoder of eight 3-input ANDs, then groups of eight 8-bit

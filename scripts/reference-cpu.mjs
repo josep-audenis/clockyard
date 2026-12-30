@@ -33,6 +33,10 @@ const PINS = {
   reg4: [["d", "en", "clk"], ["q"]],
   reg1: [["d", "en", "clk"], ["q"]],
   adder8: [["a", "b", "cin"], ["sum", "cout"]],
+  // Reference CPU 4's (ADR 0049).
+  mux16: [["a", "b", "s"], ["out"]],
+  reg16: [["d", "en", "clk"], ["q"]],
+  adder16: [["a", "b", "cin"], ["sum", "cout"]],
 };
 export function sizeOf(c) {
   const wide = (c.props.width ?? 1) > 1;

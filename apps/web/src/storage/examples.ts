@@ -21,6 +21,7 @@ export const EXAMPLES = [
   { name: "catch-2", title: "Catch 2" },
   { name: "reference-cpu-3", title: "Reference CPU 3" },
   { name: "multiply", title: "Multiply" },
+  { name: "reference-cpu-4", title: "Reference CPU 4" },
 ] as const;
 
 /** Every bundled example's file name, as found, for the test that every one is listed. */

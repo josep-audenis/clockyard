@@ -159,6 +159,16 @@ What there is to build on:
      CPU's median. If it does not, this ADR records what it holds and
      why. Native speed goes in `docs/performance.md`.
 
+   *As built (step 4):*
+   - The twelve regions held it, so the layout above stands. The new
+     parts for `LDH` are in the Control region, and the data address moved
+     from the ALU's region to the Shifts', which needs four small splits
+     and merges where Reference CPU 3 had three of eight fields.
+   - The read bus chooses among the 8-bit devices before it is extended to
+     16 bits, so that takes one merge, not three.
+   - Speed: 98.6% of the first CPU's median at the 10,000 setting, and 44%
+     natively.
+
 9. **The target,** `examples/multiply-16.clockyard.json`: 456 × 123 =
    56,088, shown as `DB18` on the four digits and on `OUT`, then a halt.
 
