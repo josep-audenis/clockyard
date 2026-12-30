@@ -1,6 +1,7 @@
 # 0016. Make component keeps wires that cross the selection's edge
 
-- Status: Accepted (amended below); amends ADR 0012 (item 5)
+- Status: Accepted (amended below); amends ADR 0012 (item 5); the engine
+  names drivers inside an instance by full path (ADR 0052)
 - Date: 2026-11-08
 - Depends on: ADRs 0010 (nets resolved in the engine), 0013 (ports by pin
   ID), 0014 (widths)

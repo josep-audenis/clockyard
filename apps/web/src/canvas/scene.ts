@@ -1222,12 +1222,13 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     presses = [presses[1], pressed?.type === "component" ? pressed.id : null];
     // ADR 0038: a press on a push button's cap holds it until this pointer lets go, starts no gesture, and keeps the
     // keys where they are; on a bound button it gives the circuit the keys. Its port, nearer, still draws a wire.
-    if (e.button === 0 && !spaceHeld && !editor.armed && !editor.armedLabel && !looking) {
-      const hit = hitTest(editor.circuit, p, pick(), currentRoutes(editor.circuit));
-      const part = hit?.type === "component" ? editor.circuit.components.find((c) => c.id === hit.id) : undefined;
+    if (e.button === 0 && !spaceHeld && !editor.armed && !editor.armedLabel) {
+      const circuit = shownCircuit(editor);
+      const hit = hitTest(circuit, p, pick(), currentRoutes(circuit));
+      const part = hit?.type === "component" ? circuit.components.find((c) => c.id === hit.id) : undefined;
       if (part?.kind === "button" && onCap(part, p)) {
         canvas.setPointerCapture(e.pointerId);
-        pointerHolds.set(e.pointerId, part.id);
+        pointerHolds.set(e.pointerId, shownPrefix(editor) + part.id);
         if (!editor.selection.includes(part.id)) editor.select(e.shiftKey ? [...editor.selection, part.id] : [part.id]);
         if (part.props.binding) useCanvasHints.setState({ buttons: true });
         applyButtons();
@@ -1264,8 +1265,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       // A port on a junction would look joined: refused, and the part stays armed (the preview shows why).
       if (!placementStacks(editor.circuit, { ...part, position })) editor.add(part.kind, position);
     } else if (e.button === 0 && looking) {
-      // Inside a chip a press only selects (ADR 0052): a part by any of its ports too, as no wire starts there.
-      const hit = hitTest(shownCircuit(editor), p, pick(), currentRoutes(shownCircuit(editor)));
+      // Inside a chip a press only selects (ADR 0052): a part by any of its ports too, as no wire starts there. A keyboard
+      // takes the keys at once, with no drag to tell a click from.
+      const circuit = shownCircuit(editor);
+      const hit = hitTest(circuit, p, pick(), currentRoutes(circuit));
+      if (!e.shiftKey && hit?.type === "component" && circuit.components.some((c) => c.id === hit.id && c.kind === "keyboard")) focusKeyboard(shownPrefix(editor) + hit.id);
       const item = hit?.type === "port" ? endOwner(hit.ref) : (tagAt(p) ?? hit?.id);
       if (item) editor.select(e.shiftKey ? toggled(editor.selection, item) : [item]);
       else {
@@ -1554,20 +1558,21 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
   let held: Held = [];
   /** The pointer whose press started `gesture`. */
   let gesturePointer = -1;
-  /** Push buttons held by a pointer, by pointer ID, and the bound keys held (ADR 0038). Apart from `gesture`. */
+  /** Push buttons held by a pointer, by pointer ID, each by its full path (ADR 0052), and the bound keys held (ADR 0038). Apart from `gesture`. */
   const pointerHolds = new Map<number, string>();
   let keysHeld: ReadonlySet<string> = new Set();
-  /** Sends every push button's value that changed, together, from what holds them now. */
+  /** Sends the value of every push button on the shown sheet that changed, together, from what holds them now. */
   const applyButtons = () => {
     const editor = useEditor.getState();
-    const buttons = editor.circuit.components.filter((c) => c.kind === "button").map((c) => ({ id: c.id, binding: c.props.binding }));
+    const prefix = shownPrefix(editor);
+    const buttons = shownCircuit(editor).components.filter((c) => c.kind === "button").map((c) => ({ id: prefix + c.id, binding: c.props.binding }));
     const { pressed } = useCanvasHints.getState();
     const values = buttonValues(buttons, [...pointerHolds.values(), ...(pressed ? [pressed] : [])], keysHeld);
     const changed = Object.fromEntries(Object.entries(values).filter(([id, v]) => (editor.inputs[id] ?? 0) !== v));
     if (Object.keys(changed).length > 0) editor.setInputs(changed);
   };
   /**
-   * Gives the keys to keyboard `id`, or back to the editor; the keyboard left reads 0 again. Giving them back also
+   * Gives the keys to the keyboard at path `id`, or back to the editor; the keyboard left reads 0 again. Giving them back also
    * lets go of every button held by its key (ADR 0038).
    */
   const focusKeyboard = (id: string | null) => {
@@ -1579,7 +1584,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     const was = useCanvasHints.getState().keyboard;
     if (was === id) return;
     const editor = useEditor.getState();
-    if (was && held.length > 0 && editor.circuit.components.some((c) => c.id === was)) editor.setInput(was, 0);
+    if (was && held.length > 0 && shownCircuit(editor).components.some((c) => shownPrefix(editor) + c.id === was)) editor.setInput(was, 0);
     held = [];
     useCanvasHints.setState({ keyboard: id });
     schedule();
@@ -1607,10 +1612,11 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
     const { keyboard: id, buttons } = useCanvasHints.getState();
     if (!id && !buttons) return;
     const editor = useEditor.getState();
+    const { components } = shownCircuit(editor);
     const { type, key, code, ctrlKey, metaKey, altKey } = e;
     const event = { type, key, code, ctrlKey, metaKey, altKey, altGraph: e.getModifierState("AltGraph") };
     // ADR 0038: a key bound to buttons on the sheet holds them, and nothing else hears it.
-    const bound = new Set(editor.circuit.components.flatMap((c) => (c.kind === "button" && c.props.binding ? [c.props.binding] : [])));
+    const bound = new Set(components.flatMap((c) => (c.kind === "button" && c.props.binding ? [c.props.binding] : [])));
     const keys = keyHolds(keysHeld, bound, event);
     if (keys.held !== keysHeld) {
       keysHeld = keys.held;
@@ -1621,7 +1627,7 @@ export async function mountCanvas(host: HTMLElement): Promise<{ stop: () => void
       e.preventDefault();
       return;
     }
-    if (!id || !editor.circuit.components.some((c) => c.id === id && c.kind === "keyboard")) {
+    if (!id || !components.some((c) => shownPrefix(editor) + c.id === id && c.kind === "keyboard")) {
       if (id) focusKeyboard(null);
       if (!useCanvasHints.getState().buttons) return;
       // Only buttons have the keys: Tab moves on and Escape gives them back; Ctrl or Cmd keys are the editor's;

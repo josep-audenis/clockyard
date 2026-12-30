@@ -408,7 +408,10 @@ function withCircuit(state: EditorState, circuit: Circuit) {
     inputs: Object.fromEntries(
       Object.entries(state.inputs).flatMap(([id, value]) => {
         const bits = width.get(id);
-        return bits === undefined ? [] : [[id, value % 2 ** bits]];
+        if (bits !== undefined) return [[id, value % 2 ** bits]];
+        // A button or keyboard in a chip, by its path (ADR 0052): its chip's own sheet is not edited here.
+        const { sheet, id: part, inside } = located({ circuit, definitions: state.definitions }, id);
+        return inside.length > 0 && sheet.components.some((c) => c.id === part) ? [[id, value]] : [];
       }),
     ),
   };
@@ -522,9 +525,15 @@ const looked = { selection: [], refusal: null, armed: null, armedDefinition: nul
 /** Traces the waveform panel shows at most (ADR 0026). */
 export const MAX_WATCHES = 16;
 
-/** Watched wires that are on the sheet now. A deleted wire's watch is kept, so undo brings its trace back, but it shows nothing and takes no place. */
-export const liveWatches = (state: Pick<EditorState, "watches" | "circuit">) =>
-  state.watches.filter((id) => state.circuit.wires.some((w) => w.id === id));
+/**
+ * Watched wires that are in the circuit now, on the sheet simulated or in its chips. A deleted wire's watch is kept, so
+ * undo brings its trace back, but it shows nothing and takes no place.
+ */
+export const liveWatches = (state: Pick<EditorState, "watches" | "circuit" | "definitions">) =>
+  state.watches.filter((path) => {
+    const { sheet, id } = located(state, path);
+    return sheet.wires.some((w) => w.id === id);
+  });
 
 /** Every definition as it is now: the open one's circuit is the one being edited. */
 export function liveDefinitions(state: Pick<EditorState, "definitions" | "sheet" | "circuit">): Definition[] {
@@ -545,6 +554,13 @@ export function shownCircuit({ circuit, inside, definitions }: Pick<EditorState,
     shown = definitions.find((d) => d.id === chip?.definition)?.circuit ?? NO_CIRCUIT;
   }
   return shown;
+}
+
+/** The sheet that holds the item at a full path (ADR 0052), the path to put before that sheet's IDs, and the item's own ID. */
+export function located(state: Pick<EditorState, "circuit" | "definitions">, path: string) {
+  const inside = path.split("/");
+  const id = inside.pop() ?? "";
+  return { sheet: shownCircuit({ ...state, inside }), prefix: shownPrefix({ inside }), id, inside };
 }
 
 /** What the engine puts before the ID of everything on the shown sheet: nothing, or the path of the chip and a `/`. */
@@ -585,9 +601,7 @@ export const REFUSED_INSIDE = {
   setColumns: undefined,
   setData: undefined,
   setFields: undefined,
-  setInput: undefined,
   setInputCount: undefined,
-  setInputs: undefined,
   setIsa: undefined,
   setLabel: undefined,
   setName: undefined,
@@ -597,7 +611,6 @@ export const REFUSED_INSIDE = {
   toggle: undefined,
   turnArmed: undefined,
   undo: undefined,
-  watch: undefined,
 } satisfies Answers;
 /** Refused only with something to arm: Escape disarms on any sheet. */
 const ARMS = new Set(["arm", "armLabel", "armNote"]);

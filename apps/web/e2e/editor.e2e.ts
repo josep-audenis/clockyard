@@ -879,6 +879,136 @@ test("a chip's memory, program and unwired pins show inside it; with errors ther
   await expect(crumbs(page)).toHaveCount(0);
 });
 
+test("inside a chip its button and keyboard work, its wires are watched, and what is held is let go on the way in and out (ADR 0052)", async ({ page }) => {
+  const part = (id: string, kind: string, x: number, y: number, props = {}, more = {}) => ({ id, kind, position: { x, y }, rotation: 0, props: { label: id, ...props }, ...more });
+  const wire = (id: string, from: [string, string], to: [string, string]) => ({ id, from: { component: from[0], port: from[1] }, to: { component: to[0], port: to[1] } });
+  // The chip's `b` and the sheet's `b` are both buttons called `b`; each lights its own LED on the main sheet.
+  const inner = {
+    components: [part("in", "switch", 0, 0), part("b", "button", 0, 6, { binding: "KeyB" }), part("k", "keyboard", 0, 12), part("same", "led", 12, 0), part("out", "led", 12, 6), part("code", "led", 12, 12, { width: 8 })],
+    junctions: [],
+    wires: [wire("w", ["in", "out"], ["same", "in"]), wire("wb", ["b", "out"], ["out", "in"]), wire("wk", ["k", "out"], ["code", "in"])],
+  };
+  const main = {
+    components: [part("s", "switch", 0, 0), part("b", "button", 0, 12), part("chip", "custom", 8, 0, {}, { definition: "d" }), part("lit", "led", 20, 0), part("own", "led", 20, 12)],
+    junctions: [],
+    wires: [wire("w", ["s", "out"], ["chip", "in"]), wire("x", ["chip", "out"], ["lit", "in"]), wire("y", ["b", "out"], ["own", "in"])],
+  };
+  const document = { format: "clockyard", version: 13, metadata: { name: "Held", createdAt: "2026-12-30T00:00:00Z", modifiedAt: "2026-12-30T00:00:00Z" }, circuit: main, definitions: [{ id: "d", name: "Pad", circuit: inner }] };
+  await page.goto("/simulator/");
+  await page.locator('[data-testid="import-file"]').setInputFiles({ name: "held.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
+  await expect(readout(page, "LED own")).toHaveText("LED own: off");
+  const cdp = await page.context().newCDPSession(page);
+  const press = (at: At) => cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...at, id: 0 }] });
+  const back = () => crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  const cap = async (sheet: { components: { id: string; position: At }[] }) => {
+    const at = sheet.components.find((c) => c.id === "b")?.position ?? { x: 0, y: 0 };
+    return (await grid(page))(at.x + 2, at.y + 2);
+  };
+
+  // A finger on the sheet's button while the mouse opens the chip: nothing is reloaded, so the way in must let it go.
+  await press(await cap(main));
+  await expect(readout(page, "LED own")).toHaveText("LED own: on");
+  await clickPart(page, main, "chip", 2);
+  await expect(crumbs(page)).toContainText("Pad chipLive");
+  // The chip's own button, by its cap, its key and the inspector; the finger's hold is over.
+  await expect(readout(page, "LED out")).toHaveText("LED out: off");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const at = await cap(inner);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await expect(readout(page, "LED out")).toHaveText("LED out: on");
+  await page.mouse.up();
+  await expect(readout(page, "LED out")).toHaveText("LED out: off");
+  await page.keyboard.down("b");
+  await expect(readout(page, "LED out")).toHaveText("LED out: on");
+  await page.keyboard.up("b");
+  await expect(readout(page, "LED out")).toHaveText("LED out: off");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await page.keyboard.press("Escape"); // gives the keys back
+  await inspector.getByRole("button", { name: "Press", exact: true }).focus();
+  await page.keyboard.down("Space");
+  await expect(readout(page, "LED out")).toHaveText("LED out: on");
+  await page.keyboard.up("Space");
+  await expect(readout(page, "LED out")).toHaveText("LED out: off");
+  // Its keyboard takes the keys on a click.
+  await clickPart(page, inner, "k");
+  await expect(status(page)).toContainText("The keyboard has the keys");
+  await page.keyboard.down("q");
+  await expect(readout(page, "LED code")).toHaveText("LED code: 113 (0x71)");
+  await page.keyboard.up("q");
+  await expect(readout(page, "LED code")).toHaveText("LED code: 0 (0x00)");
+
+  // A key still down on the way out is let go too: its code is gone when the chip is opened again.
+  await page.keyboard.down("q");
+  await expect(readout(page, "LED code")).toHaveText("LED code: 113 (0x71)");
+  await back();
+  await page.keyboard.up("q");
+  await clickPart(page, main, "chip", 2);
+  await expect(readout(page, "LED code")).toHaveText("LED code: 0 (0x00)");
+
+  // A wire driven from around the chip is named by its pin, one driven inside by its part, both after the chip.
+  for (const y of [1, 7]) {
+    await click(page, (await grid(page))(11, y));
+    await inspector.getByRole("button", { name: "Watch", exact: true }).click();
+  }
+  const waves = page.getByRole("region", { name: "Waveforms" });
+  await expect(waves.getByRole("listitem")).toHaveText([/^Pad chip › Switch in/, /^Pad chip › Push button b/]);
+
+  // Held on the way out: the main sheet's LED goes off, and its own button of the same ID never went on.
+  await press(at);
+  await expect(readout(page, "LED out")).toHaveText("LED out: on");
+  await back();
+  await expect(readout(page, "LED lit")).toHaveText("LED lit: off");
+  await expect(readout(page, "LED own")).toHaveText("LED own: off");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(waves.getByRole("listitem")).toHaveCount(2);
+  await waves.getByRole("button", { name: "Stop watching Pad chip › Switch in" }).click();
+  await expect(waves.getByRole("listitem")).toHaveCount(1);
+});
+
+test("with Deltas on inside a chip, the bar says when the next delta is outside it; a problem outside is named by its chips (ADR 0052)", async ({ page }) => {
+  const part = (id: string, kind: string, x: number, y: number, more = {}) => ({ id, kind, position: { x, y }, rotation: 0, props: { label: id }, ...more });
+  const wire = (id: string, from: [string, string], to: [string, string]) => ({ id, from: { component: from[0], port: from[1] }, to: { component: to[0], port: to[1] } });
+  const sheet = (components: ReturnType<typeof part>[], wires: ReturnType<typeof wire>[]) => ({ components, junctions: [], wires });
+  // Two chips of one definition in a ring, so the loop and the delta are in one of them at a time.
+  const document = {
+    format: "clockyard",
+    version: 13,
+    metadata: { name: "Ring", createdAt: "2026-12-30T00:00:00Z", modifiedAt: "2026-12-30T00:00:00Z" },
+    circuit: sheet(
+      [part("s", "switch", 0, 0), part("calm", "custom", 8, 0, { definition: "pass" }), part("loop", "custom", 8, 10, { definition: "ring" })],
+      [wire("w", ["s", "out"], ["loop", "on"])],
+    ),
+    definitions: [
+      { id: "pass", name: "Pass", circuit: sheet([part("i", "switch", 0, 0), part("n", "not", 8, 0), part("o", "led", 16, 0)], [wire("1", ["i", "out"], ["n", "in"]), wire("2", ["n", "out"], ["o", "in"])]) },
+      { id: "ring", name: "Ring", circuit: sheet([part("on", "switch", 0, 0), part("g", "nand", 8, 0), part("q", "led", 16, 0)], [wire("1", ["on", "out"], ["g", "a"]), wire("2", ["g", "out"], ["g", "b"]), wire("3", ["g", "out"], ["q", "in"])]) },
+    ],
+  };
+  await page.goto("/simulator/");
+  await page.locator('[data-testid="import-file"]').setInputFiles({ name: "ring.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(document)) });
+  await expect(page.getByLabel("Project name")).toHaveValue("Ring");
+  await page.getByRole("button", { name: "Deltas" }).click();
+  await click(page, (await grid(page))(1, 1));
+  // The first delta is the switch itself, the second the gate it reaches.
+  await page.getByRole("button", { name: "Next delta" }).click();
+  await expect(status(page)).toContainText("Delta 2 is next, on 1 part.");
+  await clickPart(page, document.circuit, "calm", 2);
+  await expect(status(page)).toContainText("Delta 2 is next, outside this chip.");
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  await clickPart(page, document.circuit, "loop", 2);
+  await expect(status(page)).toContainText("Delta 2 is next, on 1 part.");
+  // Let it settle whole: it cannot, and the bar names the gate here, and from the other chip where it is.
+  await page.getByRole("button", { name: "Deltas" }).click();
+  await expect(status(page)).toContainText("Unstable");
+  await expect(status(page)).toContainText("(NAND g)");
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  await expect(status(page)).toContainText("(Ring loop)");
+  await clickPart(page, document.circuit, "calm", 2);
+  await expect(status(page)).toContainText("(Ring loop › NAND g)");
+  await page.getByRole("button", { name: /^Details$|^All \d+ problems$/ }).click();
+  await expect(page.getByRole("dialog", { name: "Problems in the circuit" }).getByText("Ring loop › NAND g")).toHaveCount(1);
+});
+
 test("with Deltas on, a select moving a bus between sources shows it at X or Z for a delta, and no conflict is reported (ADR 0048)", async ({ page }) => {
   await importParts(
     page,

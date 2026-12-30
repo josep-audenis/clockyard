@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { notePresses } from "./presses";
+import { isButton, notePresses } from "./presses";
 
 test("a release at the tick of its press is short while running; later, paused, or a held 1 sent again is not (ADR 0038)", () => {
   const at = new Map<string, number>();
@@ -17,4 +17,16 @@ test("a release at the tick of its press is short while running; later, paused, 
   notePresses(at, buttons, { p: 1 }, 30, true);
   notePresses(at, buttons, { p: 1 }, 31, true);
   expect(notePresses(at, buttons, { p: 0 }, 31, true)).toEqual([]);
+});
+
+test("a push button is known by its path at any depth, and nothing else is one (ADR 0052)", () => {
+  const button = { id: "b", kind: "button" };
+  const circuit = {
+    components: [button, { id: "s", kind: "switch" }, { id: "u", kind: "custom", definition: "outer" }],
+    definitions: [
+      { id: "outer", components: [{ id: "v", kind: "custom", definition: "inner" }, { id: "s", kind: "switch" }] },
+      { id: "inner", components: [button] },
+    ],
+  };
+  expect(["b", "u/v/b", "s", "u/s", "u/b", "u/v", "x/b", ""].map((path) => isButton(circuit, path))).toEqual([true, true, false, false, false, false, false, false]);
 });

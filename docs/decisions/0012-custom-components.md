@@ -1,7 +1,8 @@
 # 0012. Custom components: definitions, pins and flat elaboration
 
 - Status: Accepted; port naming amended by ADR 0013; renaming and deleting
-  definitions added by the amendment below; crossing wires by ADR 0016
+  definitions added by the amendment below; crossing wires by ADR 0016;
+  signals inside an instance shown by its live view (ADR 0052)
 - Date: 2026-11-07
 
 ## Context

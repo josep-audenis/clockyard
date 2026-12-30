@@ -1796,9 +1796,7 @@ describe("looking inside a chip (ADR 0052)", () => {
     setColumns: ["n", 8],
     setData: ["n", [1]],
     setFields: ["n", [1, 1]],
-    setInput: ["clk", 1],
     setInputCount: ["n", 3],
-    setInputs: [{ clk: 1 }],
     setIsa: ["n", "cpu3"],
     setLabel: ["n", "Changed"],
     setName: ["n", "Changed"],
@@ -1808,10 +1806,9 @@ describe("looking inside a chip (ADR 0052)", () => {
     toggle: ["clk"],
     turnArmed: [1],
     undo: [],
-    watch: ["w", true],
   };
   /** The actions that may run: on the shown sheet, on the project, or leaving the view. */
-  const ALLOWED = ["select", "selectAll", "lookInside", "lookOut", "openSheet", "closeSheet", "load", "rename", "setNotes", "addComponents", "renameDefinition", "deleteDefinition"];
+  const ALLOWED = ["select", "selectAll", "lookInside", "lookOut", "watch", "setInput", "setInputs", "openSheet", "closeSheet", "load", "rename", "setNotes", "addComponents", "renameDefinition", "deleteDefinition"];
 
   test("every action is refused or listed as allowed", () => {
     const actions = Object.entries(useEditor.getState()).filter(([, value]) => typeof value === "function").map(([name]) => name);
@@ -1835,6 +1832,31 @@ describe("looking inside a chip (ADR 0052)", () => {
     const answer = (before[name] as (...args: unknown[]) => unknown)(...calls[name]);
     expect(answer).toBe(REFUSED_INSIDE[name]);
     expect(useEditor.getState()).toEqual({ ...before, refusal: LOOKING });
+  });
+
+  test("a wire in a chip is watched by its path, beside the one of the same ID outside, and stays watched after leaving", () => {
+    open();
+    const { watch, lookInside, lookOut } = useEditor.getState();
+    watch("w", true);
+    lookInside("u");
+    watch("u/w", true);
+    watch("u/gone", true);
+    watch("gone/w", true);
+    lookOut(0);
+    expect(liveWatches(useEditor.getState())).toEqual(["w", "u/w"]);
+    useEditor.getState().remove(["u"]);
+    expect(liveWatches(useEditor.getState())).toEqual(["w"]);
+    useEditor.getState().undo();
+    expect(liveWatches(useEditor.getState())).toEqual(["w", "u/w"]);
+  });
+
+  test("a value set inside a chip outlives an edit around it, until its chip goes", () => {
+    open();
+    useEditor.getState().setInputs({ "u/v/deep": 1, "u/gone": 1, clk: 1 });
+    useEditor.getState().setLabel("n", "Edited");
+    expect(useEditor.getState().inputs).toEqual({ "u/v/deep": 1, clk: 1 });
+    useEditor.getState().remove(["u"]);
+    expect(useEditor.getState().inputs).toEqual({ clk: 1 });
   });
 
   test("Escape's disarming is no refusal, and a press clears one", () => {

@@ -46,9 +46,9 @@ import {
 } from "../editor/document";
 import { withContents } from "../editor/blueprints";
 import { BINDING, bindingName } from "../editor/buttons";
-import { deleteRefusal, liveDefinitions, liveWatches, LOOKING, mainCircuit, MAX_WATCHES, shownCircuit, shownPrefix, useEditor, type EditorState } from "../editor/store";
+import { deleteRefusal, liveDefinitions, liveWatches, located, LOOKING, mainCircuit, MAX_WATCHES, shownCircuit, shownPrefix, useEditor, type EditorState } from "../editor/store";
 import { assemble, check, connectEngine, control, disassemble, readMemory, setDeltas, setSpeed, setUntil, SPEEDS, useSim, type Loaded } from "../simulation/sync";
-import { cut, cutDiagnostics, cutSorted } from "../simulation/paths";
+import { cut, cutAll, cutSorted } from "../simulation/paths";
 import type { AsmError, Diagnostic, Isa, Report } from "../simulation/protocol";
 import { WAVE_STRIDE } from "../simulation/protocol";
 import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "../storage/file";
@@ -1022,15 +1022,31 @@ function valueAt(trace: Float64Array, tick: number): { value: number; unknown: n
   return i < 0 ? undefined : { value: trace[WAVE_STRIDE * i + 1] ?? 0, unknown: trace[WAVE_STRIDE * i + 2] ?? 0 };
 }
 
-/** A trace's name: its net label, else the part driving it with the port unless that is `out`, else the wire's ID. */
-function traceName(circuit: Circuit, loaded: Loaded, net: number, wire: string): string {
-  const onNet = circuit.wires.filter((w) => loaded.wireNets[w.id] === net);
+/**
+ * A trace's name: its net label, else the part driving it with the port unless that is `out`, else the wire's ID. In a chip
+ * it is named as its sheet names it, after the chips it is in; a net driven from around the chip, by the pin it enters
+ * through (ADR 0052).
+ */
+function traceName(state: Sheets, loaded: Loaded, net: number, wire: string): string {
+  const { sheet, prefix, id, inside } = located(state, wire);
+  return [...chipNames({ ...state, inside }), nameOnSheet(sheet, prefix, loaded, net, id)].join(" › ");
+}
+function nameOnSheet(circuit: Circuit, prefix: string, loaded: Loaded, net: number, wire: string): string {
+  const onNet = circuit.wires.filter((w) => loaded.wireNets[prefix + w.id] === net);
   const label = circuit.junctions.find((j) => j.name && onNet.some((w) => endOwner(w.from) === j.id || endOwner(w.to) === j.id));
   if (label?.name) return label.name;
-  const part = circuit.components.find((c) => c.id === cut("", loaded.netDrivers[net] ?? ""));
+  const from = cut(prefix, loaded.netDrivers[net] ?? "");
+  // Net 0 is shared by every wire that nothing drives, so it names no pin.
+  const entry = () => {
+    const pins = net === 0 ? [] : circuit.components.filter((c) => c.kind === "switch" && loaded.portNets[prefix + c.id]?.out === net);
+    // Several pins may be fed by one net outside: the one this wire comes from.
+    const ends = circuit.wires.filter((w) => w.id === wire).flatMap((w) => [endOwner(w.from), endOwner(w.to)]);
+    return pins.find((c) => ends.includes(c.id)) ?? pins[0];
+  };
+  const part = circuit.components.find((c) => c.id === from) ?? entry();
   if (!part) return wire;
   // A component's pins are keyed by their parts' IDs, which may be random: it is named by itself, as before ADR 0033.
-  const port = part.kind === "custom" ? undefined : Object.entries(loaded.portNets[part.id] ?? {}).find(([, n]) => n === net)?.[0];
+  const port = part.kind === "custom" ? undefined : Object.entries(loaded.portNets[prefix + part.id] ?? {}).find(([, n]) => n === net)?.[0];
   const name = partName(circuit.components, part);
   return port && port !== "out" ? `${name} ${port}` : name;
 }
@@ -1118,7 +1134,7 @@ const WAVES_STEP = 24;
  */
 function WavePanel({ height: chosen, setHeight }: { height: number | null; setHeight: (height: number | null) => void }) {
   const watches = useEditor(useShallow(liveWatches));
-  const circuit = useEditor((s) => s.circuit);
+  const sheets = useEditor(useShallow(({ circuit, definitions }) => ({ circuit, definitions })));
   const watch = useEditor((s) => s.watch);
   const loaded = useSim((s) => s.loaded);
   const waves = useSim((s) => s.waves);
@@ -1165,7 +1181,7 @@ function WavePanel({ height: chosen, setHeight }: { height: number | null; setHe
     const held = rows.map(({ wires, net, width }) => {
       const t = trace(net);
       const held = t && valueAt(t, tick);
-      return `${loaded ? traceName(circuit, loaded, net, wires[0] ?? "") : ""} ${held === undefined ? "unknown" : showValue(held.value, width, held.unknown)}`;
+      return `${loaded ? traceName(sheets, loaded, net, wires[0] ?? "") : ""} ${held === undefined ? "unknown" : showValue(held.value, width, held.unknown)}`;
     });
     announce(held.join(", "));
   };
@@ -1226,7 +1242,7 @@ function WavePanel({ height: chosen, setHeight }: { height: number | null; setHe
         </p>
         <ul className="waves-rows">
           {rows.map(({ wires, net, width }) => {
-            const name = loaded ? traceName(circuit, loaded, net, wires[0] ?? "") : (wires[0] ?? "");
+            const name = loaded ? traceName(sheets, loaded, net, wires[0] ?? "") : (wires[0] ?? "");
             const t = trace(net);
             const held = t && valueAt(t, at ?? time);
             return (
@@ -1833,6 +1849,7 @@ function Inspector() {
   );
   const resetRoute = useEditor((s) => s.resetRoute);
   const looking = useEditor(isLooking);
+  const prefix = useEditor(shownPrefix);
   return (
     <aside className="inspector" aria-label="Inspector">
       <section className="panel">
@@ -1856,7 +1873,7 @@ function Inspector() {
                 Reset route
               </button>
             )}
-            {!looking && <WatchToggle wire={wire.id} />}
+            <WatchToggle wire={prefix + wire.id} />
           </div>
         ) : junction ? (
           <fieldset className="look-only" disabled={looking}>
@@ -2068,13 +2085,23 @@ function Breadcrumb() {
 
 /** Whether the shown sheet is the inside of a chip (ADR 0052), which can only be looked at. */
 const isLooking = (s: EditorState) => s.inside.length > 0;
+type Sheets = Pick<EditorState, "circuit" | "definitions">;
 /** The names of the chips looked into, outermost first, each as the readout names it on the sheet that holds it. */
-const chipNames = (s: EditorState) =>
+const chipNames = (s: Sheets & Pick<EditorState, "inside">) =>
   s.inside.map((id, depth) => {
     const { components } = shownCircuit({ ...s, inside: s.inside.slice(0, depth) });
     const chip = components.find((c) => c.id === id);
     return chip ? partName(components, chip) : id;
   });
+/** A part or a label named with the chips it is in, by its full path (ADR 0052); a wire, by its chips alone. */
+function pathName(state: Sheets, path: string): string {
+  const { sheet, id, inside } = located(state, path);
+  const part = sheet.components.find((c) => c.id === id);
+  const label = sheet.junctions.find((j) => j.id === id)?.name;
+  return [...chipNames({ ...state, inside }), ...(part ? [partName(sheet.components, part)] : label ? [`label ${label}`] : [])].join(" › ");
+}
+/** Names listed for a problem elsewhere, at most: a loop may hold thousands, each looked up on its sheet. */
+const NAMED_ELSEWHERE = 10;
 /** What the engine calls a part of the shown sheet: its ID, after the path of the chip looked into. */
 const usePath = (id: string) => useEditor((s) => shownPrefix(s) + id);
 
@@ -2254,11 +2281,11 @@ function PartProperties({ part }: { part: CircuitComponent }) {
         />
       )}
       {part.kind === "screen" && <ColumnsField part={part} />}
-      {part.kind === "button" && <ButtonFields key={part.id} part={part} />}
       {part.kind === "custom" && <InnerButtons definition={part.definition} />}
       {part.kind === "rom" && <RomContents key={`${part.props.width ?? 1}:${(part.props.data ?? []).join()}`} part={part} />}
       {part.kind === "rom" && (part.props.width ?? 1) === 16 && <ProgramEditor key={part.id} part={part} />}
       </fieldset>
+      {part.kind === "button" && <ButtonFields key={part.id} part={part} />}
       {(part.kind === "ram" || part.kind === "screen") && <RamDump key={`contents:${part.props.addressWidth ?? DEFAULT_ADDRESS}`} part={part} />}
       {part.definition && name !== undefined && (
         <CommitField
@@ -2623,10 +2650,10 @@ function RamDump({ part }: { part: CircuitComponent }) {
   );
 }
 
-/** ADR 0038: a push button inside a component is not a pin, so it stays let go wherever the component is used. */
+/** ADR 0038: a push button inside a component is not a pin, so only its live view can hold it (ADR 0052). */
 function InnerButtons({ definition }: { definition?: string }) {
   const has = useEditor((s) => s.definitions.find((d) => d.id === definition)?.circuit.components.some((c) => c.kind === "button") ?? false);
-  return has ? <p className="field-hint">Its push buttons stay let go here: open its sheet to press them.</p> : null;
+  return has ? <p className="field-hint">Its push buttons are let go: look inside to press them.</p> : null;
 }
 
 /**
@@ -2637,15 +2664,18 @@ function InnerButtons({ definition }: { definition?: string }) {
 function ButtonFields({ part }: { part: CircuitComponent }) {
   const id = useId();
   // Press is one more hold, with the cap's pointers and the button's key: the canvas works out the value from all.
-  const pressed = useCanvasHints((s) => s.pressed === part.id);
+  const path = usePath(part.id);
+  const pressed = useCanvasHints((s) => s.pressed === path);
+  const looking = useEditor(isLooking);
   const { setBinding } = useEditor.getState();
-  const hold = (on: boolean) => useCanvasHints.setState({ pressed: on ? part.id : null });
+  const hold = (on: boolean) => useCanvasHints.setState({ pressed: on ? path : null });
   // Let go when the inspector shows another part.
-  useEffect(() => () => useCanvasHints.setState((s) => (s.pressed === part.id ? { pressed: null } : {})), [part.id]);
+  useEffect(() => () => useCanvasHints.setState((s) => (s.pressed === path ? { pressed: null } : {})), [path]);
   const binding = part.props.binding;
-  const keyboard = useEditor((s) => s.circuit.components.some((c) => c.kind === "keyboard"));
+  const keyboard = useEditor((s) => shownCircuit(s).components.some((c) => c.kind === "keyboard"));
   return (
     <>
+      <fieldset className="look-only" disabled={looking}>
       <div className="field">
         <label className="field-label" htmlFor={id}>
           Key
@@ -2671,6 +2701,7 @@ function ButtonFields({ part }: { part: CircuitComponent }) {
           {binding && keyboard ? " A keyboard part on this sheet no longer gets this key." : ""}
         </p>
       </div>
+      </fieldset>
       <button
         type="button"
         className="button type-label"
@@ -2963,16 +2994,21 @@ function Readout() {
 
 /**
  * A bus conflict in the sheet's words (ADR 0044): the engine names each buffer by its document ID, or its instance's
- * ID and the path inside, which for a part placed in the editor is a UUID. Each is named as the sheet names that part.
+ * ID and the path inside, which for a part placed in the editor is a UUID. Each is named as the shown sheet names that part; one
+ * elsewhere, with the chips it is in (ADR 0052).
  */
-function conflictText(components: CircuitComponent[], d: Diagnostic): string {
+function conflictText(state: Sheets & Pick<EditorState, "inside">, d: Diagnostic): string {
+  const prefix = shownPrefix(state);
+  const { components } = shownCircuit(state);
   let text = d.message.replace(/^tri-state buffers /, "");
-  for (const id of d.ids) {
+  for (const path of d.ids) {
+    const id = cut(prefix, path);
     const part = components.find((c) => c.id === id);
-    if (!part) continue;
-    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    // Only where a buffer is named: first, or after ", " or " and ", and before its value or its path.
-    text = text.replace(new RegExp(`(?<=^|, | and )${escaped}(?= \\(|/)`, "g"), () => partName(components, part));
+    const name = id === null ? pathName(state, path) : part && partName(components, part) + path.slice(prefix.length + id.length);
+    if (!name) continue;
+    const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Only where a buffer is named: first, or after ", " or " and ", and before its value.
+    text = text.replace(new RegExp(`(?<=^|, | and )${escaped}(?= \\()`, "g"), () => name);
   }
   return `${text}.`;
 }
@@ -2986,7 +3022,7 @@ const PLAIN: Record<string, string> = {
   unstable: "The circuit did not settle: a loop keeps oscillating.",
   unsettled: "A loop did not settle: its outputs are unknown.",
   widthMismatch: "Ports of different widths are wired together.",
-  unmatchedLabel: "A label has no partner on this sheet.",
+  unmatchedLabel: "A label has no partner on its sheet.",
   invalidContents: "A ROM's words do not fit its width or its address space.",
   invalidWidth: "A part has a width or fields the engine cannot use.",
   unknownDefinition: "A component's definition is missing.",
@@ -3212,7 +3248,8 @@ function StatusBar() {
   const runtime = useSim((s) => s.runtime);
   const components = useEditor((s) => s.circuit.components);
   // Problems are named and selected on the sheet shown (ADR 0052); the rest is about the circuit simulated.
-  const shown = useEditor((s) => shownCircuit(s).components);
+  const sheets = useEditor(useShallow(({ circuit, definitions, inside }) => ({ circuit, definitions, inside })));
+  const shown = shownCircuit(sheets).components;
   const prefix = useEditor(shownPrefix);
   const empty = components.length === 0;
   const nets = useSim((s) => s.nets);
@@ -3238,10 +3275,10 @@ function StatusBar() {
   const keyboard = useCanvasHints((s) => s.keyboard);
   // ADR 0038: keys bound to push buttons on the sheet, said while the circuit has the keys.
   const buttonKeys = useCanvasHints((s) => s.buttons);
-  const boundKeys = [...new Set(components.flatMap((c) => (c.kind === "button" && c.props.binding ? [bindingName(c.props.binding)] : [])))];
+  const boundKeys = [...new Set(shown.flatMap((c) => (c.kind === "button" && c.props.binding ? [bindingName(c.props.binding)] : [])))];
   const bound = boundKeys.length > 0 ? `${boundKeys.join(", ")} ${boundKeys.length === 1 ? "holds" : "hold"} buttons` : "";
   const short = useSim((s) => s.short);
-  const shortPart = short ? components.find((c) => c.id === short) : undefined;
+  const shortPart = short ? pathName(sheets, short) : undefined;
   // A part's new size that would have put a port on a junction (ADR 0038).
   const refusal = useEditor((s) => s.refusal);
   const placing = useEditor((s) =>
@@ -3253,7 +3290,7 @@ function StatusBar() {
         `Placing ${kindName({ kind: s.armed, definition: s.armedDefinition ?? undefined, props: { width: s.armedWidth } })}: click to place it, R turns it. Esc cancels.`,
   );
 
-  const diagnostics = cutDiagnostics(prefix, [...(loaded?.diagnostics ?? []), ...runtime]);
+  const diagnostics = [...(loaded?.diagnostics ?? []), ...runtime];
   const errors = diagnostics.filter((d) => d.severity === "error");
   // A loop is reported once as an error; while its X remains, every later settle carries a warning instead (ADR 0035).
   const unsettled = diagnostics.find((d) => d.code === "unsettled");
@@ -3285,36 +3322,42 @@ function StatusBar() {
                     ? [`Settled, ${diagnostics.length} ${diagnostics.length === 1 ? "warning" : "warnings"}`, "caution"]
                     : ["Settled", "ok"];
   const first = errors[0] ?? unsettled ?? diagnostics[0];
+  // The parts of a problem by name: those on the shown sheet, or, when it is nowhere on it, each with the chips it is in.
+  // In brief, for the bar: the labelled ones, or the first elsewhere.
+  const partsOf = (paths: string[], brief = false) => {
+    const ids = new Set(cutAll(prefix, paths));
+    if (ids.size > 0) return shown.filter((c) => ids.has(c.id) && (!brief || c.props.label)).map((c) => partName(shown, c));
+    const names = [...new Set(paths.slice(0, brief ? 1 : NAMED_ELSEWHERE).map((path) => pathName(sheets, path)))];
+    return brief || paths.length <= NAMED_ELSEWHERE ? names : [...names, `and ${paths.length - NAMED_ELSEWHERE} more`];
+  };
   // Name the labelled parts involved; unlabelled ones are highlighted on the canvas.
   // A bus conflict names its buffers in its own sentence.
-  const named =
-    first && first.code !== "busConflict"
-      ? shown.filter((c) => c.props.label && first.ids.includes(c.id)).map((c) => partName(shown, c))
-      : [];
+  const named = first && first.code !== "busConflict" ? partsOf(first.ids, true) : [];
   // Every problem, in plain words: one row per distinct problem, with how often it occurs and the items it is about.
   const details = useRef<HTMLDialogElement>(null);
   const detailsId = useId();
   const describe = (d: (typeof diagnostics)[number]) => {
     // A bus conflict names its buffers, with their values, in its own sentence (ADR 0044).
-    if (d.code === "busConflict") return conflictText(shown, d);
-    const parts = shown.filter((c) => d.ids.includes(c.id)).map((c) => partName(shown, c));
+    if (d.code === "busConflict") return conflictText(sheets, d);
+    const parts = partsOf(d.ids);
     return `${PLAIN[d.code] ?? d.message}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
   };
   const problems: { text: string; count: number; ids: string[] }[] = [];
   for (const d of diagnostics) {
     const text = describe(d);
+    const ids = cutAll(prefix, d.ids);
     const row = problems.find((p) => p.text === text);
     if (row) {
       row.count++;
-      row.ids.push(...d.ids);
-    } else problems.push({ text, count: 1, ids: [...d.ids] });
+      row.ids.push(...ids);
+    } else problems.push({ text, count: 1, ids });
   }
   const message =
     status === "error"
       ? error
       : // A short press is news, until the next input or control: over who has the keys and warnings, not errors (ADR 0038).
         shortPart && errors.length === 0
-        ? `${partName(components, shortPart)} was let go before a tick: parts clocked by the clock did not see it.`
+        ? `${shortPart} was let go before a tick: parts clocked by the clock did not see it.`
         : keyboard
         ? `The keyboard has the keys: what you type goes to the circuit${bound ? `; ${bound}` : ""}. Esc, Tab or a click elsewhere gives them back.`
         : buttonKeys
@@ -3322,10 +3365,10 @@ function StatusBar() {
           : placing ||
             refusal ||
             (held &&
-              `Delta ${held.delta} is next, on ${heldParts} ${heldParts === 1 ? "part" : "parts"}. Next delta runs it; Step finishes the settle.`) ||
+              `Delta ${held.delta} is next, ${heldParts === 0 ? "outside this chip" : `on ${heldParts} ${heldParts === 1 ? "part" : "parts"}`}. Next delta runs it; Step finishes the settle.`) ||
             why ||
           (first &&
-        `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${first.code === "busConflict" ? conflictText(shown, first) : (PLAIN[first.code] ?? first.message)}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||
+        `${first.code === "unstable" || first.code === "unsettled" ? stoppedUnstable : ""}${first.code === "busConflict" ? conflictText(sheets, first) : (PLAIN[first.code] ?? first.message)}${named.length > 0 ? ` (${named.join(", ")})` : ""}${problems.length > 1 ? ` (+${problems.length - 1} more)` : ""}`) ||
           (deltas && !empty
             ? // The engine's next tick needs a clock part; a flip-flop alone has none to start (ADR 0048).
               hasClocked(components, definitions, true)
@@ -3387,7 +3430,7 @@ function StatusBar() {
       <Readout />
       <dialog ref={details} className="dialog" aria-labelledby={detailsId} onKeyDown={(e) => e.stopPropagation()}>
         <h2 id={detailsId} className="type-title dialog-title">
-          Problems on this sheet
+          {prefix ? "Problems in the circuit" : "Problems on this sheet"}
         </h2>
         <ul className="problem-list type-body">
           {problems.map(({ text, count, ids }) => (
