@@ -167,3 +167,22 @@ test("Run finishes a held settle and turns delta stepping off, and does not star
   expect((await one({ type: "deltas", on: true })).running).toBe(false);
   await send({ type: "deltas", on: false });
 });
+
+test("a push button in a chip is set by its path, and a press let go within a tick of a run is reported by it (ADR 0052)", async () => {
+  const pad = {
+    id: "pad",
+    components: [{ id: "b", kind: "button" as const }, { id: "o", kind: "led" as const }],
+    connections: [wire("w", "b.out", "o.in")],
+    junctions: [],
+    inputs: [],
+    outputs: [{ name: "o", component: "o" }],
+  };
+  const sheet = circuit([{ id: "c", kind: "clock" }, { id: "u", kind: "custom", definition: "pad" }, { id: "l", kind: "led" }], [wire("x", "u.o", "l.in")]);
+  await send({ type: "load", circuit: { ...sheet, definitions: [pad] } });
+  await send({ type: "run", cyclesPerSecond: 1 });
+  const from = replies.length;
+  // The clock is low and nothing else is on: the one net at 1 is the button's.
+  expect([...(await one({ type: "setInputs", values: { "u/b": 1 } })).nets].filter((v) => v === 1)).toHaveLength(1);
+  await send({ type: "setInputs", values: { "u/b": 0 } });
+  expect(replies.slice(from).filter((r) => r.type === "short")).toEqual([{ type: "short", component: "u/b" }]);
+});

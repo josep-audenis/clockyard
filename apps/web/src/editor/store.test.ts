@@ -1850,6 +1850,15 @@ describe("looking inside a chip (ADR 0052)", () => {
     expect(liveWatches(useEditor.getState())).toEqual(["w", "u/w"]);
   });
 
+  test("a value set inside a chip outlives an edit around it, until its chip goes", () => {
+    open();
+    useEditor.getState().setInputs({ "u/v/deep": 1, "u/gone": 1, clk: 1 });
+    useEditor.getState().setLabel("n", "Edited");
+    expect(useEditor.getState().inputs).toEqual({ "u/v/deep": 1, clk: 1 });
+    useEditor.getState().remove(["u"]);
+    expect(useEditor.getState().inputs).toEqual({ clk: 1 });
+  });
+
   test("Escape's disarming is no refusal, and a press clears one", () => {
     open();
     useEditor.getState().lookInside("u");
