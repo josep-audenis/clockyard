@@ -66,7 +66,8 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 - **Sequential logic.** Clocks, D flip-flops, registers, ROM and RAM, with
   run, step, reset, speeds up to 10,000 Hz and "run until an LED lights".
 - **Custom components.** Select part of a circuit and make it a component, then
-  open it on its own sheet and reuse it anywhere.
+  reuse it anywhere, open it on its own sheet, or look inside one while the
+  circuit around it runs.
 - **Devices.** A keyboard, push buttons, seven-segment displays and a pixel
   screen, mapped into a CPU's memory.
 - **Four reference CPUs.** Three 8-bit machines and a 16-bit one, built from

@@ -1090,7 +1090,7 @@ const benchChallenges = [
         "An addition makes C 1 on a carry, else 0; a subtraction makes C 1 when nothing is borrowed, else 0. Every other instruction leaves Z and C as they are, and LDI and LDA leave C.",
       "pc is the address of the next word. For RAM[n], put n on addr: the byte there arrives on din. To store, hold A on dout and we at 1 through the second cycle. " +
         "we is 0 at any other time. fetch is 1 during a first cycle. Once halted, halt is 1, fetch is 0 and nothing changes.",
-      "Registers, a multiplexer and an 8-bit adder are provided, and a ROM can decode the opcode. The main sheet is a computer to run your CPU in.",
+      "Registers, a multiplexer and an 8-bit adder are provided, and a ROM can decode the opcode. The main sheet is a computer to run your CPU in: double-click CPU there to look inside it while it runs.",
     ].join("\n\n"),
     parts: [...GATES, "dff", "split", "merge", "rom"],
     runs: cpuRuns,
@@ -1103,11 +1103,11 @@ const benchChallenges = [
     reference: program(SUM.words, SUM.source),
     text: [
       "Write a program for the CPU. It reads a number from 1 to 22 at address 0xFF, adds up 1 + 2 + ... up to it, shows the sum with OUT, and halts within 900 clock cycles: 5 gives 15.",
-      "Open Program, select its ROM, write the program in assembly, and press Assemble.",
+      "Select Program and choose Edit component, select its ROM, write the program in assembly, and press Assemble.",
       `The instructions:\n${INSTRUCTIONS}`,
       "n is a number, such as 16 or 0xFF. RAM[n] is a byte of memory you can use, for n from 0 to 0xEF; every byte starts at 0, and so does A. " +
         "Z is set when A becomes 0, and C by an addition that carries or a subtraction that borrows nothing.",
-      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program run.",
+      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program run. Double-click Program there and select its ROM to see the line it is at.",
     ].join("\n\n"),
     parts: ["rom"],
     runs: programRuns,
@@ -1135,7 +1135,7 @@ const benchChallenges = [
       "Write a program for Reference CPU 2 that draws. It reads a number n from 1 to 16 at address 0xFF, lights the pixels at column 3i, row 2i for i from 0 to n - 1, and halts " +
         `within ${DRAW_CYCLES.toLocaleString("en")} clock cycles. Every other pixel stays dark: 2 lights column 0, row 0 and column 3, row 2.`,
       "Write a routine that lights one pixel from a column and a row, and CALL it once for each. The check reads only the screen and whether the CPU halted, so it cannot see a CALL: a program without one that draws the same pixels passes too.",
-      "Open Program, select its ROM, write the program in assembly, and press Assemble.",
+      "Select Program and choose Edit component, select its ROM, write the program in assembly, and press Assemble.",
       `The first CPU's instructions:\n${INSTRUCTIONS}`,
       `And what Reference CPU 2 adds:\n${INSTRUCTIONS_2}`,
       "n is a number, such as 16 or 0xFF. RAM[n] is a byte of memory you can use, for n from 0 to 0xEF; every byte starts at 0, and so does A. " +
@@ -1143,7 +1143,7 @@ const benchChallenges = [
         "Z and C start at 0. CALL and RET keep A, Z and C; the return addresses go on a stack of their own, 16 deep.",
       "The screen is 64 pixels wide and 32 high, in 256 bytes, eight to a row: the pixel at column x, row y is in byte y × 8 + x / 8, rounded down, at bit 7 - x mod 8, so the most significant bit is the leftmost pixel. " +
         "A store to 0xFE sets SPTR, the byte to draw. 0xFD is the byte SPTR points to: an instruction that reads RAM[n] reads it, and a store writes it.",
-      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program draw.",
+      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program draw. Double-click Program there and select its ROM to see the line it is at.",
     ].join("\n\n"),
     parts: ["rom"],
     runs: drawRuns,
@@ -1160,13 +1160,13 @@ const benchChallenges = [
         "1, 1, 2, 3, 5, 8, 13, ... 233, then 121, as 377 wraps past 255. The check reads RAM 0 to 47: the terms, then zeros.",
       "Keep the address of the next term in a register and write through it with STR. The check reads only RAM and whether the CPU halted, so it cannot see the pointer: " +
         "a program that writes each term with ST to a fixed address and stops at n passes too.",
-      "Open Program, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 3's instruction set, so Assemble reads that language.",
+      "Select Program and choose Edit component, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 3's instruction set, so Assemble reads that language.",
       `The instructions, by opcode:\n${INSTRUCTIONS_3}`,
       "r and s are registers, R0 to R3, and n is a number, such as 16 or 0xFF: LDR R0, [R1] loads the byte R1 points at. RAM[n] is a byte of memory you can use, for n from 0 to 0xEF; " +
         "every byte and register starts at 0, and so do Z and C. Additions and subtractions wrap. Every instruction that writes a register sets Z when the value is 0, else clears it. " +
         "ADD, ADI, SUB, SBI, CMP, CPI, SHL and SHR write C: 1 when an addition carries, or when a subtraction or comparison borrows nothing (r at least the other); the bit shifted out for a shift. " +
         "Every other instruction keeps C. CALL and RET keep the registers and flags; the return addresses go on a stack of their own, 16 deep.",
-      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program fill RAM.",
+      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program fill RAM. Double-click Program there and select its ROM to see the line it is at.",
     ].join("\n\n"),
     parts: ["rom"],
     runs: tableRuns,
@@ -1183,14 +1183,14 @@ const benchChallenges = [
       `Terms outgrow a byte: from 255 they reach ${Math.max(...collatz(255)).toLocaleString("en")}. And the table is past 0x00FF, the last address LD and ST can name, so write it with STR through a register that holds a 16-bit address.`,
       `The check starts from ${collatzRuns.length} numbers, each with at most ${Math.max(...collatzRuns.map((run) => collatz(run.steps[0].set.key).length))} terms, and gives each ${COLLATZ_CYCLES.toLocaleString("en")} clock cycles to halt. ` +
         "Some others take far longer: 27 has 112 terms. The check reads the 64 words from 0x0100: the terms, then zeros. It reads no other RAM, so keep what you like below 0x00F0.",
-      "Open Program, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 4's instruction set, so Assemble reads that language.",
+      "Select Program and choose Edit component, select its ROM, write the program in assembly, and press Assemble. The ROM is set to Reference CPU 4's instruction set, so Assemble reads that language.",
       `The instructions, by opcode:\n${INSTRUCTIONS_4}`,
       "r and s are registers, R0 to R3, of 16 bits, and n is a number up to 255, such as 16 or 0xFF. A larger one takes two instructions, LDI and then LDH, since LDI clears the high byte: LDI R0, 0xC8 then LDH R0, 0x01 makes 0x01C8. " +
         "LDR R0, [R1] loads the word R1 points at. LD R0, 0xFF reads the number to start from. RAM's words are 16 bits: 0 to 0xEF, for LD, ST, LDR and STR, and 0x0100 to 0xFFFF, for LDR and STR only. " +
         "Every word and register starts at 0, and so do Z and C. Additions and subtractions wrap past 65,535. Every instruction that writes a register sets Z when all 16 bits of it are 0, else clears it. " +
         "ADD, ADI, SUB, SBI, CMP, CPI, SHL and SHR write C: 1 when an addition carries, or when a subtraction or comparison borrows nothing (r at least the other); the bit shifted out for a shift. " +
         "Every other instruction keeps C. CALL and RET keep the registers and flags; the return addresses go on a stack of their own, 16 deep.",
-      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program fill RAM. Select Data and enter 0x0100 under From address to see the table.",
+      "The main sheet is the computer: set Key, then step the Clock switch or wire a clock in to watch your program fill RAM. Double-click Program there and select its ROM to see the line it is at. Select Data and enter 0x0100 under From address to see the table.",
     ].join("\n\n"),
     parts: ["rom"],
     runs: collatzRuns,
