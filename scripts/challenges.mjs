@@ -929,7 +929,7 @@ const challenges = [
   {
     file: "19-alu16",
     title: "16-bit ALU",
-    text: "Build a 16-bit ALU from 8-bit parts. With high 0, Y is A + B, or A - B when sub is 1, modulo 65,536; C is the carry out of bit 15, and when subtracting it is 1 when nothing is borrowed (A is at least B). With high 1, Y is A with its high byte replaced by B's low byte: from A = 0x00C8 and B = 0x0001, Y is 0x01C8. B's high byte is ignored, and C is not checked. sub and high are never 1 together. Z is 1 when all 16 bits of Y are 0, whatever high is. An 8-bit adder and an 8-bit multiplexer are provided. Reference CPU 4 joins two 8-bit adders the same way; high is its LDH instruction, which loads the high byte of a register, though it makes that value beside its ALU and not in it.",
+    text: "Build a 16-bit ALU from 8-bit parts. With high 0, Y is A + B, or A - B when sub is 1, modulo 65,536; C is the carry out of bit 15, and when subtracting it is 1 when nothing is borrowed (A is at least B). With high 1, Y is A with its high byte replaced by B's low byte: from A = 0x00C8 and B = 0x0001, Y is 0x01C8. B's high byte is ignored, and C is not checked. sub and high are never 1 together. Z is 1 when all 16 bits of Y are 0, whatever high is. An 8-bit adder and an 8-bit multiplexer are provided. Reference CPU 4 makes its 16-bit adder from two 8-bit ones; high is its LDH instruction, which loads the high byte of a register, though it makes that value beside its ALU and not in it.",
     parts: [...GATES, "split", "merge"],
     definition: alu16(),
     given: [adder8(), fullAdder, mux8],

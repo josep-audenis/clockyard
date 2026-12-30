@@ -1,7 +1,7 @@
 # Challenges
 
-The challenges of ADRs 0025, 0034, 0041, 0046 and 0050, each a custom component to
-build. Do not edit these files by hand: `node scripts/challenges.mjs`
+The challenges of ADRs 0025, 0034, 0041, 0046 and 0050, each a custom
+component to build. Do not edit these files by hand: `node scripts/challenges.mjs`
 writes them, and `pnpm verify` fails if they are out of date.
 
 - `NN-name.json`: the challenge. Its title and text, the definition to
@@ -28,6 +28,10 @@ writes them, and `pnpm verify` fails if they are out of date.
   stack inside it, and its slot's ROM set to Reference CPU 3's instruction
   set, for challenge 18. Its solution, `solutions/18-table`, writes each
   term through a pointer in `R2`; the expected bytes are the sequence itself.
+- `benches/cpu4`: the `program` bench round Reference CPU 4 (ADR 0050), cut
+  as Reference CPU 3 is. Its data, data addresses, RAM words, `HEX` and
+  output are 16 bits wide, its RAM holds 65,536 words, and the devices
+  answer only when an address's high byte is 0. For challenge 20.
 - `solutions/10-cpu`, `11-program` and `12-display` are those benches with
   the reference part in the slot: the reference CPU cut along its memory
   boundary, a program that sums 1 to the key, and the screen interface. A
