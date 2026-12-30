@@ -348,6 +348,15 @@ type Result =
   `Z` look alike; the readout says which. A wire is judged whole and a digit
   by its own bits, so a 4-bit wire with one `Z` bit is dotted as `Z` while
   its digit reads `X`.
+- **Looking inside a chip** (ADR 0052). The store's `circuit` is the sheet
+  simulated and edited; `inside` is the path of chip IDs down to the sheet
+  shown. `shownCircuit` gives that sheet, which the canvas, inspector and
+  readout draw from, and `shownPrefix` the path to put before an ID when
+  the engine's tables are read. Opening or leaving a view sends the engine
+  nothing. While one is open the store refuses every action that would
+  change a sheet (`REFUSED_INSIDE`, whose test fails for an action that is
+  neither refused nor listed as allowed). `lookInside` and `lookOut` in
+  `canvas/scene.ts` let go of whatever is held before the sheet changes.
 - Hit-testing is pure geometry in grid units (`canvas/geometry.ts`); it decides
   only what the pointer is over, never connectivity.
 - React subscribes to the document store for panels; the canvas subscribes

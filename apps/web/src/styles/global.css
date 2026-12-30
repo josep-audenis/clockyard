@@ -446,6 +446,33 @@ input.project-name:focus {
   white-space: nowrap;
 }
 
+/* Looking inside a running chip (ADR 0052): each sheet above it is a way back, and a word says which kind of view it is. */
+.breadcrumb-level {
+  max-width: 16ch;
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb-mode {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Fields shown but not to be changed: the fieldset disables them and takes no part in the layout. */
+.look-only {
+  display: contents;
+}
+
+.look-only-hint {
+  padding: var(--space-2) var(--space-3);
+}
+
 /* On a component's sheet the path needs the room: the wordmark's name and the project's width give way. */
 @media (max-width: 1500px) {
   .toolbar-start:has(.project-name):has(.breadcrumb) .wordmark-name {
@@ -1419,6 +1446,10 @@ select.input {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.inspector-note {
+  margin-bottom: var(--space-3);
 }
 
 .inspector-kind {
