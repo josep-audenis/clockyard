@@ -761,7 +761,7 @@ test("inside a running chip nothing can be changed, a run goes on through openin
   await expect(inspector).toContainText("You are looking inside a running chip.");
   await expect(page.getByRole("button", { name: "AND A", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-  // Neither a drag, a wire, Delete nor a part key changes a sheet.
+  // Neither a drag, Delete nor a part key changes a sheet.
   await drag(page, at(clk.position.x + 1, clk.position.y + 1), at(clk.position.x + 1, clk.position.y - 6));
   await click(page, at(clk.position.x + 1, clk.position.y + 1));
   await expect(inspector.getByLabel("Label")).toHaveValue("clk");
@@ -785,6 +785,28 @@ test("inside a running chip nothing can be changed, a run goes on through openin
   await page.getByRole("button", { name: "Edit component" }).click();
   await expect(crumbs(page)).toContainText("CPUOn its own");
   await expect(readout(page, "Register 8 PC q")).toHaveText(`Register 8 PC q: ${byte(0)}`);
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  // From inside, it comes back to the main circuit's own view too.
+  await clickPart(page, document.circuit, "cpu", 2);
+  await expect(crumbs(page)).toContainText("CPULive");
+  await clickPart(page, cpu, "pcr");
+  await page.getByRole("button", { name: "Edit component" }).click();
+  await expect(crumbs(page)).toContainText("Register 8On its own");
+  await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+  await expect(host).toHaveAttribute("data-view", view ?? "");
+
+  // Two presses that place a chip, or one that drags it, do not open it.
+  const main = await grid(page);
+  await page.getByRole("button", { name: "Mux 8", exact: true }).first().click();
+  const free = main(20, 30);
+  await page.mouse.click(free.x, free.y, { clickCount: 2 });
+  await expect(page.getByRole("button", { name: "Look inside" })).toBeVisible();
+  await expect(crumbs(page)).toHaveCount(0);
+  await page.mouse.click(free.x, free.y);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.move(free.x + 40, free.y, { steps: 4 });
+  await page.mouse.up({ clickCount: 2 });
+  await expect(crumbs(page)).toHaveCount(0);
 });
 
 test("a chip's memory, program and unwired pins show inside it; with errors there is nothing to look into (ADR 0052)", async ({ page }) => {
@@ -851,6 +873,9 @@ test("a chip's memory, program and unwired pins show inside it; with errors ther
   await clickPart(page, small([]).circuit, "chip", 2);
   await expect(page.getByRole("button", { name: "Look inside" })).toHaveAttribute("aria-disabled", "true");
   await expect(status(page)).toContainText("Nothing is running to look into");
+  // The next press shows the circuit's own error again.
+  await click(page, (await grid(page))(4, 10));
+  await expect(status(page)).toContainText("An input has more than one driver.");
   await expect(crumbs(page)).toHaveCount(0);
 });
 
