@@ -302,18 +302,17 @@ const cutPins = (ramWe) => ({
 /**
  * Reference CPU 3 or 4 cut along its memory boundary (ADR 0046 item 5, ADR 0050 item 5), with the first CPU's pins,
  * its data and data address `width` bits wide: the example sheet's own `parts` and `pairs`, less the bench's and the
- * LEDs, which `left` names. Each wire to a part left out
- * becomes a pin's, or goes. The sheet's `pc` register is `pcr` and its `fetch` gate `fetchg`, as in `cpu`, since
- * the pins have those names; its clock part is the `clk` pin.
+ * LEDs, which `leftOut` names. Each wire to a part left out becomes a pin's, or goes. The sheet's `pc` register is
+ * `pcr` and its `fetch` gate `fetchg`, as in `cpu`, since the pins have those names; its clock part is the `clk` pin.
  */
-function cutDefinition(id, name, blocksPrefix, { parts, pairs, left: outsideIds, ramWe, width }) {
+function cutDefinition(id, name, blocksPrefix, { parts, pairs, leftOut, ramWe, width }) {
   const pins = cutPins(ramWe);
   const renamed = { pc: "pcr", fetch: "fetchg" };
   const end = (spec) => {
     const [part, port] = spec.split(".");
     return `${renamed[part] ?? part}.${port}`;
   };
-  const outside = (spec) => outsideIds.has(spec.split(".")[0]);
+  const outside = (spec) => leftOut.has(spec.split(".")[0]);
   const kept = new Map();
   const used = new Set();
   for (const [from, to] of pairs.map(([a, b]) => [end(a), end(b)])) {
@@ -325,7 +324,7 @@ function cutDefinition(id, name, blocksPrefix, { parts, pairs, left: outsideIds,
   const unused = Object.keys(pins).filter((key) => !used.has(key));
   if (unused.length > 0) throw new Error(`no wire on ${name}'s sheet for ${unused.join(", ")}`);
   const components = parts
-    .filter((c) => !outsideIds.has(c.id) && c.id !== "clk")
+    .filter((c) => !leftOut.has(c.id) && c.id !== "clk")
     .map((c) => ({
       ...c,
       id: renamed[c.id] ?? c.id,
@@ -486,9 +485,9 @@ function benchSheet(bench) {
       ? [
           // As on Reference CPU 4's sheet: the address's high byte gates the decoder, the devices' bytes are chosen
           // before they are extended, and SPTR and the screen take a store's low byte.
-          part("adsplit", "split", 4, 30, { fields: [8, ...ones(8)] }),
-          part("page0", "nor", 10, 34, { label: "High byte 0", inputCount: 8 }),
-          part("pagefill", "merge", 17, 36, { fields: ones(IO.length) }),
+          part("adsplit", "split", 7, 30, { fields: [8, ...ones(8)] }),
+          part("page0", "nor", 16, 33, { label: "High byte 0", inputCount: 8 }),
+          part("pagefill", "merge", 21, 36, { fields: ones(IO.length) }),
           part("iogate", "and", 26, 33, { width: IO.length }),
           part("dlow", "split", 48, 10, { fields: [8, 8] }),
           mux("rd0", 20, "Read KEY"),
@@ -628,11 +627,11 @@ const benchCpu2 = plain(cpu2Definition(`${BENCH}cpu2`, BENCH));
 const benchReg4 = plain(prefixed(BENCH, register("reg4", "Register 4", 4)));
 /** Reference CPU 3 as the cpu3 bench provides it (ADR 0046 item 5). */
 const benchCpu3 = plain(
-  cutDefinition(`${BENCH}cpu3`, "CPU 3", BENCH, { parts: cpu3Parts, pairs: cpu3Pairs, left: CPU3_OUTSIDE, ramWe: field3("ramWe"), width: 8 }),
+  cutDefinition(`${BENCH}cpu3`, "CPU 3", BENCH, { parts: cpu3Parts, pairs: cpu3Pairs, leftOut: CPU3_OUTSIDE, ramWe: field3("ramWe"), width: 8 }),
 );
 /** Reference CPU 4 as the cpu4 bench provides it, and its 16-bit blocks (ADR 0050 item 5). */
 const benchCpu4 = plain(
-  cutDefinition(`${BENCH}cpu4`, "CPU 4", BENCH, { parts: cpu4Parts, pairs: cpu4Pairs, left: CPU4_OUTSIDE, ramWe: field4("ramWe"), width: 16 }),
+  cutDefinition(`${BENCH}cpu4`, "CPU 4", BENCH, { parts: cpu4Parts, pairs: cpu4Pairs, leftOut: CPU4_OUTSIDE, ramWe: field4("ramWe"), width: 16 }),
 );
 const benchWide = cpu4Blocks.map((d) => plain(prefixed(BENCH, d)));
 const cpu = cpuDefinition("cpu", "");

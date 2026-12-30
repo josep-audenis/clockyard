@@ -5,9 +5,8 @@
 //! compares what the sheet shows (its register LEDs, the phase, the stack and its pointer, the devices, and
 //! the RAM words written so far and the one addressed) with the model's state; at a program's end it
 //! compares the whole RAM. Each cycle also checks the buses: each has exactly one buffer enabled, and
-//! nothing on the sheet is unknown or in conflict. The last test does the
-//! same with the CPU cut from that sheet, on the bench of challenge 20. The results the tests assert were
-//! worked out by hand from the page.
+//! nothing on the sheet is unknown or in conflict. The last test does the same with the CPU cut from that
+//! sheet, on the bench of challenge 20. The results the tests assert were worked out by hand from the page.
 
 mod common;
 
@@ -486,6 +485,9 @@ fn ram_is_every_address_but_the_devices() {
     assert_eq!((s.r[2], s.ram[0xEF]), (0xBEEF, 0xBEEF));
 }
 
+/// SDATA stored and loaded with SPTR at 7, then loaded with it at 8.
+const SCREEN: &str = "LDI R0, 7\nST R0, 0xFE\nLDI R1, 9\nST R1, 0xFD\nLD R2, 0xFD\nADI R0, 1\nST R0, 0xFE\nLDI R3, 1\nLD R3, 0xFD\nHLT";
+
 #[test]
 fn devices_keep_their_width_and_never_reach_the_ram() {
     // Address, what 0xBEEF stored there reads back as with key 0x41 held.
@@ -509,9 +511,7 @@ fn devices_keep_their_width_and_never_reach_the_ram() {
         }
     }
     // SDATA is the byte SPTR points at, stored and loaded: 9 at 7, then 0 at 8.
-    let s = halted(
-        "LDI R0, 7\nST R0, 0xFE\nLDI R1, 9\nST R1, 0xFD\nLD R2, 0xFD\nADI R0, 1\nST R0, 0xFE\nLDI R3, 1\nLD R3, 0xFD\nHLT",
-    );
+    let s = halted(SCREEN);
     assert_eq!((s.sptr, s.screen[7], s.r[2], s.r[3]), (8, 9, 9, 0));
 }
 
@@ -910,6 +910,13 @@ fn the_cut_cpu_on_its_bench_runs_as_specified() {
     let mut run = on_bench(&assemble(&sum_source()));
     run.run(1_000);
     assert_eq!(run.state.out, 65_028);
+
+    let mut run = on_bench(&assemble(SCREEN));
+    run.run(1_000);
+    assert_eq!(
+        (run.state.screen[7], run.state.r[2], run.state.r[3]),
+        (9, 9, 0)
+    );
 
     // Every device stored to and loaded from, then the RAM with the same low byte under each bit of the high byte.
     for low in 0xFC..=0xFFu16 {

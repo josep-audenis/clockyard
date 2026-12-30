@@ -526,7 +526,7 @@
         "id": "adsplit",
         "kind": "split",
         "position": {
-          "x": 6,
+          "x": 11,
           "y": 54
         },
         "rotation": 0,
@@ -548,8 +548,8 @@
         "id": "page0",
         "kind": "nor",
         "position": {
-          "x": 16,
-          "y": 61
+          "x": 26,
+          "y": 59
         },
         "rotation": 0,
         "props": {
@@ -561,7 +561,7 @@
         "id": "pagefill",
         "kind": "merge",
         "position": {
-          "x": 27,
+          "x": 34,
           "y": 65
         },
         "rotation": 0,
