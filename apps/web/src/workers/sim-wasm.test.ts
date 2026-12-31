@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { Engine, assemble, catalog, check, disassemble, initSync, max_inputs, max_width } from "../generated/sim-wasm/sim_wasm.js";
+import { Engine, assemble, assemble_with, check_table, catalog, check, disassemble, disassemble_with, initSync, max_inputs, max_width } from "../generated/sim-wasm/sim_wasm.js";
 import { COMPONENT_KINDS, MAX_INPUTS, MAX_WIDTH, project, takesInputs, takesWidth } from "../editor/document";
 import { parseDocument } from "../storage/file";
 import type { CircuitDescription, Diagnostic, Result } from "../simulation/protocol";
@@ -211,6 +211,21 @@ test("a memory's unknown bits are read from the same address as its words (ADR 0
   for (const id of ["at", "we", "clk"]) engine.set_input(id, 1);
   expect(engine.memory_unknown("m", 0, 256)).toEqual(new Uint32Array([0, 1, 0, 0]));
   expect(engine.memory_unknown("m", 1, 2)).toEqual(new Uint32Array([1, 0]));
+});
+
+test("a table of the user's crosses the boundary: checked, assembled and listed with, for words up to 32 bits (ADR 0053)", () => {
+  const table = "NOP = 0000 ----\nLDI n = 0001 nnnn";
+  expect(JSON.parse(check_table(table, 8))).toEqual([]);
+  expect(JSON.parse(check_table("NOP = 0", 8))).toEqual([{ line: 1, message: "NOP has 1 bit, not 8" }]);
+  expect(JSON.parse(assemble_with("LDI 5\nx: LDI x", table, 8, 256))).toEqual({ words: [0x15, 0x11], errors: [], second: 0 });
+  expect(JSON.parse(assemble_with("NOP\nNOP", table, 8, 1)).errors).toEqual([{ line: 2, message: "more than 1 instructions: the program ROM holds 1" }]);
+  expect(disassemble_with(Uint32Array.of(0x15, 0x03, 0xff), table, 8)).toEqual(["LDI 5", "NOP ; 0x03", "; 0xFF"]);
+  const wide = `W n = ${"n".repeat(32)}`;
+  expect(JSON.parse(assemble_with("W 0xFFFFFFFF", wide, 32, 2)).words).toEqual([0xffffffff]);
+  expect(disassemble_with(Uint32Array.of(0xffffffff), wide, 32)).toEqual(["W 4294967295"]);
+  // A refused table is an error, never an answer.
+  expect(() => assemble_with("NOP", "NOP = 0", 8, 256)).toThrow("table is refused");
+  expect(() => disassemble_with(Uint32Array.of(0), "NOP = 0", 8)).toThrow("table is refused");
 });
 
 test("the assembler crosses the boundary: words, or every error with its line (ADR 0019)", () => {

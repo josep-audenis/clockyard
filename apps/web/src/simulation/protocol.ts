@@ -30,6 +30,8 @@ export type CircuitDescription = CircuitBody & {
 
 /** Which instruction set a ROM holds (ADRs 0045, 0049): absent for the first two reference CPUs', or a later one's. */
 export type Isa = "cpu3" | "cpu4";
+/** An instruction set the user describes (ADR 0053): its table, which only `crates/asm` reads, for words of `width` bits. */
+export type Table = { text: string; width: number };
 
 export type Diagnostic = {
   severity: "error" | "warning";
@@ -77,10 +79,15 @@ export type Command =
   | { type: "reset" }
   /** Up to `count` words of a ROM or RAM from address `start`, by elaborated ID (`instance/ram` inside an instance), answered with `memory` (ADRs 0018, 0049). */
   | { type: "readMemory"; component: string; start: number; count: number }
-  /** Reference-CPU assembly (ADR 0019) in the set `isa` names, answered with `assembled` carrying the same `request`. */
-  | { type: "assemble"; request: number; source: string; isa?: Isa }
-  /** ROM words as assembly in the set `isa` names, one line each, answered with `disassembled` carrying the same `request`. */
-  | { type: "disassemble"; request: number; words: number[]; isa?: Isa }
+  /**
+   * Assembly (ADR 0019) in the set `isa` names or describes, for a ROM of `room` addresses (a named set's programs have
+   * at most 256 words whatever it is), answered with `assembled` carrying the same `request`.
+   */
+  | { type: "assemble"; request: number; source: string; isa?: Isa | Table; room: number }
+  /** What is wrong with a table, answered with `tableChecked` carrying the same `request`. */
+  | { type: "checkTable"; request: number; table: Table }
+  /** ROM words as assembly in the set `isa` names or describes, one line each, answered with `disassembled` carrying the same `request`. */
+  | { type: "disassemble"; request: number; words: number[]; isa?: Isa | Table }
   /**
    * Runs a challenge's steps on a bench of its own (ADR 0025), answered with `checked` carrying the same `request`.
    * With `bench`, a circuit with a slot for the definition, its runs are run there instead (ADR 0034).
@@ -190,6 +197,7 @@ export type Result =
    */
   | { type: "assembled"; request: number; words: number[]; errors: AsmError[]; second: number }
   | { type: "disassembled"; request: number; lines: string[] }
+  | { type: "tableChecked"; request: number; errors: AsmError[] }
   | { type: "checked"; request: number; report: Report }
   /**
    * `nets`: the watched nets, each once; `traces[i]`: net `nets[i]`'s changes as `[t0, v0, u0, t1, v1, u1, …]`

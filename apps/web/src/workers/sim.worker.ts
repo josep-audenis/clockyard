@@ -1,4 +1,4 @@
-import init, { assemble, check, disassemble, Engine } from "../generated/sim-wasm/sim_wasm.js";
+import init, { assemble, assemble_with, check, check_table, disassemble, disassemble_with, Engine } from "../generated/sim-wasm/sim_wasm.js";
 import type { Command, Diagnostic, Held, Result, Stopped } from "../simulation/protocol";
 import { mergeChunks } from "../simulation/conflicts";
 import { isButton, notePresses } from "../simulation/presses";
@@ -266,11 +266,20 @@ onmessage = async (event: MessageEvent<Command>) => {
         break;
       }
       // The assembler lives in the same module (crates/asm through sim-wasm, ADR 0019); it simulates nothing.
-      case "assemble":
-        reply({ type: "assembled", request: command.request, ...JSON.parse(assemble(command.source, command.isa ?? "")) });
+      case "assemble": {
+        const { request, source, isa, room } = command;
+        const answer = typeof isa === "object" ? assemble_with(source, isa.text, isa.width, room) : assemble(source, isa ?? "");
+        reply({ type: "assembled", request, ...JSON.parse(answer) });
         break;
-      case "disassemble":
-        reply({ type: "disassembled", request: command.request, lines: command.words.map((w) => disassemble(w, command.isa ?? "")) });
+      }
+      case "disassemble": {
+        const { request, words, isa } = command;
+        const lines = typeof isa === "object" ? disassemble_with(Uint32Array.from(words), isa.text, isa.width) : words.map((w) => disassemble(w, isa ?? ""));
+        reply({ type: "disassembled", request, lines });
+        break;
+      }
+      case "checkTable":
+        reply({ type: "tableChecked", request: command.request, errors: JSON.parse(check_table(command.table.text, command.table.width)) });
         break;
       // A bench of its own (ADR 0025): the loaded circuit and any run are untouched.
       case "check":

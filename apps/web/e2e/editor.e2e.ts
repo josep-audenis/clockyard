@@ -3250,3 +3250,204 @@ test("challenge 20: the starter never halts, and the reference sequence passes e
   await challenge(page).getByRole("button", { name: "Check" }).click();
   await expect(checked(page)).toHaveText("Passed all 6 runs, 18 steps: from 1; from 2; from 7; from 39; from 135; from 255.", BENCH_CHECK);
 });
+
+/** A ROM of 2 words of 8 bits at (4,0), its address on switch A and its word on LED Q, with `props` on the ROM. */
+const romBench = (props: Record<string, unknown> = {}, instructionSets?: unknown[]) => ({
+  name: "rom.clockyard.json",
+  mimeType: "application/json",
+  buffer: Buffer.from(
+    JSON.stringify({
+      format: "clockyard",
+      version: 16,
+      metadata: { name: "ROM bench", createdAt: "2026-12-31T00:00:00Z", modifiedAt: "2026-12-31T00:00:00Z" },
+      circuit: {
+        components: [
+          { id: "a", kind: "switch", position: { x: 0, y: 1 }, rotation: 0, props: { label: "A" } },
+          { id: "rom", kind: "rom", position: { x: 6, y: 0 }, rotation: 0, props: { width: 8, addressWidth: 1, label: "Program", ...props } },
+          { id: "q", kind: "led", position: { x: 14, y: 1 }, rotation: 0, props: { label: "Q", width: 8 } },
+        ],
+        junctions: [],
+        wires: [
+          { id: "w1", from: { component: "a", port: "out" }, to: { component: "rom", port: "addr" } },
+          { id: "w2", from: { component: "rom", port: "out" }, to: { component: "q", port: "in" } },
+        ],
+      },
+      definitions: [],
+      ...(instructionSets && { instructionSets }),
+    }),
+  ),
+});
+const TINY = "NOP = 0000 ----\nLDI n = 0001 nnnn\nJMP n = 01nn nnnn";
+const tinySet = { id: "tiny", name: "Tiny", width: 8, text: TINY };
+/** The program part's inspector, once `file` is open and the ROM selected. */
+async function openRom(page: Page, file: ReturnType<typeof romBench>) {
+  await page.locator('[data-testid="import-file"]').setInputFiles(file);
+  await expect(readout(page, "LED Q")).toBeVisible();
+  const at = await grid(page);
+  await click(page, at(8.5, 1.5));
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  return {
+    set: inspector.getByLabel("Instruction set"),
+    source: inspector.getByLabel("Assembly", { exact: true }),
+    listing: inspector.getByRole("region", { name: "Disassembly" }),
+    contents: inspector.getByLabel("Contents", { exact: true }),
+    hint: inspector.getByRole("status"),
+    sets: inspector.getByRole("button", { name: "Instruction sets…" }),
+    assemble: inspector.getByRole("button", { name: "Assemble", exact: true }),
+    inspector,
+    at,
+    dialog: page.getByRole("dialog"),
+  };
+}
+
+test("an instruction set of one's own: described by keyboard, its program runs from an 8-bit ROM, and both survive export and import (ADR 0053)", async ({ page }) => {
+  await page.goto("/simulator/");
+  const rom = await openRom(page, romBench());
+  await expect(rom.set.locator("option")).toHaveText(["None"]);
+  await expect(rom.source).toHaveCount(0);
+  await rom.sets.press("Enter");
+  await expect(rom.dialog).toContainText("What a word does is decided by your circuit.");
+  await rom.dialog.getByRole("button", { name: "New instruction set" }).press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Tiny");
+  await page.keyboard.press("Tab");
+  await expect(rom.dialog.getByLabel("Word width")).toBeFocused();
+  await expect(rom.dialog.getByLabel("Word width")).toHaveValue("8");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Control+A");
+  // One mistake of form and one word that is two instructions: refused, and nothing is saved.
+  await page.keyboard.type("NOP = 0000 ----\nLDI n = 0001 nnn\nHLT = 0000 1111");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  const alert = rom.dialog.getByRole("alert");
+  await expect(alert).toContainText("Line 2: LDI has 7 bits, not 8");
+  await expect(alert).toContainText("Line 3: HLT shares words with NOP on line 1: 0x0F would be both");
+  await expect(rom.set.locator("option")).toHaveText(["None"]);
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type(TINY);
+  await expect(alert).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(rom.dialog).toContainText("Tiny saved, and chosen for this ROM.");
+  await page.keyboard.press("Escape");
+  await expect(rom.dialog).toHaveCount(0);
+
+  await expect(rom.set.locator("option:checked")).toHaveText("Tiny");
+  await rom.source.fill("LDI 5\nend: JMP end\nNOP");
+  await rom.assemble.press("Enter");
+  await expect(rom.inspector.getByRole("alert")).toHaveText("Line 3: more than 2 instructions: the program ROM holds 2");
+  await rom.source.fill("LDI 5\nend: JMP end");
+  await rom.assemble.press("Enter");
+  await expect(rom.hint).toHaveText("Assembled 2 words.");
+  await expect(rom.listing).toContainText("1  JMP 1");
+  await expect(readout(page, "LED Q")).toHaveText("LED Q: 21 (0x15)");
+  await page.getByRole("button", { name: "Switch A" }).click();
+  await expect(readout(page, "LED Q")).toHaveText("LED Q: 65 (0x41)");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export" }).click();
+  const file = await (await download).path();
+  await openTab(page, "Projects");
+  await page.getByRole("button", { name: "New circuit" }).click();
+  await expect(status(page)).toContainText("No circuit");
+  const again = await openRom(page, { ...romBench(), buffer: readFileSync(file) });
+  await expect(again.set.locator("option:checked")).toHaveText("Tiny");
+  await expect(again.source).toHaveValue("LDI 5\nend: JMP end");
+  await expect(again.contents).toHaveValue(/^0x15 0x41/);
+  await expect(again.hint).toContainText("Assembly in Tiny, a set of your own");
+  await again.assemble.click();
+  await expect(again.hint).toHaveText("Assembled 2 words.");
+  await expect(again.contents).toHaveValue(/^0x15 0x41/);
+  await expect(readout(page, "LED Q")).toHaveText("LED Q: 21 (0x15)");
+});
+
+test("changing an instruction set changes no word: the listing, errors and note follow it at once, and a set in use stays (ADR 0053)", async ({ page }) => {
+  await page.goto("/simulator/");
+  const rom = await openRom(page, romBench({ isa: "set:tiny" }, [tinySet]));
+  await rom.source.fill("LDI 5\nJMP 1");
+  await rom.assemble.click();
+  await expect(rom.hint).toHaveText("Assembled 2 words.");
+  await expect(rom.listing).toContainText("0  LDI 5");
+  // Edited straight after Assemble, with the ROM still selected: LDI moves to another opcode.
+  const edit = async (from: string, to: string) => {
+    await rom.dialog.getByRole("button", { name: "Edit Tiny" }).click();
+    const table = rom.dialog.getByLabel("Instructions");
+    await table.fill((await table.inputValue()).replace(from, to));
+    await rom.dialog.getByRole("button", { name: "Save" }).click();
+  };
+  await rom.sets.click();
+  await edit("LDI n = 0001", "LDI n = 0010");
+  await expect(rom.dialog).toContainText("Tiny saved. No ROM's words were changed: assemble again the programs that use it, in the main circuit.");
+  // In use, so it cannot go.
+  await rom.dialog.getByRole("button", { name: "Delete Tiny" }).click();
+  await expect(rom.dialog).toContainText("Tiny is still used by a ROM in the main circuit. Choose another instruction set there first.");
+  await rom.dialog.getByRole("button", { name: "Close" }).click();
+  await expect(rom.contents).toHaveValue(/^0x15 0x41/);
+  await expect(rom.listing).toContainText("0  ; 0x15");
+  await expect(rom.hint).toHaveText("The words no longer match this source: they were edited directly, or the instruction set was changed. Assemble to write them again.");
+  await rom.assemble.click();
+  await expect(rom.hint).toHaveText("Assembled 2 words.");
+  await expect(rom.contents).toHaveValue(/^0x25 0x41/);
+
+  // Errors from the old table go with it.
+  await rom.source.fill("LDA 5");
+  await rom.assemble.click();
+  await expect(rom.inspector.getByRole("alert")).toHaveText("Line 1: unknown instruction LDA");
+  await rom.sets.click();
+  await edit("LDI n", "LDA n");
+  await rom.dialog.getByRole("button", { name: "Close" }).click();
+  await expect(rom.inspector.getByRole("alert")).toHaveCount(0);
+  await expect(rom.listing).toContainText("0  LDA 5");
+
+  // Closing with something typed asks first, by Escape as well.
+  await rom.sets.click();
+  await rom.dialog.getByRole("button", { name: "Edit Tiny" }).click();
+  await rom.dialog.getByLabel("Name").fill("Other");
+  page.once("dialog", (d) => void d.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(rom.dialog.getByLabel("Name")).toHaveValue("Other");
+  page.once("dialog", (d) => void d.accept());
+  await rom.dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(rom.dialog.getByRole("button", { name: "Edit Tiny" })).toBeVisible();
+  await rom.dialog.getByRole("button", { name: "Close" }).click();
+
+  // Freed, it can be deleted, and undo does not bring the ROM's choice back.
+  await rom.set.selectOption({ label: "None" });
+  await rom.sets.click();
+  page.once("dialog", (d) => void d.accept());
+  await rom.dialog.getByRole("button", { name: "Delete Tiny" }).click();
+  await expect(rom.dialog).toContainText("This project has none of its own.");
+  await rom.dialog.getByRole("button", { name: "Close" }).click();
+  await expect(rom.set.locator("option")).toHaveText(["None"]);
+});
+
+test("a ROM whose width is not its set's, and a faulty table from a file, are neither assembled nor listed, and say why (ADR 0053)", async ({ page }) => {
+  await page.goto("/simulator/");
+  const program = { data: [0x15], source: "LDI 5" };
+  const rom = await openRom(page, romBench({ ...program, isa: "set:tiny" }, [tinySet, { ...tinySet, id: "two", text: "NOP = 0000 0000" }, { ...tinySet, id: "wide", name: "Wide", width: 12 }]));
+  // Two sets with one name are told apart, and one for another width is not offered.
+  await expect(rom.set.locator("option")).toHaveText(["None", "Tiny (1)", "Tiny (2)"]);
+  await expect(rom.listing).toContainText("0  LDI 5");
+  const width = rom.inspector.getByRole("textbox", { name: "Width", exact: true });
+  await width.fill("16");
+  await width.press("Enter");
+  await expect(rom.inspector.getByText("Tiny (1) is for 8-bit ROMs, and this one is 16 bits wide: its program is kept, but neither assembled nor listed.")).toBeVisible();
+  await expect(rom.set.locator("option")).toHaveText(["Reference CPU 1 and 2", "Reference CPU 3", "Reference CPU 4", "Tiny (1) (8-bit)"]);
+  await expect(rom.source).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(rom.source).toHaveValue("LDI 5");
+
+  const faulty = await openRom(page, romBench({ ...program, isa: "set:tiny" }, [{ ...tinySet, text: "LDI n = 0001 nnnn\nwhat?" }]));
+  await expect(faulty.inspector.getByRole("alert")).toContainText("The table of Tiny has errors");
+  await expect(faulty.inspector.getByRole("alert")).toContainText("Line 2: there is no =: write the instruction, =, then its bits");
+  await expect(faulty.assemble).toHaveCount(0);
+  await faulty.sets.click();
+  await faulty.dialog.getByRole("button", { name: "Edit Tiny" }).click();
+  await faulty.dialog.getByLabel("Instructions").fill("LDI n = 0001 nnnn");
+  await faulty.dialog.getByRole("button", { name: "Save" }).click();
+  await faulty.dialog.getByRole("button", { name: "Close" }).click();
+  await expect(faulty.listing).toContainText("0  LDI 5");
+  await expect(faulty.contents).toHaveValue(/^0x15/);
+});

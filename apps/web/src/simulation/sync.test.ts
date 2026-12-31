@@ -30,7 +30,7 @@ test("assembler requests resolve from the replies carrying their request numbers
   const { assemble, disassemble } = await import("./sync");
   const stop = connectEngine();
   worker.sent.length = 0;
-  const words = assemble("LDI 5");
+  const words = assemble("LDI 5", undefined, 256);
   const lines = disassemble([0x1005]);
   const [first, second] = worker.sent as { request: number }[];
   // Answered out of order: each promise still gets its own reply.
@@ -44,7 +44,7 @@ test("assembler requests resolve from the replies carrying their request numbers
 test("an assembler request never waits forever: no engine, a failed request, or the engine stopping", async () => {
   const { assemble, disassemble } = await import("./sync");
   // Before the engine starts: answered at once, as an error with no line.
-  await expect(assemble("NOP")).resolves.toEqual({ words: [], errors: [{ line: 0, message: "Could not assemble: the engine is not running." }], second: 0 });
+  await expect(assemble("NOP", undefined, 256)).resolves.toEqual({ words: [], errors: [{ line: 0, message: "Could not assemble: the engine is not running." }], second: 0 });
   const stop = connectEngine();
   worker.sent.length = 0;
   const failed = disassemble([1]);
@@ -53,9 +53,23 @@ test("an assembler request never waits forever: no engine, a failed request, or 
   await expect(failed).resolves.toBeNull();
   // A failed request is that request's business: the simulation's status is untouched.
   expect(useSim.getState().error).not.toBe("boom");
-  const pending = assemble("NOP");
+  const pending = assemble("NOP", undefined, 256);
   stop();
   await expect(pending).resolves.toMatchObject({ words: [], errors: [{ line: 0 }] });
+});
+
+test("a table is checked in the worker, and one that cannot be is an error, never a good table (ADR 0053)", async () => {
+  const { checkTable } = await import("./sync");
+  const table = { text: "NOP = 0", width: 8 };
+  await expect(checkTable(table)).resolves.toEqual([{ line: 0, message: "Could not check the table: the engine is not running." }]);
+  const stop = connectEngine();
+  worker.sent.length = 0;
+  const errors = checkTable(table);
+  const [sent] = worker.sent as { request: number }[];
+  expect(sent).toMatchObject({ type: "checkTable", table });
+  worker.reply({ type: "tableChecked", request: sent?.request ?? -1, errors: [{ line: 1, message: "NOP has 1 bit, not 8" }] });
+  await expect(errors).resolves.toEqual([{ line: 1, message: "NOP has 1 bit, not 8" }]);
+  stop();
 });
 
 test("watched memories are read once a frame however many states arrive, a newly watched one at once; equal words keep their array (ADR 0021)", () => {
