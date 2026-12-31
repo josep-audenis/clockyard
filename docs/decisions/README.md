@@ -58,6 +58,7 @@ replacement.
 | [0050](0050-challenges-19-and-20.md) | Challenges 19 and 20: a 16-bit ALU made from bytes, and a sequence written above address 0x00FF | Accepted |
 | [0051](0051-phase-10-plan.md) | Phase 10: see inside a running chip, and program a CPU of your own | Accepted |
 | [0052](0052-seeing-inside-a-running-chip.md) | Seeing inside a running chip | Accepted |
+| [0053](0053-an-instruction-set-of-your-own.md) | An instruction set of your own | Proposed |
 
 ## Template
 
