@@ -2195,7 +2195,7 @@ test("a ROM says which instruction set its program is in, and a program for the 
   const width = inspector.getByRole("textbox", { name: "Width", exact: true });
   await width.fill("16");
   await width.press("Enter");
-  const set = inspector.getByLabel("Instruction set");
+  const set = inspector.getByLabel("Instruction set", { exact: true });
   const source = inspector.getByLabel("Assembly", { exact: true });
   const listing = inspector.getByRole("region", { name: "Disassembly" });
   const hint = inspector.getByRole("status");
@@ -3282,12 +3282,12 @@ const tinySet = { id: "tiny", name: "Tiny", width: 8, text: TINY };
 /** The program part's inspector, once `file` is open and the ROM selected. */
 async function openRom(page: Page, file: ReturnType<typeof romBench>) {
   await page.locator('[data-testid="import-file"]').setInputFiles(file);
-  await expect(readout(page, "LED Q")).toBeVisible();
+  await expect(readout(page, "LED Q")).toHaveText(/0x/);
   const at = await grid(page);
   await click(page, at(8.5, 1.5));
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   return {
-    set: inspector.getByLabel("Instruction set"),
+    set: inspector.getByLabel("Instruction set", { exact: true }),
     source: inspector.getByLabel("Assembly", { exact: true }),
     listing: inspector.getByRole("region", { name: "Disassembly" }),
     contents: inspector.getByLabel("Contents", { exact: true }),
@@ -3343,7 +3343,7 @@ test("an instruction set of one's own: described by keyboard, its program runs f
   await expect(rom.hint).toHaveText("Assembled 2 words.");
   await expect(rom.listing).toContainText("1  JMP 1");
   await expect(readout(page, "LED Q")).toHaveText("LED Q: 21 (0x15)");
-  await page.getByRole("button", { name: "Switch A" }).click();
+  await click(page, rom.at(1, 2)); // switch A
   await expect(readout(page, "LED Q")).toHaveText("LED Q: 65 (0x41)");
 
   const download = page.waitForEvent("download");
@@ -3450,4 +3450,34 @@ test("a ROM whose width is not its set's, and a faulty table from a file, are ne
   await faulty.dialog.getByRole("button", { name: "Close" }).click();
   await expect(faulty.listing).toContainText("0  LDI 5");
   await expect(faulty.contents).toHaveValue(/^0x15/);
+});
+
+test("two files with different sets of one name: a component brings its own, and each ROM keeps its meaning (ADR 0053)", async ({ page }) => {
+  await page.goto("/simulator/");
+  const rom = await openRom(page, romBench({ data: [0x15], source: "LDI 5", isa: "set:tiny" }, [tinySet]));
+  await expect(rom.listing).toContainText("0  LDI 5");
+  // The other file: the same ID and name, but 0001 is another instruction there, in a component's ROM.
+  const other = JSON.parse(romBench({ data: [0x15], source: "OUT 5", isa: "set:tiny" }, [{ ...tinySet, text: "OUT n = 0001 nnnn" }]).buffer.toString()) as CircuitDocument;
+  other.definitions = [{ id: "prog", name: "Program", circuit: other.circuit }];
+  other.circuit = { components: [], junctions: [], wires: [] };
+  const parts = page.getByRole("complementary", { name: "Parts" });
+  await parts.getByRole("button", { name: "Add components…" }).click();
+  const add = page.getByRole("dialog", { name: "Add components" });
+  await add.locator('[data-testid="components-file"]').setInputFiles({ name: "other.clockyard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(other)) });
+  await add.getByRole("checkbox", { name: "Program" }).check();
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(add).toContainText("Added Program.");
+  await add.getByRole("button", { name: "Close" }).click();
+  // The ROM here reads as before, and the two sets are told apart.
+  await expect(rom.set.locator("option")).toHaveText(["None", "Tiny", "Tiny 2"]);
+  await expect(rom.set.locator("option:checked")).toHaveText("Tiny");
+  await expect(rom.listing).toContainText("0  LDI 5");
+  // The added one, on its own sheet, is read with the set it came with.
+  await parts.locator(".chip-list").getByRole("button", { name: "Program", exact: true }).click();
+  await click(page, rom.at(8, 14));
+  await rom.inspector.getByRole("button", { name: "Edit component" }).click();
+  await expect(readout(page, "LED Q")).toHaveText("LED Q: 21 (0x15)");
+  await click(page, rom.at(8.5, 1.5));
+  await expect(rom.set.locator("option:checked")).toHaveText("Tiny 2");
+  await expect(rom.listing).toContainText("0  OUT 5");
 });

@@ -2001,7 +2001,12 @@ pre.memory-words,
 .set-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0 var(--space-3);
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+textarea.set-table {
+  min-height: 12lh;
 }
 
 .set-errors {

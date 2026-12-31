@@ -60,6 +60,8 @@ export function InstructionSets({ part, width }: { part: string; width: number }
     setEditing({ before: draft, draft, isNew });
     setErrors([]);
     setMessage(null);
+    // The button used goes with its view: focus stays in the dialog, before the form.
+    title.current?.focus();
   };
   const type = (change: Partial<Draft>) => {
     setEditing((e) => e && { ...e, draft: { ...e.draft, ...change } });
@@ -173,8 +175,7 @@ export function InstructionSets({ part, width }: { part: string; width: number }
               </label>
               <textarea
                 id={`${id}-table`}
-                className="input memory-words"
-                rows={12}
+                className="input memory-words set-table"
                 spellCheck={false}
                 maxLength={MAX_SET_TEXT}
                 aria-invalid={errors.length > 0}
