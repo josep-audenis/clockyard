@@ -120,6 +120,17 @@ test("a different set under the same ID or name is never confused with the one h
   expect(add([], [{ ...tiny, id: "x" }]).sets).toEqual([{ ...tiny, name: "Tiny 2" }]);
 });
 
+test("two sets of the source that are the same one here are placed as one, so adding again adds nothing", () => {
+  const p: Definition = { id: "p", name: "P", circuit: circuit(rom("r", "set:tiny")) };
+  const q: Definition = { id: "q", name: "Q", circuit: circuit(rom("r", "set:tiny-2")) };
+  const other = { ...tiny, text: "HLT = 0000 0000" };
+  const from = [tiny, { ...tiny, id: "tiny-2", name: "Tiny 2" }];
+  const first = addDefinitions([], [p, q], ["p", "q"], { target: [other], source: from });
+  expect(first.sets.map((s) => s.id)).toEqual(["tiny-2"]);
+  const again = addDefinitions(first.added, [p, q], ["p", "q"], { target: [other, ...first.sets], source: from });
+  expect([again.added, again.sets]).toEqual([[], []]);
+});
+
 test("a component whose sets would pass the most a project holds is not added at all", () => {
   const full = Array.from({ length: 32 }, (_, i) => ({ ...tiny, id: `s${i}`, name: `S${i}` }));
   expect(add([], full)).toEqual({ added: [], reused: [], sets: [], refusal: "Nothing was added: the project would have more than 32 instruction sets." });

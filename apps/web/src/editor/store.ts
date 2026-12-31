@@ -216,7 +216,7 @@ export type EditorState = {
   instructionSets: InstructionSet[];
   /**
    * Replaces the set with this one's ID, or adds it. No ROM's words or source change. The table is stored as it is: the
-   * caller has had it checked. Returns why it was refused (its size, or one set too many), or null.
+   * caller has had it checked, and a new one's ID is a UUID. Returns why it was refused (its size, or one set too many), or null.
    */
   saveInstructionSet: (set: InstructionSet) => string | null;
   /**

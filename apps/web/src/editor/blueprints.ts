@@ -103,7 +103,9 @@ export function addDefinitions(
   const takenSetNames = new Set(sets.target.map((s) => s.name));
   for (const set of setsOf(wanted, sets.source)) {
     const same = (s: InstructionSet) => s.width === set.width && s.text === set.text;
-    const here = sets.target.find((s) => s.id === set.id && same(s)) ?? sets.target.find((s) => numberedFrom(s.id, set.id) && same(s));
+    // Those just placed too: two sets of the source may be the same one, and the next add would find them so.
+    const all = [...sets.target, ...newSets];
+    const here = all.find((s) => s.id === set.id && same(s)) ?? all.find((s) => numberedFrom(s.id, set.id) && same(s));
     const id = here?.id ?? freeId(set.id, takenSetIds);
     refs.set(setRef(set.id), setRef(id));
     if (here) continue;

@@ -1,4 +1,4 @@
-// The editable circuit document, format version 15 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049).
+// The editable circuit document, format version 16 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049, 0053).
 // Connectivity is explicit: wires reference ports and junctions by ID, never by geometry.
 import type { CircuitBody, CircuitDescription, Endpoint, Isa, JunctionRef, PinDesc } from "../simulation/protocol";
 
