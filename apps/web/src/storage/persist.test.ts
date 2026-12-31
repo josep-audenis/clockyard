@@ -38,7 +38,7 @@ const connect = async (storage: Storage, reopen = true) => {
 const addSwitch = () => useEditor.getState().add("switch", { x: 0, y: 0 });
 const emptyDocument: CircuitDocument = {
   format: "clockyard",
-  version: 15,
+  version: 16,
   metadata: { name: "Empty", createdAt: "x", modifiedAt: "x" },
   circuit: { components: [], junctions: [], wires: [], notes: [] },
   definitions: [],
@@ -63,6 +63,10 @@ test("a change is saved a second after the last one, as a new project, and the p
   expect(savedAt).not.toBeNull();
   expect(await storage.last()).toBe(projectId);
   expect((await stored(storage, projectId ?? "")).circuit.components).toHaveLength(1);
+  // An instruction set alone is a change too (ADR 0053).
+  useEditor.getState().saveInstructionSet({ id: "tiny", name: "Tiny", width: 8, text: "NOP = 0000 0000" });
+  await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+  expect((await stored(storage, projectId ?? "")).instructionSets).toMatchObject([{ id: "tiny" }]);
   // Selecting or switching saves nothing: only what Export writes counts.
   const revision = (await storage.projects())[0]?.revision;
   useEditor.getState().select([]);
@@ -97,7 +101,7 @@ test("an opened document becomes a project only at its first change; the one it 
   addSwitch();
   const example: CircuitDocument = {
     format: "clockyard",
-    version: 15,
+    version: 16,
     metadata: { name: "Example", createdAt: "x", modifiedAt: "x" },
     circuit: { components: [], junctions: [], wires: [], notes: [] },
     definitions: [],
@@ -271,6 +275,22 @@ test("a component saved to the library comes with what it contains, replaces one
   expect(await removeFromLibrary(entry.id)).toBeNull();
   expect(useProjects.getState().library).toEqual([]);
   expect(await storage.library()).toEqual([]);
+});
+
+test("a component saved to the library brings the instruction sets its ROMs name, and no others (ADR 0053)", async () => {
+  await connect(memoryStorage());
+  const rom = { id: "r", kind: "rom" as const, position: { x: 0, y: 0 }, rotation: 0 as const, props: { width: 8, isa: "set:tiny" as const } };
+  const tiny = { id: "tiny", name: "Tiny", width: 8, text: "NOP = 0000 0000" };
+  const cpu = { id: "cpu", name: "CPU", circuit: { components: [rom], junctions: [], wires: [], notes: [] } };
+  useEditor.setState({ definitions: [cpu], instructionSets: [tiny, { ...tiny, id: "other" }] });
+  expect(await saveToLibrary("cpu")).toBe(true);
+  const entry = useProjects.getState().library[0];
+  if (!entry) throw new Error("not saved");
+  const shelf = libraryDocument(entry);
+  expect(shelf.instructionSets).toEqual([tiny]);
+  useEditor.setState({ definitions: [], instructionSets: [] });
+  useEditor.getState().addComponents(shelf.definitions, ["cpu"], shelf.instructionSets);
+  expect(useEditor.getState()).toMatchObject({ definitions: [cpu], instructionSets: [tiny] });
 });
 
 test("a challenge passed is remembered with its first time, survives a reload, and can be cleared", async () => {

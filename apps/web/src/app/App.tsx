@@ -13,6 +13,7 @@ import {
   DEFAULT_INPUTS,
   isFielded,
   isMemory,
+  isSetRef,
   MAX_ADDRESS,
   MAX_COLUMNS,
   MAX_INPUTS,
@@ -39,6 +40,7 @@ import {
   type CircuitComponent,
   type CircuitDocument,
   type Definition,
+  type InstructionSet,
   type Junction,
   type ComponentKind,
   type PartKind,
@@ -396,7 +398,7 @@ function mayLeave(): boolean {
 /** True when the circuit has nothing to lose, or the person agrees to lose it. */
 function mayDiscard(question: string): boolean {
   const state = useEditor.getState();
-  const losing = mainCircuit(state).components.length > 0 || state.definitions.length > 0 || normalizeNotes(state.metadata.notes ?? "") !== "";
+  const losing = mainCircuit(state).components.length > 0 || state.definitions.length > 0 || state.instructionSets.length > 0 || normalizeNotes(state.metadata.notes ?? "") !== "";
   return !losing || window.confirm(question);
 }
 
@@ -1481,7 +1483,7 @@ function AddComponents() {
   const [example, setExample] = useState("");
   const library = useProjects((s) => s.library);
   const shelf = example.startsWith("library:") ? library.find((e) => `library:${e.id}` === example) : undefined;
-  const [source, setSource] = useState<{ title: string; definitions: Definition[] } | null>(null);
+  const [source, setSource] = useState<{ title: string; definitions: Definition[]; sets?: InstructionSet[] } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   // Only the latest choice of source is shown, whichever finishes loading first.
@@ -1496,7 +1498,7 @@ function AddComponents() {
     try {
       const document = await read();
       if (me !== latest.current) return;
-      setSource({ title, definitions: document.definitions });
+      setSource({ title, definitions: document.definitions, sets: document.instructionSets });
       setPicked([]);
       if (document.definitions.length === 0) setMessage({ text: `${title} has no components.`, error: false });
     } catch (error) {
@@ -1513,7 +1515,8 @@ function AddComponents() {
   };
   const add = () => {
     if (!source || picked.length === 0) return;
-    const { added, reused } = useEditor.getState().addComponents(source.definitions, picked);
+    const { added, reused, refusal } = useEditor.getState().addComponents(source.definitions, picked, source.sets);
+    if (refusal) return setMessage({ text: refusal, error: true });
     const names = (ds: Definition[]) => [...new Set(ds.map((d) => d.name))];
     const text = [
       added.length > 0 && `Added ${list(names(added))}.`,
@@ -2283,7 +2286,7 @@ function PartProperties({ part }: { part: CircuitComponent }) {
       {part.kind === "screen" && <ColumnsField part={part} />}
       {part.kind === "custom" && <InnerButtons definition={part.definition} />}
       {part.kind === "rom" && <RomContents key={`${part.props.width ?? 1}:${(part.props.data ?? []).join()}`} part={part} />}
-      {part.kind === "rom" && (part.props.width ?? 1) === 16 && <ProgramEditor key={part.id} part={part} />}
+      {part.kind === "rom" && (part.props.width ?? 1) === 16 && !isSetRef(part.props.isa) && <ProgramEditor key={part.id} part={part} />}
       </fieldset>
       {part.kind === "button" && <ButtonFields key={part.id} part={part} />}
       {(part.kind === "ram" || part.kind === "screen") && <RamDump key={`contents:${part.props.addressWidth ?? DEFAULT_ADDRESS}`} part={part} />}
@@ -2419,7 +2422,7 @@ const elsewhereNote = (sets: (keyof typeof ISA_NAMES)[]) =>
 function ProgramEditor({ part }: { part: CircuitComponent }) {
   const saved = part.props.source ?? "";
   // ADR 0045: the set Assemble, the listing and the check use; changing it changes nothing else.
-  const isa = part.props.isa;
+  const isa = isSetRef(part.props.isa) ? undefined : part.props.isa;
   const data = part.props.data;
   const address = part.props.addressWidth ?? DEFAULT_ADDRESS;
   const [draft, setDraft] = useState(saved);

@@ -5,7 +5,7 @@ import { MAX_DOCUMENT_BYTES, parseDocument, serializeDocument } from "./file";
 
 const document: CircuitDocument = {
   format: "clockyard",
-  version: 15,
+  version: 16,
   metadata: { name: "AND demo", createdAt: "2026-11-06T12:00:00Z", modifiedAt: "2026-11-06T12:30:00Z" },
   circuit: {
     components: [
@@ -77,7 +77,7 @@ test("definition names are normalized like the editor does, and a blank one beco
 test.each([
   ["not JSON", () => parseDocument("{"), "not valid JSON"],
   ["another format", () => broken((doc) => Object.assign(doc, { format: "other" })), "not a Clockyard file"],
-  ["a newer version", () => broken((doc) => Object.assign(doc, { version: 16 })), "newer Clockyard"],
+  ["a newer version", () => broken((doc) => Object.assign(doc, { version: 17 })), "newer Clockyard"],
   ["an instance of a missing definition", () => broken((doc) => Object.assign(doc.circuit.components[2] ?? {}, { definition: "gone" })), "missing definition gone"],
   ["an ID with a slash", () => broken((_, c) => (c.id = "a/b")), 'must not contain "/"'],
   ["a definition ID used twice", () => broken((doc) => doc.definitions.push({ ...(doc.definitions[0] as Definition) })), "ID inv is used more than once"],
@@ -367,8 +367,8 @@ test("a version 14 file is migrated: only the version changes; Reference CPU 4's
 
 test.each([
   ["an instruction set on a RAM", { kind: "ram", props: { isa: "cpu3" } }, "only ROMs take"],
-  ["an unknown instruction set", { kind: "rom", props: { width: 16, isa: "cpu5" } }, 'must be "cpu3", "cpu4" or absent'],
-  ["an empty instruction set", { kind: "rom", props: { width: 16, isa: "" } }, 'must be "cpu3", "cpu4" or absent'],
+  ["an unknown instruction set", { kind: "rom", props: { width: 16, isa: "cpu5" } }, 'must be "cpu3", "cpu4", one of the file\'s own or absent'],
+  ["an empty instruction set", { kind: "rom", props: { width: 16, isa: "" } }, 'must be "cpu3", "cpu4", one of the file\'s own or absent'],
 ])("refuses %s", (_, part, message) => {
   expect(broken((__, c) => Object.assign(c, part))).toMatchObject({ ok: false, error: expect.stringContaining(message) });
 });
@@ -421,4 +421,42 @@ test.each([
   ["a note off the grid", (doc: CircuitDocument) => (doc.circuit.notes = [{ id: "n", position: { x: 0.5, y: 0 }, text: "x" }]), "x must be a whole number"],
 ])("refuses %s", (_, change, message) => {
   expect(broken((doc) => change(doc))).toMatchObject({ ok: false, error: expect.stringContaining(message) });
+});
+
+const tiny = { id: "tiny", name: "Tiny", width: 8, text: "NOP = 0000 ----\nLDI n = 0001 nnnn" };
+const programmed = (isa: `set:${string}`, width = 8): CircuitDocument => ({
+  ...document,
+  circuit: { ...document.circuit, components: [{ id: "p", kind: "rom", position: { x: 12, y: 0 }, rotation: 0, props: { width, data: [0x15], source: "LDI 5", isa } }], wires: [], junctions: [] },
+  instructionSets: [tiny],
+});
+
+test("a version 15 file is migrated: only the version changes; the document's own instruction sets round-trip in 16 (ADR 0053)", () => {
+  expect(parseDocument(JSON.stringify({ ...document, version: 15 }))).toEqual({ ok: true, document });
+  expect(serializeDocument(document)).not.toContain("instructionSets");
+  const mine = programmed("set:tiny");
+  expect(parseDocument(serializeDocument(mine))).toEqual({ ok: true, document: mine });
+  // A ROM of another width than its set, and a table that is faulty, still open.
+  for (const odd of [programmed("set:tiny", 16), { ...mine, instructionSets: [{ ...tiny, text: "what?" }] }]) {
+    expect(parseDocument(serializeDocument(odd))).toEqual({ ok: true, document: odd });
+  }
+  // A blank name is named, and an empty list is none.
+  expect(parseDocument(JSON.stringify({ ...mine, instructionSets: [{ ...tiny, name: " " }] }))).toMatchObject({ ok: true, document: { instructionSets: [{ name: "Instruction set" }] } });
+  expect(parseDocument(JSON.stringify({ ...document, instructionSets: [] }))).toEqual({ ok: true, document });
+});
+
+test.each([
+  ["a ROM that names a set the file does not have", { ...programmed("set:other") }, "Component 1 refers to missing instruction set other."],
+  ["a list that is not one", { ...document, instructionSets: {} }, "instructionSets"],
+  ["a set without an ID", { ...document, instructionSets: [{ ...tiny, id: "" }] }, "Instruction set 1 id must be a non-empty ID."],
+  ["a set's ID with a slash", { ...document, instructionSets: [{ ...tiny, id: "a/b" }] }, 'must not contain "/"'],
+  ["two sets with one ID", { ...document, instructionSets: [tiny, tiny] }, "Instruction set 2: ID tiny is used more than once."],
+  ["a set 0 bits wide", { ...document, instructionSets: [{ ...tiny, width: 0 }] }, "Instruction set 1 width must be a whole number from 1 to 32."],
+  ["a set 33 bits wide", { ...document, instructionSets: [{ ...tiny, width: 33 }] }, "Instruction set 1 width must be a whole number from 1 to 32."],
+  ["a set without a width", { ...document, instructionSets: [{ ...tiny, width: undefined }] }, "Instruction set 1 width must be a whole number from 1 to 32."],
+  ["a table that is not text", { ...document, instructionSets: [{ ...tiny, text: 5 }] }, "Instruction set 1 text"],
+  ["a table too long", { ...document, instructionSets: [{ ...tiny, text: "x".repeat(16_385) }] }, "Instruction set 1 text is longer than 16384 characters."],
+  ["a set's name too long", { ...document, instructionSets: [{ ...tiny, name: "x".repeat(33) }] }, "Instruction set 1 name is longer than 32 characters."],
+  ["33 sets", { ...document, instructionSets: Array.from({ length: 33 }, (_, i) => ({ ...tiny, id: `s${i}` })) }, "The file has more than 32 instruction sets."],
+])("refuses %s", (_, file, message) => {
+  expect(parseDocument(JSON.stringify(file))).toMatchObject({ ok: false, error: expect.stringContaining(message) });
 });

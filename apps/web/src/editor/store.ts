@@ -31,10 +31,14 @@ import {
   MAX_INPUTS,
   MAX_NOTE,
   MAX_NOTES,
+  MAX_SET_TEXT,
+  MAX_SETS,
   MAX_SHEET_NOTES,
   MAX_SOURCE,
   normalizeNotes,
   noteSize,
+  isSetRef,
+  setRef,
   wordsProblem,
   withoutDeletedPins,
   takesInputs,
@@ -42,8 +46,10 @@ import {
   type CircuitComponent,
   type CircuitDocument,
   type Definition,
+  type InstructionSet,
   type PartKind,
   type Props,
+  type SetRef,
   type Wire,
 } from "./document";
 import { BINDING } from "./buttons";
@@ -136,10 +142,11 @@ export type EditorState = {
   /** Sets a ROM's words as one edit, and its assembly source if given (ADRs 0018, 0019). Invalid words change nothing. */
   setData: (id: string, words: number[], source?: string) => void;
   /**
-   * Sets the instruction set a ROM's program is in as one edit (ADR 0045); null is the first two reference CPUs'. The
+   * Sets the instruction set a ROM's program is in as one edit (ADR 0045); null is the first two reference CPUs', and
+   * a set the document does not have changes nothing (ADR 0053). The
    * words and source stay as they are, and nothing reloads: the set is the editor's alone.
    */
-  setIsa: (id: string, isa: Isa | null) => void;
+  setIsa: (id: string, isa: Isa | SetRef | null) => void;
   /**
    * Sets a splitter's or merger's field widths (lowest bits first) as one edit, which also
    * deletes the wires to field ports that no longer exist (ADR 0014). Invalid fields change nothing.
@@ -194,9 +201,10 @@ export type EditorState = {
   makeComponent: (name: string, engine?: EngineView) => string | null;
   /**
    * Adds the definitions `picked` from another document's `source`, and those they contain (ADR 0027,
-   * `addDefinitions`). Outside undo history, like every definition change (ADR 0012).
+   * `addDefinitions`), with the instruction sets of `sets` that their ROMs name (ADR 0053). Outside undo history, like
+   * every definition change (ADR 0012).
    */
-  addComponents: (source: Definition[], picked: string[]) => Added;
+  addComponents: (source: Definition[], picked: string[], sets?: InstructionSet[]) => Added;
   /** Renames a definition (`normalizeName`). Outside undo history, like every definition change (ADR 0012). */
   renameDefinition: (id: string, name: string) => void;
   /**
@@ -204,6 +212,18 @@ export type EditorState = {
    * Not undoable: undo steps that hold an instance of it are dropped, so none can bring one back (ADR 0012).
    */
   deleteDefinition: (id: string) => string | null;
+  /** The document's own instruction sets (ADR 0053). No change to them is undoable, and none reaches the engine. */
+  instructionSets: InstructionSet[];
+  /**
+   * Replaces the set with this one's ID, or adds it. No ROM's words or source change. The table is stored as it is: the
+   * caller has had it checked. Returns why it was refused (its size, or one set too many), or null.
+   */
+  saveInstructionSet: (set: InstructionSet) => string | null;
+  /**
+   * Deletes a set unless `setRefusal` says why not; returns that reason, or null. Undo steps where a ROM names it are
+   * dropped, so none can bring such a ROM back.
+   */
+  deleteInstructionSet: (id: string) => string | null;
   /** The definition open for editing, or null for the main circuit. */
   sheet: string | null;
   /** The main circuit and its history, kept aside while a definition is open. */
@@ -586,6 +606,7 @@ export const REFUSED_INSIDE = {
   connectToWire: null,
   copy: undefined,
   cut: undefined,
+  deleteInstructionSet: LOOKING,
   duplicate: undefined,
   makeComponent: LOOKING,
   move: undefined,
@@ -596,6 +617,7 @@ export const REFUSED_INSIDE = {
   resetRoute: undefined,
   revert: undefined,
   rotate: undefined,
+  saveInstructionSet: LOOKING,
   setAddressWidth: undefined,
   setBinding: undefined,
   setColumns: undefined,
@@ -630,17 +652,44 @@ function lookOnly(state: EditorState, get: () => EditorState, refuse: () => void
 }
 
 const uses = (circuit: Circuit, definition: string) => circuit.components.some((c) => c.definition === definition);
+const names = (circuit: Circuit, set: string) => circuit.components.some((c) => c.props.isa === setRef(set));
+
+/** The sheets `holds` is true of, as a refusal lists them: the main circuit, then definitions by name. */
+const sheetsWhere = (state: Pick<EditorState, "definitions" | "sheet" | "circuit" | "main">, holds: (circuit: Circuit) => boolean) => [
+  ...(holds(mainCircuit(state)) ? ["the main circuit"] : []),
+  ...liveDefinitions(state).filter((d) => holds(d.circuit)).map((d) => d.name),
+];
+
+/** The sheets with a ROM whose program is in this instruction set (ADR 0053). */
+export const setUsers = (state: Pick<EditorState, "definitions" | "sheet" | "circuit" | "main">, id: string) =>
+  sheetsWhere(state, (circuit) => names(circuit, id));
+
+/** Why an instruction set cannot be deleted: a ROM names it. */
+export function setRefusal(state: Pick<EditorState, "instructionSets" | "definitions" | "sheet" | "circuit" | "main">, id: string): string | null {
+  const set = state.instructionSets.find((s) => s.id === id);
+  const users = setUsers(state, id);
+  if (!set || users.length === 0) return null;
+  return `${set.name} is still used by a ROM in ${new Intl.ListFormat("en").format(users)}. Choose another instruction set there first.`;
+}
+
+/** The histories and clipboard without what `holds` is true of. Each step is a whole circuit, so dropping one only merges it into its neighbour. */
+function without(s: EditorState, holds: (circuit: Circuit) => boolean) {
+  const keep = (steps: Circuit[]) => steps.filter((c) => !holds(c));
+  return {
+    past: keep(s.past),
+    future: keep(s.future),
+    main: s.main && { ...s.main, past: keep(s.main.past), future: keep(s.main.future) },
+    histories: Object.fromEntries(Object.entries(s.histories).map(([sheet, h]) => [sheet, { past: keep(h.past), future: keep(h.future) }])),
+    clipboard: s.clipboard && holds(s.clipboard) ? null : s.clipboard,
+  };
+}
 
 /** Why a definition cannot be deleted: it is open, or an instance of it is on the main circuit or in another definition. */
 export function deleteRefusal(state: Pick<EditorState, "definitions" | "sheet" | "circuit" | "main">, id: string): string | null {
-  const definitions = liveDefinitions(state);
-  const target = definitions.find((d) => d.id === id);
+  const target = state.definitions.find((d) => d.id === id);
   if (!target) return null;
   if (state.sheet === id) return `${target.name} is open: go back to the main circuit to delete it.`;
-  const users = [
-    ...(uses(mainCircuit(state), id) ? ["the main circuit"] : []),
-    ...definitions.filter((d) => d.id !== id && uses(d.circuit, id)).map((d) => d.name),
-  ];
+  const users = sheetsWhere(state, (circuit) => uses(circuit, id));
   if (users.length === 0) return null;
   return `${target.name} is still used in ${new Intl.ListFormat("en").format(users)}. Delete those instances first.`;
 }
@@ -664,6 +713,7 @@ const editor = (set: Setter, get: () => EditorState): EditorState => ({
   armedNote: false,
   draftNote: null,
   definitions: [],
+  instructionSets: [],
   sheet: null,
   main: null,
   histories: {},
@@ -786,8 +836,9 @@ const editor = (set: Setter, get: () => EditorState): EditorState => ({
     return null;
   },
 
-  addComponents: (source, picked) => {
-    const result = addDefinitions(liveDefinitions(get()), source, picked);
+  addComponents: (source, picked, sets = []) => {
+    const result = addDefinitions(liveDefinitions(get()), source, picked, { target: get().instructionSets, source: sets });
+    if (result.sets.length > 0) set((s) => ({ instructionSets: [...s.instructionSets, ...result.sets] }));
     // The open sheet's definition stays as it is in `definitions`; added ones never replace one.
     if (result.added.length > 0) set(({ definitions }) => ({ definitions: [...definitions, ...result.added] }));
     return result;
@@ -803,23 +854,29 @@ const editor = (set: Setter, get: () => EditorState): EditorState => ({
     const refusal = deleteRefusal(get(), id);
     if (refusal) return refusal;
     set((s) => {
-      // Each step is a whole circuit, so dropping one only merges it into its neighbour.
-      const keep = (steps: Circuit[]) => steps.filter((c) => !uses(c, id));
-      const histories = Object.fromEntries(
-        Object.entries(s.histories)
-          .filter(([sheet]) => sheet !== id)
-          .map(([sheet, h]) => [sheet, { past: keep(h.past), future: keep(h.future) }]),
-      );
       return {
+        ...without({ ...s, histories: Object.fromEntries(Object.entries(s.histories).filter(([sheet]) => sheet !== id)) }, (c) => uses(c, id)),
         definitions: s.definitions.filter((d) => d.id !== id),
-        past: keep(s.past),
-        future: keep(s.future),
-        main: s.main && { ...s.main, past: keep(s.main.past), future: keep(s.main.future) },
-        histories,
-        clipboard: s.clipboard && uses(s.clipboard, id) ? null : s.clipboard,
         ...(s.armedDefinition === id ? { armed: null, armedDefinition: null } : {}),
       };
     });
+    return null;
+  },
+
+  saveInstructionSet: (given) => {
+    const { instructionSets: sets } = get();
+    const here = sets.some((s) => s.id === given.id);
+    if (!here && sets.length >= MAX_SETS) return `A project has at most ${MAX_SETS} instruction sets.`;
+    if (!Number.isInteger(given.width) || given.width < 1 || given.width > MAX_WIDTH) return `The word width must be a whole number from 1 to ${MAX_WIDTH}.`;
+    if (given.text.length > MAX_SET_TEXT) return `The table is longer than ${MAX_SET_TEXT} characters.`;
+    const saved = { ...given, name: normalizeName(given.name, "Instruction set") };
+    set({ instructionSets: here ? sets.map((s) => (s.id === given.id ? saved : s)) : [...sets, saved] });
+    return null;
+  },
+  deleteInstructionSet: (id) => {
+    const refusal = setRefusal(get(), id);
+    if (refusal) return refusal;
+    set((s) => ({ ...without(s, (c) => names(c, id)), instructionSets: s.instructionSets.filter((t) => t.id !== id) }));
     return null;
   },
 
@@ -1051,6 +1108,7 @@ const editor = (set: Setter, get: () => EditorState): EditorState => ({
     set((state) => {
       const part = state.circuit.components.find((c) => c.id === id);
       if (part?.kind !== "rom" || (part.props.isa ?? null) === isa) return state;
+      if (isa && isSetRef(isa) && !state.instructionSets.some((s) => setRef(s.id) === isa)) return state;
       const props = { ...part.props };
       if (isa) props.isa = isa;
       else delete props.isa;
@@ -1236,7 +1294,7 @@ const editor = (set: Setter, get: () => EditorState): EditorState => ({
       // A draft's text joins the step that placed it.
       return draft ? { ...withCircuit(state, circuit), draftNote: null } : { ...edit(state, circuit), draftNote: null };
     }),
-  load: ({ metadata, circuit, definitions }) => {
+  load: ({ metadata, circuit, definitions, instructionSets = [] }) => {
     // An opened file is routed afresh, never shaped by whatever was on screen before.
     forgetRoutes();
     // The clipboard may hold instances of the old document's definitions.
@@ -1244,6 +1302,7 @@ const editor = (set: Setter, get: () => EditorState): EditorState => ({
       metadata,
       circuit,
       definitions,
+      instructionSets,
       sheet: null,
       main: null,
       histories: {},

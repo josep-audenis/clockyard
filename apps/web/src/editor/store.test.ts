@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { endOwner, noteSize, sameEnd, type Circuit, type CircuitComponent, type Wire } from "./document";
+import { endOwner, noteSize, sameEnd, type Circuit, type CircuitComponent, type Definition, type InstructionSet, type Wire } from "./document";
 import { contains, project } from "./document";
 import { liveDefinitions, liveWatches, LOOKING, mainCircuit, MAX_WATCHES, REFUSED_INSIDE, shownCircuit, shownPrefix, useEditor, type EditorState, type NetView } from "./store";
+import { currentDocument } from "../storage/persist";
+import { parseDocument, serializeDocument } from "../storage/file";
 import { layoutOf, pinLabel } from "../canvas/layout";
 import { readFileSync } from "node:fs";
 import { Engine, initSync } from "../generated/sim-wasm/sim_wasm.js";
@@ -74,7 +76,7 @@ test("load replaces the document and clears transient state", () => {
   toggle(add("switch", { x: 0, y: 0 }));
   const metadata = { name: "Loaded", createdAt: "2026-01-01T00:00:00Z", modifiedAt: "2026-01-02T00:00:00Z" };
   const circuit = { components: [], junctions: [], wires: [], notes: [] };
-  load({ format: "clockyard", version: 15, metadata, circuit, definitions: [] });
+  load({ format: "clockyard", version: 16, metadata, circuit, definitions: [] });
   const state = useEditor.getState();
   expect([state.metadata, state.circuit, state.selection, state.inputs]).toEqual([metadata, circuit, [], {}]);
 });
@@ -133,7 +135,7 @@ test("loading a document clears history", () => {
   const { add, load, undo } = useEditor.getState();
   add("switch", { x: 0, y: 0 });
   const metadata = { name: "x", createdAt: "", modifiedAt: "" };
-  load({ format: "clockyard", version: 15, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
+  load({ format: "clockyard", version: 16, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
   undo();
   expect(ids()).toEqual([]);
 });
@@ -734,7 +736,7 @@ test("opens counts the sheets and documents swapped in, not the edits", () => {
   useEditor.getState().closeSheet();
   expect(opens()).toBe(start + 2);
   const { metadata } = useEditor.getState();
-  useEditor.getState().load({ format: "clockyard", version: 15, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
+  useEditor.getState().load({ format: "clockyard", version: 16, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
   expect(opens()).toBe(start + 3);
 });
 
@@ -797,7 +799,7 @@ test("paste refuses an instance that would make a definition contain itself; ope
   expect(useEditor.getState().circuit.components.filter((c) => c.kind === "custom")).toHaveLength(2);
   // Another file has none of these definitions: nothing is left to paste.
   const metadata = { name: "Other", createdAt: "2026-11-07T00:00:00Z", modifiedAt: "2026-11-07T00:00:00Z" };
-  useEditor.getState().load({ format: "clockyard", version: 15, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
+  useEditor.getState().load({ format: "clockyard", version: 16, metadata, circuit: { components: [], junctions: [], wires: [], notes: [] }, definitions: [] });
   useEditor.getState().paste();
   expect(useEditor.getState().clipboard).toBeNull();
   expect(useEditor.getState().circuit.components).toEqual([]);
@@ -1315,7 +1317,7 @@ test("watching keeps wires in order, at most MAX_WATCHES live ones, and a new sh
   useEditor.getState().closeSheet();
   expect(useEditor.getState().watches).toEqual([]);
   useEditor.setState({ watches: ["z"] });
-  useEditor.getState().load({ format: "clockyard", version: 15, metadata: initial.metadata, circuit: initial.circuit, definitions: [] });
+  useEditor.getState().load({ format: "clockyard", version: 16, metadata: initial.metadata, circuit: initial.circuit, definitions: [] });
   expect(useEditor.getState().watches).toEqual([]);
 });
 
@@ -1539,7 +1541,7 @@ test("a refusal goes with undo, a drag, another document or sheet, and comes thr
   expect(useEditor.getState().refusal).toBeNull();
   refuse();
   const { metadata, circuit, definitions } = useEditor.getState();
-  useEditor.getState().load({ format: "clockyard", version: 15, metadata, circuit, definitions });
+  useEditor.getState().load({ format: "clockyard", version: 16, metadata, circuit, definitions });
   expect(useEditor.getState().refusal).toBeNull();
   // A wide switch is 5 cells long: its port would land on the junction at (5, 1).
   useEditor.setState(initial, true);
@@ -1727,7 +1729,7 @@ describe("looking inside a chip (ADR 0052)", () => {
     const inner = sheet(part("deep", "led"));
     useEditor.getState().load({
       format: "clockyard",
-      version: 15,
+      version: 16,
       metadata: { name: "t", createdAt: "", modifiedAt: "" },
       circuit: main,
       definitions: [{ id: "outer", name: "Outer", circuit: outer }, { id: "inner", name: "Inner", circuit: inner }],
@@ -1798,6 +1800,8 @@ describe("looking inside a chip (ADR 0052)", () => {
     setFields: ["n", [1, 1]],
     setInputCount: ["n", 3],
     setIsa: ["n", "cpu3"],
+    deleteInstructionSet: ["tiny"],
+    saveInstructionSet: [{ id: "tiny", name: "Tiny", width: 8, text: "NOP = 0000 0000" }],
     setLabel: ["n", "Changed"],
     setName: ["n", "Changed"],
     setNoteText: ["n", "Changed"],
@@ -1868,5 +1872,97 @@ describe("looking inside a chip (ADR 0052)", () => {
     expect(useEditor.getState().refusal).toBe(LOOKING);
     useEditor.getState().select([]);
     expect(useEditor.getState().refusal).toBeNull();
+  });
+});
+
+describe("the document's own instruction sets (ADR 0053)", () => {
+  const tiny: InstructionSet = { id: "tiny", name: "Tiny", width: 8, text: "NOP = 0000 0000" };
+  const metadata = { name: "Sets", createdAt: "x", modifiedAt: "x" };
+  const rom = (id: string, isa?: `set:${string}`) => ({ id, kind: "rom" as const, position: { x: 0, y: 0 }, rotation: 0 as const, props: { width: 8, data: [1], source: "NOP", ...(isa && { isa }) } });
+  const sheet = (...components: Circuit["components"]): Circuit => ({ components, junctions: [], wires: [], notes: [] });
+  const open = (circuit: Circuit, definitions: Definition[] = [], instructionSets?: InstructionSet[]) =>
+    useEditor.getState().load({ format: "clockyard", version: 16, metadata, circuit, definitions, ...(instructionSets && { instructionSets }) });
+
+  test("saving one adds it or replaces it, changing no word and no undo step, and loading a document without any leaves none", () => {
+    open(sheet(rom("r")));
+    const { saveInstructionSet, setIsa } = useEditor.getState();
+    // A set that is not there cannot be named.
+    setIsa("r", "set:tiny");
+    expect(useEditor.getState().past).toEqual([]);
+    expect(saveInstructionSet({ ...tiny, name: "  " })).toBeNull();
+    expect(useEditor.getState().instructionSets).toEqual([{ ...tiny, name: "Instruction set" }]);
+    setIsa("r", "set:tiny");
+    const { circuit, past } = useEditor.getState();
+    expect(past).toHaveLength(1);
+    const changed = { ...tiny, width: 4, text: "HLT = 0000" };
+    expect(saveInstructionSet(changed)).toBeNull();
+    expect(useEditor.getState()).toMatchObject({ instructionSets: [changed], circuit, past });
+    expect(circuit.components[0]?.props).toEqual({ width: 8, data: [1], source: "NOP", isa: "set:tiny" });
+    // Undo takes back which set is named, never the set.
+    useEditor.getState().undo();
+    expect(useEditor.getState().circuit.components[0]?.props.isa).toBeUndefined();
+    expect(useEditor.getState().instructionSets).toEqual([changed]);
+    open(sheet());
+    expect(useEditor.getState().instructionSets).toEqual([]);
+  });
+
+  test("what the store accepts, a file accepts; what a file would refuse, the store does", () => {
+    const sets = Array.from({ length: 31 }, (_, i) => ({ ...tiny, id: `s${i}` }));
+    open(sheet(rom("r", "set:s0")), [], sets);
+    const { saveInstructionSet } = useEditor.getState();
+    // An emoji counts as two, as in the file.
+    const text = `NOP = 0000 0000;${"😀".repeat(8_184)}`;
+    expect(text).toHaveLength(16_384);
+    expect(saveInstructionSet({ ...tiny, text, name: "é".repeat(40), width: 32 })).toBeNull();
+    expect(saveInstructionSet({ ...tiny, id: "more" })).toBe("A project has at most 32 instruction sets.");
+    expect(saveInstructionSet({ ...tiny, text: `${text} ` })).toBe("The table is longer than 16384 characters.");
+    for (const width of [0, 33, 1.5, NaN]) expect(saveInstructionSet({ ...tiny, width })).toBe("The word width must be a whole number from 1 to 32.");
+    const document = currentDocument();
+    expect(document.instructionSets).toHaveLength(32);
+    expect(parseDocument(serializeDocument(document))).toEqual({ ok: true, document: { ...document, metadata: { ...document.metadata, notes: undefined } } });
+  });
+
+  test("one that a ROM uses on any sheet cannot be deleted, and the refusal names the sheets", () => {
+    const board = { id: "b", name: "Board", circuit: sheet(rom("q", "set:tiny")) };
+    open(sheet(rom("r", "set:tiny")), [board], [tiny]);
+    const { deleteInstructionSet, openSheet, setIsa, closeSheet } = useEditor.getState();
+    const refusal = (where: string) => `Tiny is still used by a ROM in ${where}. Choose another instruction set there first.`;
+    expect(deleteInstructionSet("tiny")).toBe(refusal("the main circuit and Board"));
+    setIsa("r", null);
+    expect(deleteInstructionSet("tiny")).toBe(refusal("Board"));
+    // Freed on the open sheet, which is not in `definitions` yet.
+    openSheet("b");
+    setIsa("q", null);
+    expect(deleteInstructionSet("tiny")).toBeNull();
+    expect(useEditor.getState().instructionSets).toEqual([]);
+    // No undo on either sheet brings back a ROM that names it.
+    useEditor.getState().undo();
+    expect(useEditor.getState().circuit.components[0]?.props.isa).toBeUndefined();
+    closeSheet();
+    useEditor.getState().undo();
+    expect(useEditor.getState().circuit.components[0]?.props.isa).toBeUndefined();
+  });
+
+  test("deleting one empties a clipboard that names it and drops redo steps and closed sheets' steps, and only those", () => {
+    const board = { id: "b", name: "Board", circuit: sheet(rom("q", "set:tiny")) };
+    open(sheet(rom("r", "set:tiny")), [board], [tiny]);
+    const { deleteInstructionSet, openSheet, closeSheet, setIsa, select, copy, setLabel, setData, undo } = useEditor.getState();
+    select(["r"]);
+    copy();
+    openSheet("b");
+    setIsa("q", "cpu3");
+    setData("q", [2]);
+    closeSheet();
+    setIsa("r", null);
+    setData("r", [3]);
+    setIsa("r", "set:tiny");
+    undo();
+    setLabel("r", "");
+    expect(useEditor.getState().future).toHaveLength(1);
+    expect(deleteInstructionSet("tiny")).toBeNull();
+    const { clipboard, past, future, histories } = useEditor.getState();
+    expect([clipboard, future]).toEqual([null, []]);
+    expect(past.map((c) => c.components[0]?.props.data)).toEqual([[1]]);
+    expect(histories.b?.past.map((c) => c.components[0]?.props.isa)).toEqual(["cpu3"]);
   });
 });

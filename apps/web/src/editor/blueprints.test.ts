@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { addDefinitions } from "./blueprints";
-import type { Circuit, Definition } from "./document";
+import type { Circuit, Definition, InstructionSet } from "./document";
 
 const pin = (id: string, kind: "switch" | "led", y = 0) => ({ id, kind, position: { x: kind === "led" ? 9 : 0, y }, rotation: 0 as const, props: { label: id } });
 const gate = (id: string) => ({ id, kind: "not" as const, position: { x: 4, y: 0 }, rotation: 0 as const, props: {} });
@@ -89,4 +89,40 @@ test("adding the same components again adds nothing: a copy here under another I
   const again = addDefinitions([other, ...first.added], source, ["buf"]);
   expect(again.added).toEqual([]);
   expect(again.reused.map((d) => d.id)).toEqual(["inv-2", "buf"]);
+});
+
+const rom = (id: string, isa: "cpu3" | `set:${string}`) => ({ id, kind: "rom" as const, position: { x: 4, y: 0 }, rotation: 0 as const, props: { width: 8, isa } });
+const tiny: InstructionSet = { id: "tiny", name: "Tiny", width: 8, text: "NOP = 0000 0000" };
+const spare: InstructionSet = { ...tiny, id: "spare", name: "Spare" };
+const cpu: Definition = { id: "cpu", name: "CPU", circuit: circuit(rom("r", "set:tiny"), rom("t", "cpu3")) };
+const board: Definition = { id: "board", name: "Board", circuit: circuit(instance("c", "cpu")) };
+const add = (target: Definition[], sets: InstructionSet[], from = [tiny, spare]) => addDefinitions(target, [cpu, board], ["board"], { target: sets, source: from });
+const isas = (definitions: Definition[]) => definitions.flatMap((d) => d.circuit.components.map((c) => c.props.isa));
+
+test("a component brings the instruction sets its ROMs name, at any depth, and no others (ADR 0053)", () => {
+  expect(add([], [])).toEqual({ added: [cpu, board], reused: [], sets: [tiny] });
+  // Twice adds nothing, also when the set here was renamed.
+  expect(add([cpu, board], [{ ...tiny, name: "Mine" }])).toEqual({ added: [], reused: [cpu, board], sets: [] });
+});
+
+test("a different set under the same ID or name is never confused with the one here, and adding again adds nothing", () => {
+  for (const other of [{ ...tiny, text: "HLT = 0000 0000" }, { ...tiny, width: 4 }]) {
+    const first = add([cpu], [other]);
+    expect(first.sets).toEqual([{ ...tiny, id: "tiny-2", name: "Tiny 2" }]);
+    // The component here names the other set, so it is another component; the source is untouched.
+    expect(first.added.map((d) => d.id)).toEqual(["cpu-2", "board"]);
+    expect(isas(first.added)).toEqual(["set:tiny-2", "cpu3", undefined]);
+    expect(isas([cpu])).toEqual(["set:tiny", "cpu3"]);
+    const again = add([cpu, ...first.added], [other, ...first.sets]);
+    expect([again.added, again.sets]).toEqual([[], []]);
+  }
+  // The same name under another ID is only numbered.
+  expect(add([], [{ ...tiny, id: "x" }]).sets).toEqual([{ ...tiny, name: "Tiny 2" }]);
+});
+
+test("a component whose sets would pass the most a project holds is not added at all", () => {
+  const full = Array.from({ length: 32 }, (_, i) => ({ ...tiny, id: `s${i}`, name: `S${i}` }));
+  expect(add([], full)).toEqual({ added: [], reused: [], sets: [], refusal: "Nothing was added: the project would have more than 32 instruction sets." });
+  expect(add([], full.slice(1)).sets).toEqual([tiny]);
+  expect(add([], [...full.slice(1), tiny]).added).toEqual([cpu, board]);
 });

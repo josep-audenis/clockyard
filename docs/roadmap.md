@@ -167,7 +167,10 @@ set the user describes, is under way (ADR 0053), in three steps: the
 assembler, the file and the store, and the editor. Step 1 is done:
 `docs/instruction-sets.md`, and `asm::table`, which reads a table,
 assembles and lists with it. The four reference CPUs' sets, written as
-tables, list every instruction as the built-in ones do.
+tables, list every instruction as the built-in ones do. Step 2 is done:
+file format 16 holds the sets; a component brings the ones its ROMs name
+when it is added or saved to the library; and one in use cannot be
+deleted. The editor cannot make one yet.
 
 ## Phase 0 — Foundation ✅
 
