@@ -1,6 +1,7 @@
 //! Thin wasm-bindgen adapter over `sim-core`. No simulation logic here.
 //! Structured values cross the boundary as JSON; net values as a `Uint32Array`.
 
+use asm::table::Table;
 use serde::Serialize;
 use sim_core::catalog::{MAX_INPUTS, MAX_WIDTH};
 use sim_core::{CircuitDescription, Code, Diagnostic, Kind, PortNets, Simulator};
@@ -66,7 +67,7 @@ pub fn max_width() -> u32 {
 /// words, so the editor tells them apart by `errors`.
 #[derive(Serialize)]
 struct Assembled {
-    words: Vec<u16>,
+    words: Vec<u32>,
     errors: Vec<AsmError>,
     second: usize,
 }
@@ -75,6 +76,19 @@ struct Assembled {
 struct AsmError {
     line: usize,
     message: String,
+}
+
+impl From<asm::Error> for AsmError {
+    fn from(e: asm::Error) -> Self {
+        AsmError {
+            line: e.line,
+            message: e.message,
+        }
+    }
+}
+
+fn asm_errors(errors: Vec<asm::Error>) -> Vec<AsmError> {
+    errors.into_iter().map(AsmError::from).collect()
 }
 
 /// Which instruction set a ROM holds (ADRs 0045, 0049).
@@ -116,19 +130,13 @@ pub fn assemble(source: &str, isa: &str) -> Result<String, JsError> {
                 Isa::First => words.iter().filter(|&&w| asm::needs_cpu_2(w)).count(),
                 Isa::Cpu3 | Isa::Cpu4 => 0,
             },
-            words,
+            words: words.into_iter().map(u32::from).collect(),
             errors: Vec::new(),
         },
         Err(errors) => Assembled {
             second: 0,
             words: Vec::new(),
-            errors: errors
-                .into_iter()
-                .map(|e| AsmError {
-                    line: e.line,
-                    message: e.message,
-                })
-                .collect(),
+            errors: asm_errors(errors),
         },
     };
     Ok(serde_json::to_string(&assembled).expect("plain data serializes"))
@@ -149,6 +157,44 @@ pub fn disassemble(word: f64, isa: &str) -> Result<String, JsError> {
         Isa::Cpu3 => asm::cpu3::disassemble(word),
         Isa::Cpu4 => asm::cpu4::disassemble(word),
     })
+}
+
+/// What is wrong with a table that describes an instruction set of words
+/// `width` bits wide (ADR 0053), as JSON `[{ line, message }]`: empty when it is
+/// accepted. Line 0 is the table as a whole.
+#[wasm_bindgen]
+pub fn check_table(table: &str, width: u32) -> String {
+    let errors = Table::read(table, width).err().unwrap_or_default();
+    serde_json::to_string(&asm_errors(errors)).expect("plain data serializes")
+}
+
+/// Assembles `source` with a table (ADR 0053) for a ROM of `room` addresses, as
+/// `assemble` does. A table that is refused is an error: `check_table` says why.
+#[wasm_bindgen]
+pub fn assemble_with(source: &str, table: &str, width: u32, room: u32) -> Result<String, JsError> {
+    let table = accepted(table, width)?;
+    let (words, errors) = match table.assemble(source, room as usize) {
+        Ok(words) => (words, Vec::new()),
+        Err(errors) => (Vec::new(), asm_errors(errors)),
+    };
+    let assembled = Assembled {
+        words,
+        errors,
+        second: 0,
+    };
+    Ok(serde_json::to_string(&assembled).expect("plain data serializes"))
+}
+
+/// ROM words as assembly with a table (ADR 0053), one line each. A table that is
+/// refused is an error.
+#[wasm_bindgen]
+pub fn disassemble_with(words: &[u32], table: &str, width: u32) -> Result<Vec<String>, JsError> {
+    let table = accepted(table, width)?;
+    Ok(words.iter().map(|&word| table.disassemble(word)).collect())
+}
+
+fn accepted(table: &str, width: u32) -> Result<Table, JsError> {
+    Table::read(table, width).map_err(|_| JsError::new("the instruction set's table is refused"))
 }
 
 /// Checks a challenge (ADR 0025) against a circuit description, both JSON, on
@@ -467,6 +513,28 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_table_checks_assembles_and_lists() {
+        let table = "NOP = 0000 ----\nLDI n = 0001 nnnn";
+        assert_eq!(check_table(table, 8), "[]");
+        assert_eq!(
+            check_table("NOP = 0", 8),
+            r#"[{"line":1,"message":"NOP has 1 bit, not 8"}]"#
+        );
+        let assembled = |source| assemble_with(source, table, 8, 2).expect("accepted");
+        assert_eq!(
+            assembled("LDI 5"),
+            r#"{"words":[21],"errors":[],"second":0}"#
+        );
+        assert_eq!(
+            assembled("LDI 5\nHLT"),
+            r#"{"words":[],"errors":[{"line":2,"message":"unknown instruction HLT"}],"second":0}"#
+        );
+        let lines = disassemble_with(&[21, 3, 255], table, 8).ok();
+        let expected = ["LDI 5", "NOP ; 0x03", "; 0xFF"].map(String::from).to_vec();
+        assert_eq!(lines, Some(expected));
+    }
 
     /// A flip-flop `t` that toggles on every rising edge of clock `k`, with an LED on `t` when `led`; with `broken`,
     /// a second driver on that LED's input.

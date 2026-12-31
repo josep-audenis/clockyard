@@ -4,14 +4,16 @@
 //! here, and the first runs the first thirteen and ignores the rest.
 //! Reference CPU 3 (`docs/reference-cpu-3.md`, ADR 0045) has a language of
 //! its own, in [`cpu3`], and Reference CPU 4 (`docs/reference-cpu-4.md`,
-//! ADR 0049) that language with its own table, in [`cpu4`]. It turns text into ROM words and back; it simulates
-//! nothing.
+//! ADR 0049) that language with its own table, in [`cpu4`]. Sets the user
+//! describes (`docs/instruction-sets.md`, ADR 0053) are in [`table`]. It
+//! turns text into ROM words and back; it simulates nothing.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 pub mod cpu3;
 pub mod cpu4;
+pub mod table;
 
 /// Words a program may hold: the program ROM's size.
 pub const MAX_WORDS: usize = 256;
@@ -93,10 +95,11 @@ struct Line<'a> {
 type Labels<'a> = BTreeMap<&'a str, (usize, usize)>;
 
 /// The first pass, shared by every language: labels and the instruction lines, with the errors found in them.
-/// `register` says whether a name is a register, and so cannot be a label.
+/// `room` is how many words the ROM holds; `register` says whether a name is a register, and so cannot be a label.
 fn read<'a>(
     source: &'a str,
-    register: fn(&str) -> bool,
+    room: usize,
+    register: impl Fn(&str) -> bool,
 ) -> (Labels<'a>, Vec<Line<'a>>, Vec<Error>) {
     let mut errors = Vec::new();
     let mut labels = Labels::new();
@@ -106,10 +109,14 @@ fn read<'a>(
         let mut code = text.split(';').next().unwrap_or("").trim_start();
         // Labels come first: `name:`, possibly with the instruction on the same line.
         loop {
-            let token = code.split_whitespace().next().unwrap_or("");
-            let Some((label, _)) = token.split_once(':') else {
+            // Up to the first `:` or space, not the whole token: a line of labels alone would be read once for each.
+            let end = code.find(|c: char| c == ':' || c.is_whitespace());
+            let Some(label) = end.map(|end| &code[..end]) else {
                 break;
             };
+            if !code[label.len()..].starts_with(':') {
+                break;
+            }
             code = code[label.len() + 1..].trim_start();
             let message = if !valid_label(label) {
                 format!(
@@ -131,9 +138,8 @@ fn read<'a>(
         let Some(mnemonic) = code.split_whitespace().next() else {
             continue;
         };
-        if lines.len() == MAX_WORDS {
-            let message =
-                format!("more than {MAX_WORDS} instructions: the program ROM holds {MAX_WORDS}");
+        if lines.len() == room {
+            let message = format!("more than {room} instructions: the program ROM holds {room}");
             errors.push(Error {
                 line: number,
                 message,
@@ -165,7 +171,7 @@ fn value(token: &str, labels: &Labels) -> Result<u16, String> {
 }
 
 /// The words, or every error sorted by line.
-fn finish(words: Vec<u16>, mut errors: Vec<Error>) -> Result<Vec<u16>, Vec<Error>> {
+fn finish<Word>(words: Vec<Word>, mut errors: Vec<Error>) -> Result<Vec<Word>, Vec<Error>> {
     if errors.is_empty() {
         Ok(words)
     } else {
@@ -191,8 +197,8 @@ fn number(token: &str) -> Option<Result<u16, String>> {
     })
 }
 
-/// A number of any size, in the same forms: one over 32 bits reads as `u32::MAX`.
-fn any_number(token: &str) -> Option<Result<u32, String>> {
+/// A number of any size, in the same forms: one over 64 bits reads as `u64::MAX`.
+fn any_number(token: &str) -> Option<Result<u64, String>> {
     let lower = token.to_ascii_lowercase();
     let (digits, radix) = match lower.as_str() {
         t if t.starts_with("0x") => (&t[2..], 16),
@@ -203,14 +209,14 @@ fn any_number(token: &str) -> Option<Result<u32, String>> {
     if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
         return Some(Err(format!("{token} is not a number")));
     }
-    // Every digit is valid, so only a number too big for 32 bits fails.
-    Some(Ok(u32::from_str_radix(digits, radix).unwrap_or(u32::MAX)))
+    // Every digit is valid, so only a number too big for 64 bits fails.
+    Some(Ok(u64::from_str_radix(digits, radix).unwrap_or(u64::MAX)))
 }
 
 /// Assembles `source` into ROM words, one per instruction from address 0.
 /// Every error is reported, each with its line, not only the first.
 pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
-    let (labels, lines, mut errors) = read(source, |_| false);
+    let (labels, lines, mut errors) = read(source, MAX_WORDS, |_| false);
     let mut words = Vec::with_capacity(lines.len());
     for line in &lines {
         let error = |message: String| Error {
@@ -494,5 +500,15 @@ mod tests {
             );
             assert_eq!(needs_cpu_2(word), needs_cpu_2(expected), "{word:04X}");
         }
+    }
+
+    #[test]
+    fn a_line_of_labels_is_read_once() {
+        // Rereading the rest of the line for each label took half a second in a release build.
+        let source: String = (0..10_900).map(|i| format!("a{i:04}:")).collect();
+        let start = std::time::Instant::now();
+        assert_eq!(assemble(&source), Ok(vec![]));
+        assert_eq!(errors(&"a:".repeat(32_768)).len(), 32_767);
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
     }
 }

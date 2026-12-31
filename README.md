@@ -180,7 +180,7 @@ clockyard/
 ├── apps/web/          Browser app (React + PixiJS + worker)
 ├── crates/sim-core/   Pure Rust simulation engine
 ├── crates/sim-wasm/   WASM adapter over sim-core
-├── crates/asm/        Assembler for the reference CPUs' programs
+├── crates/asm/        Assembler for the reference CPUs' programs, and for instruction sets of your own
 ├── examples/          Example project files (also test fixtures)
 ├── challenges/        Challenges, their solutions and starters (ADR 0025)
 ├── benchmarks/        Benchmark circuits (ADR 0030)
@@ -196,7 +196,7 @@ clockyard/
 | [Project brief](docs/brief.md) | Product vision and engineering instructions |
 | [Architecture](docs/architecture.md) | Components, boundaries, data flow |
 | [Simulation model](docs/simulation-model.md) | Signals, settling, clocks, determinism |
-| [Reference CPU](docs/reference-cpu.md) · [Reference CPU 2](docs/reference-cpu-2.md) · [Reference CPU 3](docs/reference-cpu-3.md) · [Reference CPU 4](docs/reference-cpu-4.md) | The bundled computers and their instruction sets |
+| [Reference CPU](docs/reference-cpu.md) · [Reference CPU 2](docs/reference-cpu-2.md) · [Reference CPU 3](docs/reference-cpu-3.md) · [Reference CPU 4](docs/reference-cpu-4.md) · [An instruction set of your own](docs/instruction-sets.md) | The bundled computers and their instruction sets |
 | [Roadmap](docs/roadmap.md) | Phases and acceptance criteria |
 | [Decisions](docs/decisions/) | Architecture decision records |
 
