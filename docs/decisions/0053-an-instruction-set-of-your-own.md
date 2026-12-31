@@ -1,6 +1,6 @@
 # 0053. An instruction set of your own
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 - Depends on: ADR 0051 (the Phase 10 plan, increment 2); ADRs 0012,
   0018, 0019, 0024, 0027, 0029, 0036, 0045, 0049, 0052
