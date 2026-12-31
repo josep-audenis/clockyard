@@ -60,7 +60,8 @@ Each error gives its line, and a line gives the first that applies:
    words unless some bit is `0` in one and `1` in the other. The later line
    is refused. The error names the first earlier line it meets and gives a
    word that would be both. Lines already refused are not compared;
-5. a 257th instruction. Nothing after it is read.
+5. a 257th instruction. Lines already refused are not counted, and nothing
+   after it is read.
 
 A table with no instruction, one longer than 16,384 characters (as
 JavaScript counts them), and a width outside 1 to 32 are refused as a whole.
