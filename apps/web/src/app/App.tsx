@@ -2429,6 +2429,16 @@ function RomProgram({ part }: { part: CircuitComponent }) {
   const sets = useEditor((s) => s.instructionSets);
   const looking = useEditor(isLooking);
   const id = useId();
+  // Kept here, so a program being typed outlives a width or a set that hides its box for a while.
+  const saved = part.props.source ?? "";
+  const [draft, setDraft] = useState(saved);
+  // Undo, redo or an import that changes the kept source shows that source, not what was typed before
+  // (state adjusted while rendering, as React recommends over an effect).
+  const [shown, setShown] = useState(saved);
+  if (shown !== saved) {
+    setShown(saved);
+    setDraft(saved);
+  }
   const names = setNames(sets);
   const own = sets.find((s) => setRef(s.id) === isa);
   const builtIn = isSetRef(isa) ? undefined : isa;
@@ -2461,7 +2471,7 @@ function RomProgram({ part }: { part: CircuitComponent }) {
         )}
         {!looking && <InstructionSets part={part.id} width={width} />}
       </div>
-      {setWidth === width && <ProgramEditor part={part} language={own ?? builtIn} own={own ? name : null} />}
+      {setWidth === width && <ProgramEditor part={part} language={own ?? builtIn} own={own ? name : null} draft={draft} setDraft={setDraft} />}
     </>
   );
 }
@@ -2472,13 +2482,18 @@ function RomProgram({ part }: { part: CircuitComponent }) {
  * and keeps the source, as one undoable edit, which reloads and resets the circuit. Errors are listed by line and change
  * nothing. Below, the ROM's words as assembly, and a note when they are no longer what the kept source assembles to.
  */
-function ProgramEditor({ part, language, own }: { part: CircuitComponent; language: Isa | Table | undefined; own: string | null }) {
+function ProgramEditor({ part, language, own, draft, setDraft }: {
+  part: CircuitComponent;
+  language: Isa | InstructionSet | undefined;
+  own: string | null;
+  draft: string;
+  setDraft: (draft: string) => void;
+}) {
   const saved = part.props.source ?? "";
   const data = part.props.data;
   const address = part.props.addressWidth ?? DEFAULT_ADDRESS;
   const width = part.props.width ?? 1;
   const room = 2 ** address;
-  const [draft, setDraft] = useState(saved);
   const [errors, setErrors] = useState<AsmError[]>([]);
   /** The last Assemble's result, shown while the ROM still holds the words, source and set it wrote. */
   const [status, setStatus] = useState<{ text: string; words: string; source: string; language?: Isa | Table } | null>(null);
@@ -2492,12 +2507,10 @@ function ProgramEditor({ part, language, own }: { part: CircuitComponent; langua
    */
   const [check, setCheck] = useState<{ is: "ok" | "edited" | "broken" | "other" | "elsewhere"; sets: (keyof typeof ISA_NAMES)[] }>({ is: "ok", sets: [] });
   const id = useId();
-  // Undo, redo or an import that changes the kept source shows that source, not what was typed before
-  // (state adjusted while rendering, as React recommends over an effect).
+  // Errors in what was typed before the kept source changed go with it.
   const [shown, setShown] = useState(saved);
   if (shown !== saved) {
     setShown(saved);
-    setDraft(saved);
     setErrors([]);
   }
   // Errors from assembling in another set, or in this one before it was changed, say nothing about it now (ADRs 0045, 0053).
@@ -2514,7 +2527,7 @@ function ProgramEditor({ part, language, own }: { part: CircuitComponent; langua
     const words = data ?? [];
     void disassemble(words.slice(0, DUMP_WORDS), language).then((lines) => current && setListing(lines ?? "unavailable"));
     void (async () => {
-      const wrong = typeof language === "object" ? await checkTable(language) : [];
+      const wrong = typeof language === "object" ? (await checkTable(language)).errors : [];
       if (!current) return;
       setFaults(wrong);
       if (wrong.length > 0) return;
@@ -2535,11 +2548,16 @@ function ProgramEditor({ part, language, own }: { part: CircuitComponent; langua
     // Cleared first, so the same errors twice are announced twice.
     setErrors([]);
     setStatus(null);
+    const { opens } = useEditor.getState();
     const result = await assemble(draft, language, room);
     // A program in another set says so, after its errors in this one (ADR 0045).
     const elsewhere = result.errors.length > 0 ? (await assembleElsewhere(draft, language, width, room)).map((o) => o.set) : [];
-    // The set changed while the worker answered: this result is for the old one.
-    if (useEditor.getState().circuit.components.find((c) => c.id === part.id)?.props.isa !== part.props.isa) return;
+    // The sheet, the project, the ROM's set or width, or the set itself changed while the worker answered: this result is
+    // for the old one.
+    const now = useEditor.getState();
+    const props = now.circuit.components.find((c) => c.id === part.id)?.props;
+    if (now.opens !== opens || !props || props.isa !== part.props.isa || (props.width ?? 1) !== width) return;
+    if (typeof language === "object" && !now.instructionSets.includes(language)) return;
     const problems =
       result.errors.length > 0
         ? [...result.errors, ...(elsewhere.length > 0 ? [{ line: 0, message: elsewhereNote(elsewhere) }] : [])]
@@ -2558,7 +2576,7 @@ function ProgramEditor({ part, language, own }: { part: CircuitComponent; langua
     setStatus({ text: `Assembled ${result.words.length} ${result.words.length === 1 ? "word" : "words"}${second}.`, words: result.words.join(), source: draft, language });
   };
   const note =
-    (status?.words === (data ?? []).join() && status.source === saved && status.language === language && status.text) ||
+    (status && status.source === saved && status.language === language && status.words === (data ?? []).join() && status.text) ||
     (check.is === "edited"
       ? `The words no longer match this source: they were edited directly${own === null ? "" : ", or the instruction set was changed"}. Assemble to write them again.`
       : check.is === "other"
@@ -2579,6 +2597,7 @@ function ProgramEditor({ part, language, own }: { part: CircuitComponent; langua
     return net === undefined ? null : markedRow(s.nets?.[net], s.unknown[net] ?? 0, s.stale, rows);
   });
   const running = useSim((s) => s.running);
+  const looking = useEditor(isLooking);
   const marked = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // Brought into view inside the listing when the clock stands still (a Step, a Reset, a pause), never while running:
@@ -2592,7 +2611,7 @@ function ProgramEditor({ part, language, own }: { part: CircuitComponent; langua
   if (faults.length > 0) {
     return (
       <div className="field-hint field-error" role="alert">
-        {`The table of ${own} has errors, so this program is neither assembled nor listed. Correct it in Instruction sets…`}
+        {`The table of ${own} has errors, so this program is neither assembled nor listed.${looking ? "" : " Correct it in Instruction sets…"}`}
         <AsmErrors errors={faults} />
       </div>
     );

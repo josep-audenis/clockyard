@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Dialog, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CircuitDocument } from "../src/editor/document";
@@ -3405,8 +3405,16 @@ test("changing an instruction set changes no word: the listing, errors and note 
   await rom.sets.click();
   await rom.dialog.getByRole("button", { name: "Edit Tiny" }).click();
   await rom.dialog.getByLabel("Name").fill("Other");
-  page.once("dialog", (d) => void d.dismiss());
-  await page.keyboard.press("Escape");
+  // Asked every time: a browser lets a page refuse only its first own Escape.
+  let asked = 0;
+  const refuse = (d: Dialog) => {
+    asked++;
+    void d.dismiss();
+  };
+  page.on("dialog", refuse);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Escape");
+  page.off("dialog", refuse);
+  expect(asked).toBe(4);
   await expect(rom.dialog.getByLabel("Name")).toHaveValue("Other");
   page.once("dialog", (d) => void d.accept());
   await rom.dialog.getByRole("button", { name: "Cancel" }).click();
@@ -3459,7 +3467,7 @@ test("two files with different sets of one name: a component brings its own, and
   // The other file: the same ID and name, but 0001 is another instruction there, in a component's ROM.
   const other = JSON.parse(romBench({ data: [0x15], source: "OUT 5", isa: "set:tiny" }, [{ ...tinySet, text: "OUT n = 0001 nnnn" }]).buffer.toString()) as CircuitDocument;
   other.definitions = [{ id: "prog", name: "Program", circuit: other.circuit }];
-  other.circuit = { components: [], junctions: [], wires: [] };
+  other.circuit = { components: [], junctions: [], wires: [], notes: [] };
   const parts = page.getByRole("complementary", { name: "Parts" });
   await parts.getByRole("button", { name: "Add components…" }).click();
   const add = page.getByRole("dialog", { name: "Add components" });
@@ -3480,4 +3488,84 @@ test("two files with different sets of one name: a component brings its own, and
   await click(page, rom.at(8.5, 1.5));
   await expect(rom.set.locator("option:checked")).toHaveText("Tiny 2");
   await expect(rom.listing).toContainText("0  OUT 5");
+});
+
+test("an answer that comes after the ROM or the form changed writes nothing, and a typed program outlives a change of width (ADR 0053)", async ({ page }) => {
+  // Holds back what is asked of the assembler, as a long check in the same worker would.
+  await page.addInitScript(() => {
+    const held: (() => void)[] = [];
+    let holding = false;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: { type: string }) {
+      if (holding && (message.type === "assemble" || message.type === "checkTable")) held.push(() => post.call(this, message));
+      else post.call(this, message);
+    };
+    Object.assign(window, {
+      hold: () => (holding = true),
+      release: () => {
+        holding = false;
+        for (const send of held.splice(0)) send();
+      },
+    });
+  });
+  const hold = () => page.evaluate(() => (window as unknown as { hold: () => void }).hold());
+  const release = () => page.evaluate(() => (window as unknown as { release: () => void }).release());
+  await page.goto("/simulator/");
+  const rom = await openRom(page, romBench({ data: [0x15], source: "LDI 5", isa: "set:tiny" }, [tinySet]));
+  const width = rom.inspector.getByRole("textbox", { name: "Width", exact: true });
+  const setWidth = async (bits: string) => {
+    await width.fill(bits);
+    await width.press("Enter");
+  };
+  // The width changes before the answer: the words were for the old one.
+  await rom.source.fill("LDI 7\nLDI 8");
+  await hold();
+  await rom.assemble.click();
+  await setWidth("16");
+  await release();
+  await expect(rom.inspector.getByText(/is for 8-bit ROMs/)).toBeVisible();
+  await setWidth("8");
+  // What was typed is still there, and its listing answers after anything held: the words are the old ones.
+  await expect(rom.source).toHaveValue("LDI 7\nLDI 8");
+  await expect(rom.listing).toContainText("0  LDI 5");
+  await expect(rom.hint).toContainText("Assembly in Tiny");
+  await expect(rom.contents).toHaveValue(/^0x15$/);
+
+  // Save, then Cancel before the answer: not saved. While it is checked, the form cannot be changed.
+  await rom.sets.click();
+  await rom.dialog.getByRole("button", { name: "Edit Tiny" }).click();
+  const table = rom.dialog.getByLabel("Instructions");
+  await table.fill("OUT n = 0001 nnnn");
+  await hold();
+  await rom.dialog.getByRole("button", { name: "Save" }).click();
+  await expect(rom.dialog.getByRole("button", { name: "Checking…" })).toBeVisible();
+  await expect(table).not.toBeEditable();
+  page.once("dialog", (d) => void d.accept());
+  await rom.dialog.getByRole("button", { name: "Cancel" }).click();
+  await release();
+  await rom.dialog.getByRole("button", { name: "Edit Tiny" }).click();
+  await expect(table).toHaveValue(TINY);
+  await rom.dialog.getByRole("button", { name: "Save" }).click();
+  await expect(rom.dialog).toContainText("Tiny saved.");
+  await rom.dialog.getByRole("button", { name: "Close" }).click();
+  await expect(rom.listing).toContainText("0  LDI 5");
+});
+
+test("with no engine, a program in one's own set can still be read, and saving a set says why it cannot be checked (ADR 0053)", async ({ page }) => {
+  await page.route("**/*.wasm*", (route) => route.abort());
+  await page.goto("/simulator/");
+  await page.locator('[data-testid="import-file"]').setInputFiles(romBench({ data: [0x15], source: "LDI 5", isa: "set:tiny" }, [tinySet]));
+  await expect(page.getByLabel("Project name")).toHaveValue("ROM bench");
+  const at = await grid(page);
+  await click(page, at(8.5, 1.5));
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByLabel("Assembly", { exact: true })).toHaveValue("LDI 5");
+  await expect(inspector.getByRole("region", { name: "Disassembly" })).toContainText("Not available: the engine is not running.");
+  await inspector.getByRole("button", { name: "Instruction sets…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Edit Tiny" }).click();
+  await dialog.getByLabel("Name").fill("Small");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Could not check the table");
+  await expect(dialog.getByLabel("Name")).toHaveValue("Small");
 });

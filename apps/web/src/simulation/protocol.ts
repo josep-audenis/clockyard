@@ -211,4 +211,4 @@ export type Result =
    * `running`: whether a run is still under way after the failure (ADR 0017).
    * `request`: the failing command was that request (assembler or check), which gets no other reply.
    */
-  | { type: "error"; message: string; load?: true; running?: boolean; request?: number };
+  | { type: "error"; message: string; dead?: true; load?: true; running?: boolean; request?: number };

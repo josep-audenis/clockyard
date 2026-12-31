@@ -61,14 +61,20 @@ test("an assembler request never waits forever: no engine, a failed request, or 
 test("a table is checked in the worker, and one that cannot be is an error, never a good table (ADR 0053)", async () => {
   const { checkTable } = await import("./sync");
   const table = { text: "NOP = 0", width: 8 };
-  await expect(checkTable(table)).resolves.toEqual([{ line: 0, message: "Could not check the table: the engine is not running." }]);
+  await expect(checkTable(table)).resolves.toEqual({ errors: [], failed: "Could not check the table: the engine is not running." });
   const stop = connectEngine();
   worker.sent.length = 0;
   const errors = checkTable(table);
   const [sent] = worker.sent as { request: number }[];
   expect(sent).toMatchObject({ type: "checkTable", table });
   worker.reply({ type: "tableChecked", request: sent?.request ?? -1, errors: [{ line: 1, message: "NOP has 1 bit, not 8" }] });
-  await expect(errors).resolves.toEqual([{ line: 1, message: "NOP has 1 bit, not 8" }]);
+  await expect(errors).resolves.toEqual({ errors: [{ line: 1, message: "NOP has 1 bit, not 8" }] });
+  // A worker that never starts answers what was asked, and what is asked later, with the reason.
+  const waiting = checkTable(table);
+  worker.reply({ type: "error", message: "worker failed to start", dead: true });
+  const failed = { errors: [], failed: "Could not check the table: worker failed to start." };
+  await expect(waiting).resolves.toEqual(failed);
+  await expect(checkTable(table)).resolves.toEqual(failed);
   stop();
 });
 

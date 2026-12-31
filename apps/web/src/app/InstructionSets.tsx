@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MAX_LABEL, MAX_SET_TEXT, MAX_WIDTH, normalizeName, setRef, type InstructionSet } from "../editor/document";
 import { setUsers, useEditor } from "../editor/store";
 import type { AsmError } from "../simulation/protocol";
@@ -17,12 +17,14 @@ const bits = (width: number) => `${width}-bit`;
 
 /** Each set's name by ID, numbered where two have the same one (ADR 0053). */
 export function setNames(sets: InstructionSet[]): Map<string, string> {
-  const seen = new Map<string, number>();
+  const taken = new Set(sets.map((s) => s.name));
   return new Map(
     sets.map((s) => {
-      const n = (seen.get(s.name) ?? 0) + 1;
-      seen.set(s.name, n);
-      return [s.id, sets.filter((t) => t.name === s.name).length > 1 ? `${s.name} (${n})` : s.name];
+      if (sets.filter((t) => t.name === s.name).length === 1) return [s.id, s.name];
+      let n = 1;
+      while (taken.has(`${s.name} (${n})`)) n++;
+      taken.add(`${s.name} (${n})`);
+      return [s.id, `${s.name} (${n})`];
     }),
   );
 }
@@ -56,6 +58,17 @@ export function InstructionSets({ part, width }: { part: string; width: number }
   const [errors, setErrors] = useState<AsmError[]>([]);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
 
+  /** Whether the table is being checked for Save: the form is read-only until the answer. */
+  const [saving, setSaving] = useState(false);
+  /** The Save whose answer still counts: leaving the form, or the ROM, drops it. */
+  const attempt = useRef<object | null>(null);
+  useEffect(
+    () => () => {
+      attempt.current = null;
+    },
+    [],
+  );
+
   const edit = (draft: Draft, isNew: boolean) => {
     setEditing({ before: draft, draft, isNew });
     setErrors([]);
@@ -68,6 +81,8 @@ export function InstructionSets({ part, width }: { part: string; width: number }
     setErrors([]);
   };
   const back = () => {
+    attempt.current = null;
+    setSaving(false);
     setEditing(null);
     setErrors([]);
     // The control used is gone with its view: focus stays in the dialog.
@@ -78,13 +93,22 @@ export function InstructionSets({ part, width }: { part: string; width: number }
   const mayLeave = () => !changed || window.confirm("Close without saving the changes to this instruction set?");
 
   const save = async () => {
-    if (!editing) return;
+    if (!editing || saving) return;
+    const mine = {};
+    attempt.current = mine;
+    setSaving(true);
+    const { documents } = useEditor.getState();
     const { before, draft, isNew } = editing;
     // Cleared first, so the same errors twice are announced twice.
     setErrors([]);
     // Only digits: the engine would cut 8.5 to 8. 0 is refused there, with the reason.
     const wide = /^\s*\d+\s*$/.test(draft.width) ? Math.min(Number(draft.width), MAX_WIDTH + 1) : 0;
-    const found = await checkTable({ text: draft.text, width: wide });
+    const { errors: found, failed } = await checkTable({ text: draft.text, width: wide });
+    // Cancelled meanwhile, or the project is another one now.
+    if (attempt.current !== mine) return;
+    setSaving(false);
+    if (useEditor.getState().documents !== documents) return;
+    if (failed !== undefined) return setErrors([{ line: 0, message: failed }]);
     if (found.length > 0) return setErrors(found);
     const set = { id: draft.id, name: draft.name, width: wide, text: draft.text };
     const refusal = useEditor.getState().saveInstructionSet(set);
@@ -130,7 +154,15 @@ export function InstructionSets({ part, width }: { part: string; width: number }
         ref={dialog}
         className="dialog dialog-wide"
         aria-labelledby={`${id}-title`}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key !== "Escape") return;
+          // Asked here: the browser lets a page refuse only one Escape, then closes the dialog all the same.
+          e.preventDefault();
+          if (!mayLeave()) return;
+          back();
+          dialog.current?.close();
+        }}
         onCancel={(e) => {
           if (mayLeave()) back();
           else e.preventDefault();
@@ -150,7 +182,7 @@ export function InstructionSets({ part, width }: { part: string; width: number }
                 <label className="field-label" htmlFor={`${id}-name`}>
                   Name
                 </label>
-                <input id={`${id}-name`} className="input" value={editing.draft.name} maxLength={MAX_LABEL} spellCheck={false} onChange={(e) => type({ name: e.target.value })} />
+                <input id={`${id}-name`} className="input" value={editing.draft.name} maxLength={MAX_LABEL} readOnly={saving} spellCheck={false} onChange={(e) => type({ name: e.target.value })} />
               </div>
               <div className="field">
                 <label className="field-label" htmlFor={`${id}-width`}>
@@ -161,6 +193,7 @@ export function InstructionSets({ part, width }: { part: string; width: number }
                   className="input"
                   value={editing.draft.width}
                   maxLength={8}
+                  readOnly={saving}
                   inputMode="numeric"
                   aria-describedby={`${id}-width-hint`}
                   spellCheck={false}
@@ -178,6 +211,7 @@ export function InstructionSets({ part, width }: { part: string; width: number }
                 className="input memory-words set-table"
                 spellCheck={false}
                 maxLength={MAX_SET_TEXT}
+                readOnly={saving}
                 aria-invalid={errors.length > 0}
                 aria-describedby={errors.length > 0 ? `${id}-errors` : undefined}
                 value={editing.draft.text}
@@ -221,7 +255,7 @@ export function InstructionSets({ part, width }: { part: string; width: number }
           {editing ? (
             <>
               <button type="button" className="button button-primary type-label" onClick={() => void save()}>
-                Save
+                {saving ? "Checking…" : "Save"}
               </button>
               <button type="button" className="button type-label" onClick={() => mayLeave() && back()}>
                 Cancel

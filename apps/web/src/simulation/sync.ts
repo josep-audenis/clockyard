@@ -143,10 +143,19 @@ export function readMemory(component: string, start: number, count: number) {
 /** Replies awaited by request number: the assembler's answers come back in any order with other results. */
 let requests = 0;
 const awaiting = new Map<number, (result: Result) => void>();
+/** Why the worker never started, if it did not: it answers nothing. */
+let dead: string | null = null;
+
+/** Answers every request still awaited with a failure. */
+function answerAll(message: string) {
+  for (const [request, resolve] of awaiting) resolve({ type: "error", message, request });
+  awaiting.clear();
+}
 
 function ask(command: (request: number) => Command): Promise<Result> {
   const request = ++requests;
   if (!send) return Promise.resolve({ type: "error", message: "the engine is not running", request });
+  if (dead !== null) return Promise.resolve({ type: "error", message: dead, request });
   const post = send;
   return new Promise((resolve) => {
     awaiting.set(request, resolve);
@@ -172,11 +181,11 @@ export async function disassemble(words: number[], isa?: Isa | Table): Promise<s
   return result.type === "disassembled" ? result.lines : null;
 }
 
-/** What is wrong with an instruction set's table (ADR 0053), or why it could not be read; none when it is good. */
-export async function checkTable(table: Table): Promise<AsmError[]> {
+/** What is wrong with an instruction set's table (ADR 0053), nothing when it is good; `failed` when it could not be checked. */
+export async function checkTable(table: Table): Promise<{ errors: AsmError[]; failed?: string }> {
   const result = await ask((request) => ({ type: "checkTable", request, table }));
-  if (result.type === "tableChecked") return result.errors;
-  return [{ line: 0, message: `Could not check the table: ${result.type === "error" ? result.message : "no answer from the engine"}.` }];
+  if (result.type === "tableChecked") return { errors: result.errors };
+  return { errors: [], failed: `Could not check the table: ${result.type === "error" ? result.message : "no answer from the engine"}.` };
 }
 
 /**
@@ -275,6 +284,10 @@ export function connectEngine(): () => void {
           awaiting.get(message.request)?.(message);
           awaiting.delete(message.request);
           break;
+        }
+        if (message.dead) {
+          dead = message.message;
+          answerAll(dead);
         }
         // A failed load answers that load: nothing describes the circuit now, and nothing is pending for it.
         if (message.load) {
@@ -422,8 +435,8 @@ export function connectEngine(): () => void {
     // A new worker watches nothing until told.
     watchedWires = [];
     // Nothing will answer what is still awaited.
-    for (const [request, resolve] of awaiting) resolve({ type: "error", message: "the engine stopped", request });
-    awaiting.clear();
+    answerAll("the engine stopped");
+    dead = null;
     client.dispose();
   };
 }

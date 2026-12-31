@@ -297,7 +297,7 @@ type Result =
   | { type: "tableChecked"; request: number; errors: { line: number; message: string }[] } // empty when the table is good
   | { type: "checked"; request: number; report: Report } // passed, failed (first step) or refused (why)
   | { type: "waves"; time: number; nets: number[]; traces: Float64Array[] } // per net: [t0, v0, u0, t1, v1, u1, …] (time, value, unknown bits), transferred
-  | { type: "error"; message: string; load?: true; running?: boolean; request?: number }; // load: answers a load; running: after the failure; request: answers that request
+  | { type: "error"; message: string; dead?: true; load?: true; running?: boolean; request?: number }; // dead: the worker never started; load: answers a load; running: after the failure; request: answers that request
 ```
 
 - Commands are processed in order. The engine settles after each input change
