@@ -162,8 +162,12 @@ chips by full path, and the editor cuts the names to the sheet it shows.
 in the circuit, at any depth, to look at and not to change. In that view
 push buttons and keyboards work, wires can be watched, the next delta is
 outlined, and problems are marked on the part itself. A run is not held
-back by it (`docs/performance.md`). Next: increment 2, an instruction
-set the user describes, which needs its ADR.
+back by it (`docs/performance.md`). Increment 2, an instruction
+set the user describes, is under way (ADR 0053), in three steps: the
+assembler, the file and the store, and the editor. Step 1 is done:
+`docs/instruction-sets.md`, and `asm::table`, which reads a table,
+assembles and lists with it. The four reference CPUs' sets, written as
+tables, list every instruction as the built-in ones do.
 
 ## Phase 0 — Foundation ✅
 

@@ -3,7 +3,7 @@
 //! numbers and the ROM's size are the reference CPU's, read by the same first
 //! pass. Reference CPU 4's language is this one with another [`Set`].
 
-use crate::{Error, Labels, any_number, finish, read, value};
+use crate::{Error, Labels, MAX_WORDS, any_number, finish, read, value};
 
 /// What tells Reference CPU 3's language from Reference CPU 4's.
 pub(crate) struct Set {
@@ -151,7 +151,7 @@ pub fn assemble(source: &str) -> Result<Vec<u16>, Vec<Error>> {
 }
 
 pub(crate) fn assemble_in(set: &Set, source: &str) -> Result<Vec<u16>, Vec<Error>> {
-    let (labels, lines, mut errors) = read(source, |name| register(name).is_some());
+    let (labels, lines, mut errors) = read(source, MAX_WORDS, |name| register(name).is_some());
     let mut words = Vec::with_capacity(lines.len());
     for line in &lines {
         match word(set, line.mnemonic, line.rest, &labels) {
