@@ -8,6 +8,7 @@ import {
   FIXED_WIDTH,
   isFielded,
   isMemory,
+  isSetRef,
   MAX_ADDRESS,
   DEFAULT_COLUMNS,
   MAX_COLUMNS,
@@ -19,6 +20,8 @@ import {
   MAX_LABEL,
   MAX_NOTE,
   MAX_NOTES,
+  MAX_SET_TEXT,
+  MAX_SETS,
   MAX_SHEET_NOTES,
   MAX_WIDTH,
   normalizeNotes,
@@ -32,6 +35,7 @@ import {
   type Circuit,
   type CircuitDocument,
   type Definition,
+  type InstructionSet,
   type PartKind,
   type Junction,
   type Props,
@@ -40,7 +44,7 @@ import {
 } from "../editor/document";
 import { BINDING } from "../editor/buttons";
 
-export const FORMAT_VERSION = 15;
+export const FORMAT_VERSION = 16;
 
 /** How a part of fixed width is named when a file gives it a width. */
 const FIXED_NAMES: Partial<Record<PartKind, string>> = { clock: "clock", seg7: "seven-segment display", keyboard: "keyboard", button: "push button" };
@@ -114,7 +118,7 @@ function integer(value: unknown, where: string): number {
 }
 
 /** Known properties only; unknown ones are dropped like any other unknown field. */
-function readProps(props: Record<string, unknown>, kind: PartKind, where: string): Props {
+function readProps(props: Record<string, unknown>, kind: PartKind, where: string, setIds: Set<string>): Props {
   const read: Props = {};
   if (props.label !== undefined) {
     const label = normalizeLabel(text(props.label, `${where} label`));
@@ -165,11 +169,18 @@ function readProps(props: Record<string, unknown>, kind: PartKind, where: string
     if (source.length > MAX_SOURCE) throw new Error(`${where} source is longer than ${MAX_SOURCE} characters.`);
     if (source) read.source = source;
   }
-  // ADRs 0045, 0049: the instruction set a ROM's program is in; absent for the first two reference CPUs'.
+  // ADRs 0045, 0049, 0053: the instruction set a ROM's program is in; absent for the first two reference CPUs'.
   if (props.isa !== undefined) {
     if (kind !== "rom") throw new Error(`${where} has an instruction set, which only ROMs take.`);
-    if (props.isa !== "cpu3" && props.isa !== "cpu4") throw new Error(`${where} instruction set must be "cpu3", "cpu4" or absent.`);
-    read.isa = props.isa;
+    const isa = props.isa;
+    // ADR 0053: one of the document's own. A ROM of another width is accepted: the editor can get there, and must reopen it.
+    if (typeof isa === "string" && isSetRef(isa)) {
+      if (!setIds.has(isa.slice(4))) throw new Error(`${where} refers to missing instruction set ${isa.slice(4)}.`);
+      read.isa = isa;
+    } else {
+      if (isa !== "cpu3" && isa !== "cpu4") throw new Error(`${where} instruction set must be "cpu3", "cpu4", one of the file's own or absent.`);
+      read.isa = isa;
+    }
   }
   // ADR 0038: how many inputs a gate has.
   if (props.inputCount !== undefined) {
@@ -203,10 +214,10 @@ function readProps(props: Record<string, unknown>, kind: PartKind, where: string
 }
 
 /** A definition's name, held to what the editor stores (`normalizeName`); too long is refused, like a label. */
-function readName(value: unknown, where: string): string {
+function readName(value: unknown, where: string, blank?: string): string {
   const name = normalizeLabel(text(value, where));
   if ([...name].length > MAX_LABEL) throw new Error(`${where} is longer than ${MAX_LABEL} characters.`);
-  return normalizeName(name);
+  return normalizeName(name, blank);
 }
 
 function readDocument(data: unknown): CircuitDocument {
@@ -216,7 +227,7 @@ function readDocument(data: unknown): CircuitDocument {
   if (version > FORMAT_VERSION) {
     throw new Error(`This file uses format version ${version}, from a newer Clockyard. This version reads up to ${FORMAT_VERSION}.`);
   }
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, FORMAT_VERSION].includes(version)) throw new Error(`Format version ${version} is not supported.`);
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, FORMAT_VERSION].includes(version)) throw new Error(`Format version ${version} is not supported.`);
   // Version 4 → 5 (ADR 0014): widths arrive as props; nothing to change.
   // Version 5 → 6 (ADR 0015): junctions may carry a net label's name; nothing to change.
   // Version 6 → 7 (ADR 0017): clock and dff kinds; nothing to change.
@@ -228,6 +239,7 @@ function readDocument(data: unknown): CircuitDocument {
   // Version 12 → 13 (ADR 0038): a gate's inputCount, and the button kind with its binding; nothing to change.
   // Version 13 → 14 (ADR 0045): a ROM's isa; nothing to change.
   // Version 14 → 15 (ADR 0049): a ROM's isa may be "cpu4"; nothing to change.
+  // Version 15 → 16 (ADR 0053): the document's own instruction sets; nothing to change.
 
   const metadata = object(data.metadata, "metadata");
   const circuit = object(data.circuit, "circuit");
@@ -235,6 +247,9 @@ function readDocument(data: unknown): CircuitDocument {
   if (version === 1) circuit.junctions = [];
   // Version 2 → 3 (ADR 0012): custom component definitions arrive.
   const rawDefinitions = version < 3 ? [] : array(data.definitions, "definitions");
+
+  const instructionSets = readSets(data.instructionSets);
+  const setIds = new Set(instructionSets.map((s) => s.id));
 
   // Every definition's ID first: instances anywhere may refer to any of them.
   const definitionIds = new Set<string>();
@@ -249,11 +264,11 @@ function readDocument(data: unknown): CircuitDocument {
   const definitions = shells.map(({ d, where, id: definitionId }): Definition => ({
     id: definitionId,
     name: readName(d.name, `${where} name`),
-    circuit: readCircuit(object(d.circuit, `${where} circuit`), `${where}: `, definitionIds),
+    circuit: readCircuit(object(d.circuit, `${where} circuit`), `${where}: `, definitionIds, setIds),
   }));
 
   refuseRecursion(definitions);
-  const main = readCircuit(circuit, "", definitionIds);
+  const main = readCircuit(circuit, "", definitionIds, setIds);
   if (version < 4) pinPortsById([main, ...definitions.map((d) => d.circuit)], definitions);
 
   return {
@@ -270,7 +285,30 @@ function readDocument(data: unknown): CircuitDocument {
     },
     circuit: main,
     definitions,
+    ...(instructionSets.length > 0 && { instructionSets }),
   };
+}
+
+/** The document's own instruction sets (ADR 0053). Their tables are not read here: only `crates/asm` can, in the worker. */
+function readSets(value: unknown): InstructionSet[] {
+  if (value === undefined) return [];
+  const raw = array(value, "instructionSets");
+  if (raw.length > MAX_SETS) throw new Error(`The file has more than ${MAX_SETS} instruction sets.`);
+  const seen = new Set<string>();
+  return raw.map((item, i) => {
+    const where = `Instruction set ${i + 1}`;
+    const s = object(item, where);
+    const setId = elementId(s.id, `${where} id`);
+    if (seen.has(setId)) throw new Error(`${where}: ID ${setId} is used more than once.`);
+    seen.add(setId);
+    const width = s.width;
+    if (!Number.isInteger(width) || (width as number) < 1 || (width as number) > MAX_WIDTH) {
+      throw new Error(`${where} width must be a whole number from 1 to ${MAX_WIDTH}.`);
+    }
+    const table = text(s.text, `${where} text`);
+    if (table.length > MAX_SET_TEXT) throw new Error(`${where} text is longer than ${MAX_SET_TEXT} characters.`);
+    return { id: setId, name: readName(s.name, `${where} name`, "Instruction set"), width: width as number, text: table };
+  });
 }
 
 /** Notes (ADR 0027): plain text, never markup, so a file can put nothing but text on the page; blank ones are dropped. */
@@ -346,7 +384,7 @@ function elementId(value: unknown, where: string): string {
 }
 
 /** One circuit (the main one or a definition's); `where` prefixes its messages. */
-function readCircuit(circuit: Record<string, unknown>, where0: string, definitionIds: Set<string>): Circuit {
+function readCircuit(circuit: Record<string, unknown>, where0: string, definitionIds: Set<string>, setIds: Set<string>): Circuit {
   const seen = new Set<string>();
   const unique = (value: string, where: string) => {
     if (seen.has(value)) throw new Error(`${where}: ID ${value} is used more than once.`);
@@ -369,7 +407,7 @@ function readCircuit(circuit: Record<string, unknown>, where0: string, definitio
       kind: kind as PartKind,
       position: { x: integer(position.x, `${where} x`), y: integer(position.y, `${where} y`) },
       rotation: rotation as CircuitComponent["rotation"],
-      props: readProps(object(c.props, `${where} props`), kind as PartKind, where),
+      props: readProps(object(c.props, `${where} props`), kind as PartKind, where, setIds),
     };
     if (kind === "custom") {
       const definition = id(c.definition, `${where} definition`);

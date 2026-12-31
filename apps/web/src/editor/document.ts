@@ -1,4 +1,4 @@
-// The editable circuit document, format version 15 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049).
+// The editable circuit document, format version 16 (docs/architecture.md#circuit-document, ADRs 0010, 0012, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049, 0053).
 // Connectivity is explicit: wires reference ports and junctions by ID, never by geometry.
 import type { CircuitBody, CircuitDescription, Endpoint, Isa, JunctionRef, PinDesc } from "../simulation/protocol";
 
@@ -48,7 +48,7 @@ export const MAX_SOURCE = 64 * 1024;
  * ROM's assembly, is editor-only (ADRs 0018, 0019), as is `columns`, a screen's
  * pixels per row (ADR 0021). `inputCount` (the six gates but NOT; absent means 2) is projected (ADR 0038);
  * `binding`, the physical key that holds a push button (`KeyA`, `Digit1`), is editor-only (ADR 0038). `isa`, the
- * instruction set a ROM's program is assembled in (absent: the first two reference CPUs'), is editor-only (ADR 0045).
+ * instruction set a ROM's program is assembled in (absent: the first two reference CPUs'), is editor-only (ADRs 0045, 0053).
  */
 export type Props = {
   label?: string;
@@ -60,8 +60,22 @@ export type Props = {
   columns?: number;
   inputCount?: number;
   binding?: string;
-  isa?: Isa;
+  isa?: Isa | SetRef;
 };
+
+/** A ROM's `isa` when it names one of the document's own instruction sets by ID; no built-in name has a colon (ADR 0053). */
+export type SetRef = `set:${string}`;
+export const setRef = (id: string): SetRef => `set:${id}`;
+export const isSetRef = (isa: string | undefined): isa is SetRef => isa?.startsWith("set:") ?? false;
+
+/**
+ * An instruction set the user describes (ADR 0053): `text` is its table (`docs/instruction-sets.md`), which only
+ * `crates/asm` reads, and may be faulty in someone else's file; `width` is its words' bits.
+ */
+export type InstructionSet = { id: string; name: string; width: number; text: string };
+/** The most instruction sets in a document, and the longest table, as `asm::table`'s `MAX_TEXT`. */
+export const MAX_SETS = 32;
+export const MAX_SET_TEXT = 16_384;
 
 /** A screen's pixels per row (ADR 0021): 1 to `MAX_COLUMNS`, 32 unless set. Editor-only: the engine sees a RAM. */
 export const MAX_COLUMNS = 256;
@@ -196,8 +210,8 @@ export const normalizeLabel = (text: string) =>
  */
 export const normalizeNetName = (text: string) => normalizeLabel(text).normalize("NFC");
 
-/** A definition's name as stored: normalized like a label, cut (by code point) at `MAX_LABEL`; blank becomes "Component". */
-export const normalizeName = (text: string) => [...(normalizeLabel(text) || "Component")].slice(0, MAX_LABEL).join("");
+/** A definition's name as stored: normalized like a label, cut (by code point) at `MAX_LABEL`; blank becomes `blank`. */
+export const normalizeName = (text: string, blank = "Component") => [...(normalizeLabel(text) || blank)].slice(0, MAX_LABEL).join("");
 
 export type CircuitComponent = {
   id: string;
@@ -278,7 +292,7 @@ export type Definition = { id: string; name: string; circuit: Circuit };
 
 export type CircuitDocument = {
   format: "clockyard";
-  version: 15;
+  version: 16;
   /**
    * `challenge`: the challenge the document was started from, by its file name such as `01-inverter` (ADR 0025).
    * `notes`: plain text about the design, paragraphs separated by blank lines, at most `MAX_NOTES` characters (ADR 0027).
@@ -286,6 +300,8 @@ export type CircuitDocument = {
   metadata: { name: string; createdAt: string; modifiedAt: string; challenge?: string; notes?: string };
   circuit: Circuit;
   definitions: Definition[];
+  /** Absent when there are none (ADR 0053). */
+  instructionSets?: InstructionSet[];
 };
 
 /**

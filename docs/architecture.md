@@ -51,7 +51,7 @@ The UI never computes a signal value. It renders values received from the worker
 
 The editable design. Owned by the frontend, serialized as JSON, versioned.
 
-Format version 15 (ADRs 0010, 0012, 0013, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049; exact schema fixed in code with
+Format version 16 (ADRs 0010, 0012, 0013, 0014, 0015, 0017, 0018, 0021, 0025, 0027, 0035, 0038, 0045, 0049, 0053; exact schema fixed in code with
 validation). Versions 7 to 9 add part kinds and props only: `clock` and `dff` (v7), `rom` and `ram`
 with `addressWidth`, and a ROM's `data` and editor-only `source` (v8), and the devices `seg7`,
 `screen` (a RAM whose words are pixels, with editor-only `columns`) and `keyboard` (v9). Version 10 adds an
@@ -64,12 +64,15 @@ gate's `inputCount`, 2 to 8 (absent means 2), on AND, NAND, OR, NOR, XOR and XNO
 characters each and 200 a sheet, never projected to the engine; a sheet without notes has no `notes` field
 (ADR 0038). Version 14 adds a ROM's editor-only `isa`, the instruction set its program is assembled in:
 absent for the first two reference CPUs', or `"cpu3"` for Reference CPU 3's (ADR 0045). Version 15 adds
-`"cpu4"`, Reference CPU 4's (ADR 0049):
+`"cpu4"`, Reference CPU 4's (ADR 0049). Version 16 adds an optional `instructionSets`, at most 32 of
+`{ id, name, width, text }`: sets the user describes, whose `text` is a table of at most 16,384 characters
+(`docs/instruction-sets.md`) for words of `width` bits. A ROM names one as `"set:<id>"`. Import checks that it is there,
+not that the widths agree, and leaves the table to `crates/asm` (ADR 0053):
 
 ```json
 {
   "format": "clockyard",
-  "version": 15,
+  "version": 16,
   "metadata": { "name": "AND demo", "createdAt": "2026-11-06T12:00:00Z", "modifiedAt": "2026-11-06T12:00:00Z" },
   "circuit": {
     "components": [

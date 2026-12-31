@@ -4,7 +4,7 @@
 import { create } from "zustand";
 import { since } from "../bench";
 import { normalizeNotes, type CircuitDocument } from "../editor/document";
-import { withContents } from "../editor/blueprints";
+import { setsOf, withContents } from "../editor/blueprints";
 import { liveDefinitions, mainCircuit, useEditor, type EditorState } from "../editor/store";
 import { FORMAT_VERSION, parseDocument, serializeDocument } from "./file";
 import { browserStorage, libraryKey, type LibraryEntry, type ProjectSummary, type Storage } from "./projects";
@@ -49,6 +49,7 @@ export function currentDocument(state: EditorState = useEditor.getState()): Circ
     metadata: { ...state.metadata, notes: normalizeNotes(state.metadata.notes ?? "") || undefined, modifiedAt: new Date().toISOString() },
     circuit: mainCircuit(state),
     definitions: liveDefinitions(state),
+    ...(state.instructionSets.length > 0 && { instructionSets: state.instructionSets }),
   };
 }
 
@@ -199,8 +200,8 @@ export function deleteProject(id: string): Promise<boolean> {
 }
 
 /**
- * Saves a component of the open document to the library, with every component it contains, as a small project file
- * named after it. An entry of the same name is replaced (the caller asks first). False when it could not be saved.
+ * Saves a component of the open document to the library, with every component it contains and the instruction
+ * sets their ROMs name, as a small project file named after it. An entry of the same name is replaced (the caller asks first). False when it could not be saved.
  */
 export async function saveToLibrary(definition: string): Promise<boolean> {
   if (!storage) return false;
@@ -208,12 +209,14 @@ export async function saveToLibrary(definition: string): Promise<boolean> {
   const component = definitions.at(-1);
   if (!component) return false;
   const now = new Date().toISOString();
+  const instructionSets = setsOf(definitions, useEditor.getState().instructionSets);
   const text = serializeDocument({
     format: "clockyard",
     version: FORMAT_VERSION,
     metadata: { name: component.name, createdAt: now, modifiedAt: now },
     circuit: { components: [], junctions: [], wires: [], notes: [] },
     definitions,
+    ...(instructionSets.length > 0 && { instructionSets }),
   });
   try {
     await storage.putLibrary({ id: libraryKey(component.name), name: component.name, savedAt: now, text });
@@ -292,7 +295,7 @@ export async function connectStorage({ open = browserStorage, reopen = true }: {
   let seen = useEditor.getState();
   const unsubscribe = useEditor.subscribe((state) => {
     // Only what Export writes: switch positions, the selection or the view never save.
-    const changed = state.circuit !== seen.circuit || state.definitions !== seen.definitions || state.main !== seen.main || state.metadata !== seen.metadata;
+    const changed = state.circuit !== seen.circuit || state.definitions !== seen.definitions || state.instructionSets !== seen.instructionSets || state.main !== seen.main || state.metadata !== seen.metadata;
     seen = state;
     if (!changed) return;
     clearTimeout(timer);
