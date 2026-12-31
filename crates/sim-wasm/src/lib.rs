@@ -161,7 +161,8 @@ pub fn disassemble(word: f64, isa: &str) -> Result<String, JsError> {
 
 /// What is wrong with a table that describes an instruction set of words
 /// `width` bits wide (ADR 0053), as JSON `[{ line, message }]`: empty when it is
-/// accepted. Line 0 is the table as a whole.
+/// accepted. Line 0 is the table as a whole, or
+/// how many more errors there are.
 #[wasm_bindgen]
 pub fn check_table(table: &str, width: u32) -> String {
     let errors = Table::read(table, width).err().unwrap_or_default();

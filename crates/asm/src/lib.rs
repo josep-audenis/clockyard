@@ -71,7 +71,7 @@ pub fn needs_cpu_2(word: u16) -> bool {
     instruction(word).is_some_and(|(_, base, _)| base >= 0xD000)
 }
 
-/// A problem in the source, on a 1-based line.
+/// A problem in the source, on a 1-based line; line 0 is a table as a whole, or how many more errors there are ([`table`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     pub line: usize,

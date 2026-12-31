@@ -91,7 +91,7 @@ fn register(text: &str) -> Option<&str> {
     (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then_some(digits)
 }
 
-/// At most `MAX_ERRORS` of them, then how many more.
+/// At most `MAX_ERRORS` of them, then how many more, on line 0.
 fn capped(mut errors: Vec<Error>) -> Vec<Error> {
     if errors.len() > MAX_ERRORS {
         let more = errors.len() - MAX_ERRORS;
@@ -850,6 +850,21 @@ JNC n = 10110100 nnnnnnnn\nCALL n = 1100---- nnnnnnnn\nOUT Ra = 1110aa-- -------
             assert_eq!(errors(&set, &format!("W {text}"), 256), one(1, &message));
         }
         assert_eq!(set.disassemble(u32::MAX), "W 4294967295");
+        let register = table(&format!("W Ra = {}", "a".repeat(32)), 32);
+        assert_eq!(register.assemble("W R4294967295", 1), Ok(vec![u32::MAX]));
+        assert_eq!(
+            errors(&register, "W R4294967296", 1),
+            one(
+                1,
+                "R4294967296 is out of range: this register is R0 to R4294967295"
+            )
+        );
+        let bracketed = table("LD [n] = 0000 nnnn", 8);
+        assert_eq!(bracketed.assemble("LD [15]\nLD [0]", 2), Ok(vec![15, 0]));
+        assert_eq!(
+            errors(&bracketed, "LD [16]", 1),
+            one(1, "16 is out of range: this operand is 0 to 15")
+        );
         let bit = table("OFF = 0\nON = 1", 1);
         assert_eq!(bit.assemble("ON\nOFF", 2), Ok(vec![1, 0]));
     }
@@ -930,18 +945,19 @@ JNC n = 10110100 nnnnnnnn\nCALL n = 1100---- nnnnnnnn\nOUT Ra = 1110aa-- -------
             }
             let Ok(set) = result else { continue };
             accepted += 1;
-            // Every word of a narrow set (the reference CPUs' cover 16 bits); of a wide one, each instruction's lowest and highest and a sample.
+            // Every word of a narrow set (the reference CPUs' cover 16 bits); of a wide one, each instruction's lowest, highest and a sample of its own.
             let mut sample: Vec<u32> = if width <= 16 {
-                (0..1 << width)
-                    .step_by(if width == 16 { 251 } else { 1 })
-                    .collect()
+                let step = if width == 16 { 251 } else { 1 };
+                (0..1 << width).step_by(step).collect()
             } else {
-                (0..200)
-                    .map(|_| (rng.0 = rng.0.rotate_left(9), rng.below(1 << 31) as u32).1)
-                    .collect()
+                Vec::new()
             };
             for i in &set.instructions {
                 sample.extend([i.base, i.base | !i.fixed]);
+                for _ in 0..20 {
+                    let any = (rng.below(1 << 16) << 16 | rng.below(1 << 16)) as u32;
+                    sample.push(i.base | any & !i.fixed);
+                }
             }
             for word in sample {
                 let word = if width == 32 {
