@@ -180,7 +180,7 @@
             Each layer below uses the parts of the ones before it. The reference CPU is made of nothing
             but these parts, and the challenges have you build its full adder, 8-bit adder, registers and ALU yourself.
           </p>
-          <p class="note">Every circuit in Figs. 2 to 5 is under <em>Examples</em> in the editor, with notes on what to try.</p>
+          <p class="note">Every circuit in Figs. 2 to 6 is under <em>Examples</em> in the editor, with notes on what to try.</p>
         </div>
 
         <section class="layer">
@@ -292,8 +292,33 @@
         <section class="layer">
           <div class="wrap">
             <h3 id="l3">A computer</h3>
+            <div class="time-grid">
+              <div class="time-text">
+                <p class="layer-lede">
+                  Start with the smallest one: 4 bits wide, seven instructions, one a clock cycle. It is five chips around a program ROM. Double-click a chip and keep pressing <em>Step</em>: you see inside it as it runs.
+                </p>
+                <p class="layer-lede">
+                  Its instruction set is a table you can edit. The notes beside it add an eighth instruction, with one word in the control ROM and one line in the table.
+                </p>
+              </div>
+              <figure class="shot">
+                <div class="frame bare">
+                  <picture>
+                    <source media="(prefers-color-scheme: light)" srcset="./about/shots/first-computer-light.png" />
+                    <img
+                      src="./about/shots/first-computer-dark.png"
+                      width="1836"
+                      height="756"
+                      loading="lazy"
+                      alt="Inside the Accumulator chip as it runs: the 4-bit input d reads 3 and load is on; the register named A holds 2, which goes to the output a, and through a NOR gate to the output z, which is off."
+                    />
+                  </picture>
+                </div>
+                <figcaption><span class="fig">Fig. 5</span> Inside the <em>Accumulator</em> chip, in cycle 5 of a count to 15. The register holds 2, the sum 3 waits at its input, and the next clock edge loads it. <a data-example="first-computer" href="./simulator/#circuit=1.3Vzdcts2Fn4VDK92ZyEtIclyrJm9UJx2m47TZOJkOtPaF_yBJNYUoBBgLDvjmT7NPtg-yQ5ISgIoHuFIdme729zUFPkd4ODgnA8fQH4LZrJYRjqYBEkuk7uHqEgDGnzlhcqkCCZsTIMl11Ea6SiYfAtEtOTBJPg-K5QmiVyuSs2LgAZJwSPN06kBGoSD817IeiH7xAaTMJyEYT8Mw18CGixlms2yjvvOJ6PxhF30x6y6T0jNVTAJPi04Ucsoz7lljix4wSdkROJMK3KfpZwSNib3skgVkTOyKuS8iJaUKP6VC5IJpYsy0ZkUivwllYn6-8w0v7fB6y_Tv_bJd1GyIKuCqwrjWvMVKUqhiBS8T0w7GliSyFJoRWaFXBJGtCTsjEhB9IKTNJtnmkQiJYso14pEmiQPSc7JaDwhyUJKxclnobOcXH33hvwQ5ZqnJM_mC61IzFWW8gpGrThPqflf0bToYyn65JMkinNiLMyjTNDNb1xx3dxt7rsRN2Iay6-8ukZWkV6YHkWOJyb1b3aXeEFWWXKnSFS50jxj3UOrbl1KoQuZE10WQhHjfrlKZMpJJrQkSfNrngmu-uQ1z-W924jKSZGOavPTq88kSlNV3xMlSbks80jLgkzJHecrVV0vuCpzXdt___kTUQt5b2xXHb2S8s70K0t5n3yw_ZHKMs55L8mz5I58aHXUYNXeMwM9IR8uyVxyRcoViR_MkNfm4ii5q0bYjCQ3AfLjT7_0yRWPvppxoESuuCBTq-HmqSp2qiGakGkLt0bR2ZKTQpYirUcrTVvDQ8n167dEUHK_yJIFUWWsiyjRanIjWJ9c85wnejMYmzj4Ls3qOSIFF3UUqvpGM04f37_rE2MoXIfnpjvGtVxUw2x-N2PHhVYTkssopZX_a4wypmQmi81In_dvxKBP_im33jFIyygTJMmKpMwc043j--StIG93_SOKa_Xv3__ltL2ZAW5uoSZCKhMmqmq3kH-QkDFGhBDCmSbXZlyqOM2l4v0bMeyTj3yVRwl34v0-0wtzQdWoyoqHqVJ8Ged8ciOu3rwlFzcil3I1MZF3I4x1diN-_OkXYq7eiOrqD1efbsTHUkxINQBVdkjlvahTxEVXPhhc1G0Iq_H_OdMLWWqiTOAwg6J0luckatqiKIlLXfU9NdEkpF5kYl4Bm25VNongX3lhhlTVs0tHcc6JFPlDM101X-t6olapku6eb8Yt5UmWckXuF3V8PJBU1rlvGSUL4_5Elnm6DUcS85ksTJ6RckIy0aRkSqZv3pqsmKmqzawfPNGgMWKKyDZIVTD59VuQpVX1uQtocJeJdFOKAhqspMp0VYe-BetgEtLgIZgMx080KKSO6l9CGqwKuVLmnjyKeR5Mgsvq-acn2oCvEgu7VFou98FfVeADL3YrlZiupXyWiQYr2F1vjBeVtcZ60WV6EB5nO6DBfZbqRdXoKE1N4P5cXxjRoC7Vv7Jz-iqkwyEdn9GL8S0NlCyLxBRvUv9nwpttwruO7-aXaf1L89cu2psLVbwHNMhUFEwCxfXEraeW402g7TqvVnmm97s_HHi6P8t4nppYGdHR7Q480bl_WEc-8G3M1Nm0Yzw31xuzUV76zbJRbdZvd3r1ec-mMbGzlyCidzBG29tVq327zm-NfVlqhJtDrP33pV6Ves-03FxurFZUygodPj_ft3rWDG7otfqmgnuyO5VzKzTrPwD4C3-nPn_aTcrRzsyiong4M8zvu5oxBk9PtzT4rRQ1pw0mv94a2wW30ul9GNDA1B8n327z7EoWuhnaJxpo2b6rSpjNTeYJa0azZwHXwdyNPHgWch2m3chDANnu5irpxt1k7Oomk2xt4BEA7DwENrnJjs1tmbCRzwBk95lZCLi5ylHNTQ7u-Fm4tsMc2HMcLOuGrTP5xl0rG_gVFBT2I4ayIuKtvm2HfYHBNkQY4eT6NmuagBPQBldljMCu7rKgwSnoQC_kPWKm1LdZ4OAstMF_K5eAU-wIqe-ysKF56GCbnOnHru-ysKGpiMTeZurO2cig6ejEV4QYy8iBhWYjBtYZRieuGTQbHdhHxFx8dGChueh08AExEd3WQtPQ6eAX0Ak5PGwDaBK6U4DPu8E3HMS-7-nWYS72CqYh_nQjkrVXCt41kLD4zn2mkwW0BPLzHdFJR6oJibThX2W1pnc1t5DgCK7TmuDO-tAD_soL7vKDR17IHfhaFh18vuG3IxB639tScAtVHIAdggO6QxN8jeDh7BWWh3-4JH8jbH8JkKa8GO14-MxZvoLLD-zq-SfTi7bNZbm2LM6tsRCyY73YGINjaOe0wt_0IXrhf7nX8ILPrYbbKkM30ceu8yukXUCdzvYLbwJtwqq5aYph-n7QZkJ1lTyIXhwLGmP4PXLlUM3TrsaCnOJ43BhD7t0ugsDumL3G0HunLUjgywxF8d2HrruRZ-4yCsPwBaLBLmyMIfdNDTwOWaGo_Qy37LNCPUXx-qay-nDnVuy06Cs06-aYcLPaywWOz6Pmh4Xb1hjAdbU3S9hrhMoJtmDYSHlbhna5veBhZhJNm_zUrMLaZwuPWAuI2m7Tdr_8_ArZ8M3m38f373Y9OIcV6JAyOqRsTIcD-oqObenWbBN4deGBz6NbXZhR659lRjz6qEToERB3WDq64xZBj0RHgd8wE5CA7uAi8bAD66KGw1rRZSAP32FVusZh6jEaIwe5pZFUsgYKGmbGG-iWRGJUDRSyn867AkklaaCQEcuQlj7irqAOYj9zAXUIGyF4N8un06mjxFTJg-IoyB9RVbJJEd3regDZfQYSMZvp0okMVbQWMqBjNrOlExkqaS3kQTdyPVmOUopbwEMAuJ4sncgQmWwhj2FFDUKGuGQLeQRoSVXuPIZLtnDPunE3Kb4LGaKTjxha_Qj5AaSSAoPbai9OJG49BO_U2E6OUWzSeQQEdgl4m6PVWmLDz8zeqJebRS9HzaJOZoaW5fwZv1uWc4vss5WzQ3XWQy39LnJLbXVKa4e-5MWcQwST4YncrdN6tAGYKBwwkPOZ9tA65iNP-0NamEN9Pk1x7ImafVhVYsS48WGZySf5PXhICFoxe3ghFcstq2Bi2QSjVf79ZMQprCB0E4WdyFA2PLHVDENHTmo1w9CRE1s9wDCSk1o9wDCSE1s9xHCSk1o9xLCSCIHbpKdjKEmrl0joGMdLMIuCJvd17ngemIeYNrewcbzE7eiBIbTWJa4SDs3DVnNw0I5gC0pd2LCzgC-Rm9bOQ4BgazG5PYpmnRLbUTXnooeypS9H2dJORuUqIs9lbS1N5JitSH-RdKVPxIYVw7pm6tmvwolwA4-TDlAr4eyAdm6ADn1jkIlVqS_NDrozwJFPKHke5X_EwZ-jlNjTiU-KyYjQbgKUDB3143jR_3mn9GDNH0yxXsk_aqUq_-k8L-Qh8QmptwDik4B3G5FyC6A9CXi7Eam2ANKTC5ycILcA0pMLjDqZJ3D7mG29xcpJzTnjbd16v_n7v12yXNX6uSWrJVv_r5Qsc476cNGqzmRZZav7hQpf0XKOhSvU-xTjIR3TC0bPLygLB5SFF5QNzug5ZYNzyhijjJkrI3p2Ti9GlA3MlaEVeV98y-oR0klfuuOHz3EGEMFTQW1c8mcrYK5i_f9QwL68fAHbThNgbwYqYu3n4IVHFSNAkq2m7DbFfuTzTJm3Lkd_gjTL0Wquf0PTias_MsXOsjz3iqC-bdhDRN2h6R2rADbw7MTuO3rOfKqq79xBB-YAh3mMpDofHt6H96mpXeLvDjGdzToSse-dtH1IX_FAv-b25YU0WdQeUhO3RwmypwAzTH4_BXiASfCnAA8xad595sCpvWOXKpiyXM3fY5YpyNbauKhVir_YVWnhqKOFmEWEjYo6WWj3DEYdQsooNNPsdqBgcfvA9hPHc7M_ikTBSuvRLMqqb9UB8y0feVeuMVTkD99XRm_L-plI3L0kwBpAnLA6lo34CvEhNqJ8bMS3kOmo8pGHOXgPG3ZgxjjMo9opPWzEt_fa8RpK6TtVNvRRnO3R1QrqJegDZolxCns4ARdFHk7ARXGHE3BflDocrXJi9iznEVDjIOogMG6wUXHyJgY0BpoKUQcsy4mBxoLkAeVY6K0amDygnAC9VwOTB8x7A85LlnubiPWhk21RHvVi8-Ugc9VfmqcvV5qnnZXzNXop77fwutOC2at9uVNZ7s6vsqlL97aeb-196ERWjEQ_7cDXLAoRR5w8w9vWkGdlnvfq4LIMMbQh-EA_ytAAbejAcX-UpSHaEvwqK8bS0n8or1E5ThKkrnH7r35ifP1CfGWKkUTBjUgojb7GoIIHv0GuYrUD2oasZ1lXKQGZSnwkaozhKXUa9DIgGzfBERXnGdWNuwQP9UFMxfEtsBNbJ5Yu34JHzOIjUWMUVXG8dsC5DHQuxFacZzDOZSi24ngX2I6us-lxZ8viI2Fxx8pcxx3w7wD0Lyh3OA9hHOysNuBDZbaDgW35uoh0Ohg8UBYfCes6GFQUHc8dcPAQdjA05ZyHMA52ll3gp1CWmJXMNUyLrVq7pcbfl-ZbkDhm_IKilX0CEi1V-TeX7dOPCZ4EM3-td0nw2mJ3ncfva5I69L9euR54kJpdpzPERzyQm2IM0SyB3Axj4OfrLI0ItQeGeRdV-bQm7NGMaztOEBpWrQky_5G8y2peIrhgL-qtoZKCWa2vIRrQi2FgzHp9DTGB3pr11lC5WmO2J9ZQce0lmYCxExSNW0Mltrce9BTUbMz2Byhj9aKeeM4YigNjCAJjxlAcGkPxrDEUB8cQxMaNoQDHULCehPQ9TLMhbasnBjAwJjggdasne01i6Xz_GYGcdEpctzSwPuV9ze363PpSLgU_qL87kGY-22y-nPT-AyHmy9dhGJJer9erP1At6kv1x7BvxHR7iYXNpR_ffdhc2txlPulbf0U73NxlvqxO6kusgf_hanOJbSwGT7dP_wE">Open the first computer</a></figcaption>
+              </figure>
+            </div>
             <p class="layer-lede narrow">
-              Clockyard ships an 8-bit reference CPU, built from the same parts you have and laid out in titled regions: choose one in the Notes panel and it is shown at full size. Select its ROM or RAM to read every word, hover a bus to read its value, and open a register or multiplexer to see the gates inside. The program editor marks the word at the ROM's address as you step. You can change it as you would your own circuit. Its tests run the circuit beside a model of its specification
+              The next one up is an 8-bit reference CPU, built from the same parts you have and laid out in titled regions: choose one in the Notes panel and it is shown at full size. Select its ROM or RAM to read every word, hover a bus to read its value, and open a register or multiplexer to see the gates inside. The program editor marks the word at the ROM's address as you step. You can change it as you would your own circuit. Its tests run the circuit beside a model of its specification
               and compare the two after every clock cycle. Reference CPU 2 adds bit operations, shifts, <code>JNZ</code>, and <code>CALL</code> and <code>RET</code> on a stack of its own. Reference CPU 3 has four registers in place of the accumulator, read onto two buses through tri-state buffers, and an instruction set of its own; its <i>Multiply</i> example multiplies two bytes by shifts and adds. Reference CPU 4 is the third made 16 bits wide, with 65,536 words of RAM; its <i>Multiply 16</i> example works out 456 × 123.
             </p>
             <dl class="specs">
@@ -355,7 +380,7 @@
                   <li>ALU</li>
                 </ol>
               <figcaption>
-                <span class="fig">Fig. 5</span> The whole CPU, with Catch in its ROM<span class="still-note">, paused mid-game</span>.<span class="scrub-note"> Step it from Reset with the arrows, the slider or
+                <span class="fig">Fig. 6</span> The whole CPU, with Catch in its ROM<span class="still-note">, paused mid-game</span>.<span class="scrub-note"> Step it from Reset with the arrows, the slider or
                 Play, one clock cycle at a time. It sets up, draws the paddle, then the first block,
                 then counts down its delay loop. Every frame is a capture of the editor.</span> Under it, the program
                 ROM, each word with its address and line of <a href="https://github.com/josep-audenis/clockyard/blob/main/scripts/catch.asm">assembly</a>.<span class="scrub-note"> In a fetch cycle
@@ -393,7 +418,7 @@
                     />
                   </picture>
                 </div>
-                <figcaption><span class="fig">Fig. 6</span> A count-down from 10, assembled into seven words.</figcaption>
+                <figcaption><span class="fig">Fig. 7</span> A count-down from 10, assembled into seven words.</figcaption>
               </figure>
             </div>
                     </div>
@@ -429,7 +454,7 @@
               <li data-challenge="19-alu16"><span>16-bit ALU</span><small><span class="visually-hidden">Parts: </span>gates, splitters, mergers, an 8-bit adder, an 8-bit multiplexer</small></li>
               <li data-challenge="20-collatz"><span>Collatz</span><small><span class="visually-hidden">Parts: </span>assembly, in the fourth CPU's ROM</small></li>
             </ol>
-            <p class="ladder-note">Under each name, the parts it allows. A rung turns green here once you pass it in this browser. Open them from <em>Challenges</em> in the editor's parts panel. The CPU's own ALU is region 8 of Fig. 5.</p>
+            <p class="ladder-note">Under each name, the parts it allows. A rung turns green here once you pass it in this browser. Open them from <em>Challenges</em> in the editor's parts panel. The CPU's own ALU is region 8 of Fig. 6.</p>
             <div class="checks">
               <figure class="shot check check-passed">
                 <div class="frame bare">
@@ -466,7 +491,7 @@
                     />
                   </picture>
                 </div>
-                <figcaption><span class="fig">Fig. 7</span> Challenge 4, the full adder, passing all 8 steps.</figcaption>
+                <figcaption><span class="fig">Fig. 8</span> Challenge 4, the full adder, passing all 8 steps.</figcaption>
               </figure>
               <figure class="shot check check-failed">
                 <div class="frame panel-shot">
@@ -481,7 +506,7 @@
                     />
                   </picture>
                 </div>
-                <figcaption><span class="fig">Fig. 8</span> Challenge 2 with A wired straight to Y. <em>Check</em> reports the first step that fails.</figcaption>
+                <figcaption><span class="fig">Fig. 9</span> Challenge 2 with A wired straight to Y. <em>Check</em> reports the first step that fails.</figcaption>
               </figure>
             </div>
           </div>
@@ -498,7 +523,7 @@
 
           <figure class="arch">
             <div class="timeline-scroll" data-label="Timing diagram"><svg class="timeline" viewBox="0 0 1180 270" role="img" aria-labelledby="tl-title"><title id="tl-title">Timing: adding a wire, then clicking a switch.</title><text class="tl-lane" x="0" y="54">You</text><path class="tl-base" d="M150 60 H1180" /><text class="tl-lane" x="0" y="114">Page</text><path class="tl-base" d="M150 120 H1180" /><text class="tl-lane" x="0" y="174">Messages</text><path class="tl-base" d="M150 180 H1180" /><text class="tl-lane" x="0" y="234">Worker</text><path class="tl-base" d="M150 240 H1180" /><text class="tl-head" x="160" y="14">you add a wire</text><text class="tl-head" x="700" y="14">you click switch A</text><path class="tl-split" d="M680 0 V250" /><path class="tl-event" d="M170 60 V38" /><circle class="tl-event-dot" cx="170" cy="38" r="4" /><text class="tl-event-text" x="180" y="42">drag the wire</text><path class="tl-busy" d="M179.5 120 V100 H270 V120" /><text class="tl-note" x="225.0" y="94">describe the circuit</text><path class="tl-cell" d="M280 170 L288 156 H352 L360 170 L352 184 H288 Z" /><text class="tl-cell-text" x="320.0" y="174">load</text><path class="tl-busy" d="M369.5 240 V220 H520 V240" /><text class="tl-note" x="445.0" y="214">validate, flatten to nets, settle</text><path class="tl-cell" d="M530 170 L538 156 H602 L610 170 L602 184 H538 Z" /><text class="tl-cell-text" x="570.0" y="174">state</text><path class="tl-busy" d="M614.5 120 V100 H665 V120" /><text class="tl-note" x="640.0" y="94">draw</text><path class="tl-event" d="M710 60 V38" /><circle class="tl-event-dot" cx="710" cy="38" r="4" /><text class="tl-event-text" x="720" y="42">click A</text><path class="tl-busy" d="M719.5 120 V100 H760 V120" /><text class="tl-note" x="740.0" y="94">send</text><path class="tl-cell" d="M770 170 L778 156 H872 L880 170 L872 184 H778 Z" /><text class="tl-cell-text" x="825.0" y="174">setInputs</text><path class="tl-busy" d="M889.5 240 V220 H950 V240" /><text class="tl-note" x="920.0" y="214">settle</text><path class="tl-cell" d="M960 170 L968 156 H1032 L1040 170 L1032 184 H968 Z" /><text class="tl-cell-text" x="1000.0" y="174">state</text><path class="tl-busy" d="M1049.5 120 V100 H1100 V120" /><text class="tl-note" x="1075.0" y="94">draw</text><text class="tl-free" x="925" y="112">the page is free: scroll, pan, edit</text></svg></div>
-            <figcaption><span class="fig">Fig. 9</span> What happens when you edit, in time. The page describes the circuit
+            <figcaption><span class="fig">Fig. 10</span> What happens when you edit, in time. The page describes the circuit
               from what you drew and sends it to the worker; the engine there validates it, flattens it into nets and
               settles it, and sends back each net's value, which the page draws. A click sends only the new input.
               The engine never runs on the page's thread. Routing and drawing do, and they are the slow part on very
@@ -536,7 +561,7 @@
                   />
                 </picture>
               </div>
-              <figcaption><span class="fig">Fig. 10</span> A NOR fed back into itself while the switch is off never settles. The status bar reports it as Unstable: “The circuit did not settle: a loop keeps
+              <figcaption><span class="fig">Fig. 11</span> A NOR fed back into itself while the switch is off never settles. The status bar reports it as Unstable: “The circuit did not settle: a loop keeps
               oscillating.” The page stays responsive.</figcaption>
             </figure>
           </div>
@@ -574,8 +599,9 @@
               <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 7</span><span class="pt">Push buttons, gates of up to eight inputs, notes on the canvas, CPUs laid out to read, rough edges closed, challenges 13 to 16, and a project others can join</span></li>
               <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 8</span><span class="pt">Bus conflicts named, a third CPU with four registers on two buses, and challenges 17 and 18</span></li>
               <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 9</span><span class="pt">Stepping one delta, a 16-bit CPU with 65,536 words of RAM, and challenges 19 and 20</span></li>
+              <li class="done"><span class="visually-hidden">Done: </span><span class="ph">Phase 10</span><span class="pt">Seeing inside a running chip, instruction sets of your own, and a first computer that uses both</span></li>
             </ol>
-            <p class="note">Pre-alpha, as of December 2026. Phases 0 to 9 are done; Phase 10, seeing inside a running chip and programming a CPU of your own, is planned. The <a href="https://github.com/josep-audenis/clockyard/blob/main/docs/roadmap.md">roadmap</a> has the details.</p>
+            <p class="note">Pre-alpha, as of January 2027. Phases 0 to 10 are done. The <a href="https://github.com/josep-audenis/clockyard/blob/main/docs/roadmap.md">roadmap</a> has the details.</p>
           </section>
         </div>
       </section>
@@ -599,7 +625,7 @@
               <picture class="frame bare"><source media="(prefers-color-scheme: light)" srcset="./about/shots/first-wired-light.png" /><img src="./about/shots/first-wired-dark.png" width="640" height="288" loading="lazy" alt="" /></picture>
               <picture class="frame bare"><source media="(prefers-color-scheme: light)" srcset="./about/shots/first-lit-light.png" /><img src="./about/shots/first-lit-dark.png" width="640" height="288" loading="lazy" alt="Two switches wired into an AND gate and the gate into an LED, both switches on: their wires, the gate's output and the LED are lit." /></picture>
             </div>
-            <figcaption><span class="fig">Fig. 11</span> Placed with <kbd>S</kbd>, <kbd>A</kbd> and <kbd>L</kbd>; wired; both switches on, and the LED lights.</figcaption>
+            <figcaption><span class="fig">Fig. 12</span> Placed with <kbd>S</kbd>, <kbd>A</kbd> and <kbd>L</kbd>; wired; both switches on, and the LED lights.</figcaption>
           </figure>
         </div>
       </section>
@@ -736,7 +762,7 @@
       addEventListener("resize", schedule, { passive: true });
       new ResizeObserver(() => (measure(), schedule())).observe(document.body);
 
-      // Fig. 5: the whole CPU from Reset, stepped with the arrows, the slider or Play, one recorded
+      // Fig. 6: the whole CPU from Reset, stepped with the arrows, the slider or Play, one recorded
       // frame per clock cycle. The tape shows the word being fetched (outlined) or executed (filled);
       // the blue outlines are the page's annotation of the regions that kind of instruction needs,
       // from docs/reference-cpu.md and the circuit's layout, not read from the recording.
@@ -817,7 +843,7 @@
         render();
       }
 
-      // Figs. 3 and 7 open on the capture with every switch off and settle into the documented one
+      // Figs. 3 and 8 open on the capture with every switch off and settle into the documented one
       // when half in view. Only with motion allowed; otherwise, and without the script, the
       // documented capture is all there is.
       if (motion) {
@@ -844,7 +870,7 @@
         }
       }
 
-      // Fig. 11 is one frame that steps, placed, wired, lit, once it is in view.
+      // Fig. 12 is one frame that steps, placed, wired, lit, once it is in view.
       const first = document.querySelector(".first-steps");
       if (first && motion) {
         first.dataset.step = "0";

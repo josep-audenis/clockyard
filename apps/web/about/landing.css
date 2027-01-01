@@ -247,6 +247,7 @@ video.loop { display: block; width: 100%; height: auto; }
 /* Time: the counter and its waveform beside the text */
 .time-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 56px; align-items: start; }
 .time-text .layer-lede { margin-top: 12px; }
+.time-grid + .layer-lede { margin-top: 40px; }
 /* Text comes first in the reading order; on wide screens the figure sits to its left. */
 @media (min-width: 961px) { .time-grid > .shot, .program-row > .shot-program { order: -1; } }
 .wave-scroll:focus-visible, .map-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -583,19 +584,19 @@ main { position: relative; overflow-x: clip; } /* full-bleed lines measure 100vw
   .seg rect { transition-delay: calc(var(--i, 0) * 45ms); }
 }
 
-/* Figs. 3 and 7: the capture as it opens, over the documented one, until it settles. */
+/* Figs. 3 and 8: the capture as it opens, over the documented one, until it settles. */
 .settle-off { display: none; }
 .is-pending { position: relative; }
 .is-pending .settle-off { display: block; position: absolute; inset: 0; }
 @media print { .is-pending .settle-off { display: none; } }
 
-/* Fig. 5, the whole CPU, edge to edge on wide screens. */
+/* Fig. 6, the whole CPU, edge to edge on wide screens. */
 @media (min-width: 1081px) {
   .shot-map .map-scroll { margin-inline: calc(50% - 50vw); padding-inline: var(--gutter); }
   .shot-map .map { max-width: 1760px; margin-inline: auto; }
 }
 
-/* Fig. 5: the whole CPU stepping from Reset, scrubbed by scroll, with Catch's ROM as a tape under a
+/* Fig. 6: the whole CPU stepping from Reset, scrubbed by scroll, with Catch's ROM as a tape under a
    fixed read head; the word under it is the program counter at that clock edge. */
 .cpu-steps { display: none; }
 .cpu-readout { display: flex; justify-content: space-between; gap: 24px; margin: 12px 0 0; font: 500 13px/1 var(--font-mono); color: var(--ink-muted); }
@@ -685,7 +686,7 @@ main { position: relative; overflow-x: clip; } /* full-bleed lines measure 100vw
 .ha-table tr.is-now td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 @media (max-width: 760px) { .ha-row { grid-template-columns: 1fr; gap: 24px; } }
 
-/* Fig. 9: a timing diagram, lanes as the waveform panel draws them. */
+/* Fig. 10: a timing diagram, lanes as the waveform panel draws them. */
 .timeline-scroll { overflow-x: auto; }
 .timeline { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--font-mono); }
 .tl-lane { font-size: 13px; font-weight: 500; fill: var(--ink); }
