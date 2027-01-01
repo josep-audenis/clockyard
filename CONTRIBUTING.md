@@ -135,6 +135,7 @@ by hand: change the script, run it, and commit both.
 
 | Script | Writes |
 |--------|--------|
+| `node scripts/first-computer.mjs` | `examples/first-computer.clockyard.json` |
 | `node scripts/reference-cpu.mjs` | `examples/reference-cpu.clockyard.json`, `examples/catch.clockyard.json` |
 | `node scripts/reference-cpu-2.mjs` | `examples/reference-cpu-2.clockyard.json`, `examples/catch-2.clockyard.json` |
 | `node scripts/reference-cpu-3.mjs` | `examples/reference-cpu-3.clockyard.json`, `examples/multiply.clockyard.json` |

@@ -994,6 +994,7 @@
   "examples/catch-2.clockyard.json": "4b7df88c56983c87999c1bb601d2a9cf1e41ef388f0f2a75c795c79b7486257e",
   "examples/catch.clockyard.json": "45ec9f4eb4a21795de50bdfa8216e062b9bfe7e7c081af4721587ebbb2f1025c",
   "examples/devices.clockyard.json": "cd956255e12c3accacd8908f44c30ea1fa1fd5d501b7224eae9569b638cb539e",
+  "examples/first-computer.clockyard.json": "c2112f882d65356d21d3bfff165cdb8a55af05cf571fe2c72fcc9f4868a12037",
   "examples/half-adder.clockyard.json": "311d36a9ae45ccdfc0c5229fa5d06843f69267cbd392939018478e6b04c18a89",
   "examples/multiply-16.clockyard.json": "46d3434ba4ecb1d3038fb20c9a99c44cdc95270a13b9e65400fb5a6cbd656468",
   "examples/multiply.clockyard.json": "bf77a86a427327f8e04e7d5dd8905736cc08710fd08ea5ab1d1eac207a8ef796",

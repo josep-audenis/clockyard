@@ -15,6 +15,7 @@ export const EXAMPLES = [
   { name: "8-bit-counter", title: "8-bit counter" },
   { name: "shared-bus", title: "Shared bus" },
   { name: "devices", title: "Devices" },
+  { name: "first-computer", title: "First computer" },
   { name: "reference-cpu", title: "Reference CPU" },
   { name: "catch", title: "Catch" },
   { name: "reference-cpu-2", title: "Reference CPU 2" },

@@ -171,8 +171,10 @@ file format 16 holds the sets; a component brings the ones its ROMs name
 when it is added or saved to the library; and one in use cannot be
 deleted. Step 3: *Instruction sets…* in a ROM's properties makes, edits
 and deletes them, and the program editor works on a ROM of any width that
-has a set. Increment 3, a first computer, is decided
-(ADR 0054), in two steps, and not built yet.
+has a set. Increment 3, a first computer, is under way
+(ADR 0054), in two steps. Step 1 is done: `docs/first-computer.md`, and the
+`first-computer` example, a 4-bit machine of five chips held to a model
+after every cycle.
 
 ## Phase 0 — Foundation ✅
 

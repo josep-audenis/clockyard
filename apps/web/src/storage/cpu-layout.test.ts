@@ -70,3 +70,32 @@ test.each(["reference-cpu", "catch", "reference-cpu-2", "catch-2", "reference-cp
   const y1 = Math.max(...regions.map((r) => r.box.y1));
   expect(Math.min(CANVAS.width / (x1 - x0 + 4), CANVAS.height / (y1 - y0 + 5))).toBeGreaterThanOrEqual(MIN_ZOOM);
 });
+
+// ADR 0054: a block diagram, so the whole of it is readable at once.
+test("the first computer's sheet opens at 75% or more, with no wire behind a part", () => {
+  const parsed = parseDocument(readFileSync(new URL("../../../../examples/first-computer.clockyard.json", import.meta.url), "utf8"));
+  if (!parsed.ok) throw new Error(parsed.error);
+  const { circuit, definitions } = parsed.document;
+  setDefinitionLayouts(definitions);
+  const boxes = circuit.components.map((c) => {
+    const { width, height } = layoutOf(c);
+    return { what: c.id, x0: c.position.x, y0: c.position.y, x1: c.position.x + width, y1: c.position.y + height };
+  });
+  const points: Point[] = [];
+  for (const [wire, route] of routeWithTiles(circuit, 16)) {
+    points.push(...route);
+    for (let i = 1; i < route.length; i++) {
+      const [a, b] = [route[i - 1] as Point, route[i] as Point];
+      for (const n of boxes) {
+        // Strictly inside: a wire ends on its part's edge.
+        const apart = Math.max(a.x, b.x) <= n.x0 || n.x1 <= Math.min(a.x, b.x) || Math.max(a.y, b.y) <= n.y0 || n.y1 <= Math.min(a.y, b.y);
+        expect(apart, `wire ${wire} crosses ${n.what}`).toBe(true);
+      }
+    }
+  }
+  expect(fallbacks(circuit)).toBe(0);
+  const all = [...boxes, ...points.map((p) => ({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }))];
+  const width = Math.max(...all.map((b) => b.x1)) - Math.min(...all.map((b) => b.x0));
+  const height = Math.max(...all.map((b) => b.y1)) - Math.min(...all.map((b) => b.y0));
+  expect(Math.min(CANVAS.width / (width + 4), CANVAS.height / (height + 5))).toBeGreaterThanOrEqual(0.75);
+});
