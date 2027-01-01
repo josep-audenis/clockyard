@@ -603,6 +603,28 @@ JNC n = 10110100 nnnnnnnn\nCALL n = 1100---- nnnnnnnn\nOUT Ra = 1110aa-- -------
     }
 
     #[test]
+    fn the_first_computers_page_example_and_program_agree() {
+        let page = include_str!("../../../docs/first-computer.md").replace("\r\n", "\n");
+        let blocks: Vec<&str> = page.split("```\n").skip(1).step_by(2).collect();
+        let document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../examples/first-computer.clockyard.json"
+        ))
+        .expect("JSON");
+        let set = &document["instructionSets"][0];
+        assert_eq!(set["width"], 8);
+        assert_eq!(set["text"], blocks[0], "the page's table");
+        let parts = document["circuit"]["components"].as_array().expect("parts");
+        let rom = parts.iter().find(|c| c["id"] == "rom").expect("the ROM");
+        assert_eq!(rom["props"]["source"], blocks[1], "the page's program");
+        let words = table(blocks[0], 8).assemble(blocks[1], 16);
+        assert_eq!(serde_json::json!(words.unwrap()), rom["props"]["data"]);
+        // The page's exercise, in a table with the line it adds.
+        let more = format!("{}{}", blocks[0], blocks[2]);
+        let countdown = table(&more, 8).assemble(blocks[3], 16);
+        assert_eq!(countdown, Ok(vec![0x19, 0x50, 0x71, 0x41, 0x50, 0x60]));
+    }
+
+    #[test]
     fn each_mistake_in_a_table_is_refused_with_its_line() {
         for (text, line, message) in [
             (
