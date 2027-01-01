@@ -171,7 +171,7 @@ file format 16 holds the sets; a component brings the ones its ROMs name
 when it is added or saved to the library; and one in use cannot be
 deleted. Step 3: *Instruction sets…* in a ROM's properties makes, edits
 and deletes them, and the program editor works on a ROM of any width that
-has a set. Next is increment 3, a first computer, which needs its ADR.
+has a set. Increment 3, a first computer, is proposed (ADR 0054).
 
 ## Phase 0 — Foundation ✅
 
