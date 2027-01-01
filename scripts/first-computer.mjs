@@ -218,10 +218,10 @@ const document = {
     createdAt: "2027-01-01T12:00:00.000Z",
     modifiedAt: "2027-01-01T12:00:00.000Z",
     notes: [
-      "The smallest computer here: 4 bits wide, 16 words of program, seven instructions (docs/first-computer.md). Each press of Step runs one. The program counts from 1 to 15 on the digit and halts at cycle 46: press Run, and Reset to see it again.",
+      "The smallest computer here: 4 bits wide, 16 words of program, seven instructions (docs/first-computer.md). Each press of Step runs one. The program counts from 1 to 15 on the digit and halts at cycle 46: choose Until LED Halted lights beside the speed, then press Run. To see it again, press Reset, then Run.",
       "Above, the path of an instruction: the program counter picks a word of the program, and Control turns its opcode into control lines. Below, the path of the data: the ALU adds, the accumulator A keeps the result, and OUT shows it.",
-      "Look inside. Double-click Program counter and press Step: PC goes up by one, and back to 1 at each JNZ. Leave it, open Accumulator and Step again: A goes up by one each time round.",
-      "Add an instruction, SBI n, which subtracts:\n1. Select Control, press Edit component and select its ROM. Add 0x07 at the end of its contents: load, keep and sub, for opcode 7.\n2. Go back to the main circuit and select Program. In Instruction sets…, edit First computer and add the line SBI n = 0111 nnnn.\n3. Replace the program with these lines and press Assemble:\nLDI 9\nloop: OUT\nSBI 1\nJNZ loop\nOUT\nHLT\nRun: it counts down from 9 and halts at cycle 29 with 0.",
+      "Look inside. Press Reset, double-click Program counter and press Step: PC goes up by one, and back to 1 at each JNZ. Leave it, open Accumulator and Step again: A goes up by one each time round.",
+      "Add an instruction, SBI n, which subtracts:\n1. Select Control, press Edit component and select its ROM. Add 0x07 at the end of its contents: load, keep and sub, for opcode 7.\n2. Go back to the main circuit and select Program. In Instruction sets…, press Edit beside First computer, add the line SBI n = 0111 nnnn, then press Save and Close.\n3. Replace the program with these lines and press Assemble:\nLDI 9\nloop: OUT\nSBI 1\nJNZ loop\nOUT\nHLT\nRun: it counts down from 9 and halts at cycle 29 with 0.",
       "Without step 1 it still assembles, but SBI does nothing and the count never ends: the table only turns text into words, and the circuit decides what they do. The machine could subtract before, too: in 4 bits, ADI 15 is SBI 1.",
     ].join("\n\n"),
   },

@@ -113,7 +113,7 @@ hosted CI. It takes several minutes, most of it the browser tests.
 |-------|------------|
 | Rust formatting | `cargo fmt --all --check` |
 | Clippy, warnings as errors (and undocumented `sim-core` items) | `cargo clippy --workspace --all-targets -- -D warnings` |
-| Generated files up to date | `node scripts/reference-cpu.mjs --check`, `node scripts/reference-cpu-2.mjs --check`, `node scripts/reference-cpu-3.mjs --check`, `node scripts/reference-cpu-4.mjs --check`, `node scripts/challenges.mjs --check`, `node scripts/benchmarks.mjs --check` |
+| Generated files up to date | `node scripts/first-computer.mjs --check`, `node scripts/reference-cpu.mjs --check`, `node scripts/reference-cpu-2.mjs --check`, `node scripts/reference-cpu-3.mjs --check`, `node scripts/reference-cpu-4.mjs --check`, `node scripts/challenges.mjs --check`, `node scripts/benchmarks.mjs --check` |
 | Licenses, and the notices file up to date | `node scripts/licenses.mjs --check` |
 | Rust tests | `cargo test --workspace` |
 | `sim-core`'s docs build, warnings as errors | `cargo rustdoc -p sim-core -- -D warnings` |

@@ -43,8 +43,8 @@ Arithmetic is modulo 16.
 | `0x6` | `HLT` | `PC` stays as it is |
 | `0x7`–`0xF` | none | nothing, as `NOP` |
 
-- Every instruction that does not set `PC`, and a `JNZ` that does not jump,
-  ends with `PC ← PC + 1`. After 15 comes 0.
+- Every instruction but `HLT` that does not set `PC`, and a `JNZ` that does
+  not jump, ends with `PC ← PC + 1`. After 15 comes 0.
 - `NOP`, `OUT` and `HLT` ignore `n`, and so do the opcodes with no
   instruction. The assembler writes 0 there.
 - There are no flags. `JNZ` looks at `A` itself.
@@ -91,7 +91,8 @@ line:
 
 The words for opcodes 0 to 6 are `0x00 0x01 0x03 0x10 0x20 0x08 0x40`. The
 rest are not stored and read 0, so those opcodes do nothing. Lines act
-independently: `0x48`, `show` and `halt`, would show `A` and halt.
+independently: `0x48`, `show` and `halt`, would show `A` and halt, and
+`0x05`, `load` and `sub` without `keep`, would load 0 − `n`.
 
 ## The program
 
