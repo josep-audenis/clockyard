@@ -1,6 +1,6 @@
 # 0054. A first computer
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2027-01-01
 - Depends on: ADR 0051 (the Phase 10 plan, increment 3); ADRs 0012,
   0018, 0019, 0021, 0039, 0052, 0053
