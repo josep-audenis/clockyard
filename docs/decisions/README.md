@@ -59,6 +59,7 @@ replacement.
 | [0051](0051-phase-10-plan.md) | Phase 10: see inside a running chip, and program a CPU of your own | Accepted |
 | [0052](0052-seeing-inside-a-running-chip.md) | Seeing inside a running chip | Accepted |
 | [0053](0053-an-instruction-set-of-your-own.md) | An instruction set of your own | Accepted |
+| [0054](0054-a-first-computer.md) | A first computer | Accepted |
 
 ## Template
 
