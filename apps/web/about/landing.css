@@ -584,7 +584,7 @@ main { position: relative; overflow-x: clip; } /* full-bleed lines measure 100vw
   .seg rect { transition-delay: calc(var(--i, 0) * 45ms); }
 }
 
-/* Figs. 3 and 7: the capture as it opens, over the documented one, until it settles. */
+/* Figs. 3 and 8: the capture as it opens, over the documented one, until it settles. */
 .settle-off { display: none; }
 .is-pending { position: relative; }
 .is-pending .settle-off { display: block; position: absolute; inset: 0; }

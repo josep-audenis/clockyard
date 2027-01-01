@@ -254,7 +254,7 @@ for (const theme of ["dark", "light"]) {
   await page.waitForTimeout(300);
   const [d, a] = [await readout("Switch d").textContent(), await readout("LED a").textContent()];
   if (!d.includes(": 3 ") || !a.includes(": 2 ")) throw new Error(`first computer: ${d}, ${a}`);
-  const [from, to] = [await at(-2.5, -2.5), await at(46.5, 17.5)]; // room for the page's edge fade
+  const [from, to] = [await at(-2, -2.5), await at(46.5, 17.5)]; // room for the page's edge fade
   await shot("first-computer", { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y });
   await context.close();
 }

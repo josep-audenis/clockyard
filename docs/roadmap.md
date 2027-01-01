@@ -150,7 +150,7 @@ that writes a Collatz sequence from `0x0100` up, and a report names a
 increment 3 and Phase 9: the about page and the README count twenty
 challenges and list Phase 9 as done.
 
-**Phase 10 — done** (ADR 0051): see inside a running chip, and
+**Phase 10 — ✅ done** (ADR 0051): see inside a running chip, and
 program a CPU of your own. Three increments, each with its own ADR: an
 instance opened live inside the circuit around it, with the engine
 reporting parts by full path; an instruction set the user describes as a

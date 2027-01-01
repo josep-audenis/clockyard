@@ -3616,8 +3616,10 @@ test("the first computer counts to 15 and halts, and its five chips open as it r
     await expect(readout(page, "LED a")).toHaveText(`LED a: ${nibble(a)}`);
   }
   await leave();
-  for (const [id, name] of [["ctl", "Control"], ["alu", "ALU"], ["out", "Output"]] as const) {
+  // At the JNZ with A 5: Control jumps, the ALU passes the operand, and OUT still shows the 4 before.
+  for (const [id, name, led, value] of [["ctl", "Control", "jump", "on"], ["alu", "ALU", "y", nibble(1)], ["out", "Output", "q", nibble(4)]] as const) {
     await open(id, name);
+    await expect(readout(page, `LED ${led}`)).toHaveText(`LED ${led}: ${value}`);
     await leave();
   }
   await expect(counter(page)).toHaveText("Cycle 12, clock low");
@@ -3644,7 +3646,7 @@ test("the first computer's notes, followed: one control word and one line of the
   await table.fill(`${(await table.inputValue()).trimEnd()}\nSBI n = 0111 nnnn`);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toContainText("First computer saved.");
-  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Close" }).click();
   await inspector.getByLabel("Assembly", { exact: true }).fill("LDI 9\nloop: OUT\nSBI 1\nJNZ loop\nOUT\nHLT");
   await inspector.getByRole("button", { name: "Assemble", exact: true }).click();
   await expect(inspector.getByRole("status")).toHaveText("Assembled 6 words.");
