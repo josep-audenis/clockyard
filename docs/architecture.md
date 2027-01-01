@@ -271,8 +271,9 @@ type Command =
   | { type: "delta" }                  // one delta of the held settle, or the next tick's first (ADR 0048)
   | { type: "reset" }                  // pause; flip-flops, RAM, clock and time to 0
   | { type: "readMemory"; component: string; start: number; count: number } // a memory's words from address start (ADRs 0018, 0021, 0049: every screen on the sheet, once a frame)
-  | { type: "assemble"; request: number; source: string; isa?: Isa }    // reference-CPU assembly (ADR 0019)
-  | { type: "disassemble"; request: number; words: number[]; isa?: Isa }
+  | { type: "assemble"; request: number; source: string; isa?: Isa | Table; room: number } // assembly in a built-in set or the user's own table, for a ROM of `room` addresses (ADRs 0019, 0053)
+  | { type: "disassemble"; request: number; words: number[]; isa?: Isa | Table }
+  | { type: "checkTable"; request: number; table: Table } // { text, width }: what is wrong with an instruction set's table (ADR 0053)
   | { type: "check"; request: number; circuit: CircuitDescription; challenge: Challenge; bench?: CircuitDescription } // a bench of its own (ADR 0025), or the challenge's (ADR 0034)
   | { type: "watch"; wires: string[] } // finish a held settle; record these wires' nets, again from every later load (ADR 0026)
   | { type: "readWaves" };             // what is recorded (once a frame while a wire is watched)
@@ -293,9 +294,10 @@ type Result =
   | { type: "memory"; component: string; start: number; words: Uint32Array; unknown: Uint32Array } // from address start, as asked; empty when not a memory; unknown bits, empty while none
   | { type: "assembled"; request: number; words: number[]; errors: { line: number; message: string }[]; second: number } // second: words only Reference CPU 2 runs (ADR 0036)
   | { type: "disassembled"; request: number; lines: string[] }
+  | { type: "tableChecked"; request: number; errors: { line: number; message: string }[] } // empty when the table is good
   | { type: "checked"; request: number; report: Report } // passed, failed (first step) or refused (why)
   | { type: "waves"; time: number; nets: number[]; traces: Float64Array[] } // per net: [t0, v0, u0, t1, v1, u1, …] (time, value, unknown bits), transferred
-  | { type: "error"; message: string; load?: true; running?: boolean; request?: number }; // load: answers a load; running: after the failure; request: answers that request
+  | { type: "error"; message: string; dead?: true; load?: true; running?: boolean; request?: number }; // dead: the worker never started; load: answers a load; running: after the failure; request: answers that request
 ```
 
 - Commands are processed in order. The engine settles after each input change

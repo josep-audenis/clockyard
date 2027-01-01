@@ -163,14 +163,15 @@ in the circuit, at any depth, to look at and not to change. In that view
 push buttons and keyboards work, wires can be watched, the next delta is
 outlined, and problems are marked on the part itself. A run is not held
 back by it (`docs/performance.md`). Increment 2, an instruction
-set the user describes, is under way (ADR 0053), in three steps: the
-assembler, the file and the store, and the editor. Step 1 is done:
+set the user describes, is done (ADR 0053), in three steps. Step 1:
 `docs/instruction-sets.md`, and `asm::table`, which reads a table,
 assembles and lists with it. The four reference CPUs' sets, written as
-tables, list every instruction as the built-in ones do. Step 2 is done:
+tables, list every instruction as the built-in ones do. Step 2:
 file format 16 holds the sets; a component brings the ones its ROMs name
 when it is added or saved to the library; and one in use cannot be
-deleted. The editor cannot make one yet.
+deleted. Step 3: *Instruction sets…* in a ROM's properties makes, edits
+and deletes them, and the program editor works on a ROM of any width that
+has a set. Next is increment 3, a first computer, which needs its ADR.
 
 ## Phase 0 — Foundation ✅
 
@@ -1012,7 +1013,8 @@ Increment 3, challenges 19 and 20 (ADR 0050), is built: a 16-bit ALU from
 8-bit parts, and a program for Reference CPU 4 that writes a Collatz
 sequence from `0x0100` up, on a `cpu4` bench. Phase 10,
 seeing inside a running chip and programming a CPU of your own, is
-under way (ADR 0051); its increment 1 is done (ADR 0052).
+under way (ADR 0051); its increments 1 (ADR 0052) and 2 (ADR 0053) are
+done.
 
 Rough edges still open, each by design (ADR 0040):
 
@@ -1049,9 +1051,7 @@ and native scrollbars that follow the theme.
 
 Out of scope for now: global labels across sheets and the other items ADR
 0015 leaves out; editing several parts' widths at once, signed display and
-widths above 32 (ADR 0014); the program editor for ROMs
-other than 16 bits wide (ADR 0019: each machine needs its own assembler),
-and Make component on a pass-through whose output reaches the selection's
+widths above 32 (ADR 0014); Make component on a pass-through whose output reaches the selection's
 edge through an inside junction, which still joins it to the input pin
 (ADR 0040); and the items ADR 0051 leaves out of Phase 10, such as several
 clocks, Markdown in notes, a search in the parts panel, new challenges, a

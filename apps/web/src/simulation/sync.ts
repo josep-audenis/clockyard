@@ -5,7 +5,7 @@ import { project } from "../editor/document";
 import { liveDefinitions, liveWatches, useEditor, type EditorState } from "../editor/store";
 import { startSimulation } from "./client";
 import { since, timed } from "../bench";
-import type { AsmError, Challenge, CircuitDescription, Command, Diagnostic, Held, Isa, Report, Result, Stopped } from "./protocol";
+import type { AsmError, Challenge, CircuitDescription, Command, Diagnostic, Held, Isa, Report, Result, Stopped, Table } from "./protocol";
 
 // When the oldest inputs still unanswered were sent (a `performance.now()`), or -1.
 let inputsSent = -1;
@@ -143,10 +143,19 @@ export function readMemory(component: string, start: number, count: number) {
 /** Replies awaited by request number: the assembler's answers come back in any order with other results. */
 let requests = 0;
 const awaiting = new Map<number, (result: Result) => void>();
+/** Why the worker never started, if it did not: it answers nothing. */
+let dead: string | null = null;
+
+/** Answers every request still awaited with a failure. */
+function answerAll(message: string) {
+  for (const [request, resolve] of awaiting) resolve({ type: "error", message, request });
+  awaiting.clear();
+}
 
 function ask(command: (request: number) => Command): Promise<Result> {
   const request = ++requests;
   if (!send) return Promise.resolve({ type: "error", message: "the engine is not running", request });
+  if (dead !== null) return Promise.resolve({ type: "error", message: dead, request });
   const post = send;
   return new Promise((resolve) => {
     awaiting.set(request, resolve);
@@ -155,21 +164,28 @@ function ask(command: (request: number) => Command): Promise<Result> {
 }
 
 /**
- * Assembles reference-CPU source in the worker, in the set `isa` names (ADRs 0019, 0036, 0045): the ROM words and how
- * many of them only Reference CPU 2 runs, or every error with its line.
+ * Assembles source in the worker, in the set `isa` names or describes (ADRs 0019, 0036, 0045, 0053), for a ROM of `room`
+ * addresses: the ROM words and how many of them only Reference CPU 2 runs, or every error with its line.
  */
-export async function assemble(source: string, isa?: Isa): Promise<{ words: number[]; errors: AsmError[]; second: number }> {
-  const result = await ask((request) => ({ type: "assemble", request, source, isa }));
+export async function assemble(source: string, isa: Isa | Table | undefined, room: number): Promise<{ words: number[]; errors: AsmError[]; second: number }> {
+  const result = await ask((request) => ({ type: "assemble", request, source, isa, room }));
   // A failure is an error with no line, so nothing is ever written from it.
   if (result.type === "assembled") return result;
   const message = result.type === "error" ? result.message : "no answer from the engine";
   return { words: [], errors: [{ line: 0, message: `Could not assemble: ${message}.` }], second: 0 };
 }
 
-/** ROM words as reference-CPU assembly in the set `isa` names, one line each; null if the engine cannot answer. */
-export async function disassemble(words: number[], isa?: Isa): Promise<string[] | null> {
+/** ROM words as assembly in the set `isa` names or describes, one line each; null if the engine cannot answer. */
+export async function disassemble(words: number[], isa?: Isa | Table): Promise<string[] | null> {
   const result = await ask((request) => ({ type: "disassemble", request, words, isa }));
   return result.type === "disassembled" ? result.lines : null;
+}
+
+/** What is wrong with an instruction set's table (ADR 0053), nothing when it is good; `failed` when it could not be checked. */
+export async function checkTable(table: Table): Promise<{ errors: AsmError[]; failed?: string }> {
+  const result = await ask((request) => ({ type: "checkTable", request, table }));
+  if (result.type === "tableChecked") return { errors: result.errors };
+  return { errors: [], failed: `Could not check the table: ${result.type === "error" ? result.message : "no answer from the engine"}.` };
 }
 
 /**
@@ -269,6 +285,10 @@ export function connectEngine(): () => void {
           awaiting.delete(message.request);
           break;
         }
+        if (message.dead) {
+          dead = message.message;
+          answerAll(dead);
+        }
         // A failed load answers that load: nothing describes the circuit now, and nothing is pending for it.
         if (message.load) {
           pending--;
@@ -297,6 +317,7 @@ export function connectEngine(): () => void {
       }
       case "assembled":
       case "disassembled":
+      case "tableChecked":
       case "checked":
         awaiting.get(message.request)?.(message);
         awaiting.delete(message.request);
@@ -414,8 +435,8 @@ export function connectEngine(): () => void {
     // A new worker watches nothing until told.
     watchedWires = [];
     // Nothing will answer what is still awaited.
-    for (const [request, resolve] of awaiting) resolve({ type: "error", message: "the engine stopped", request });
-    awaiting.clear();
+    answerAll("the engine stopped");
+    dead = null;
     client.dispose();
   };
 }
