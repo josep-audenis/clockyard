@@ -247,6 +247,7 @@ video.loop { display: block; width: 100%; height: auto; }
 /* Time: the counter and its waveform beside the text */
 .time-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 56px; align-items: start; }
 .time-text .layer-lede { margin-top: 12px; }
+.time-grid + .layer-lede { margin-top: 40px; }
 /* Text comes first in the reading order; on wide screens the figure sits to its left. */
 @media (min-width: 961px) { .time-grid > .shot, .program-row > .shot-program { order: -1; } }
 .wave-scroll:focus-visible, .map-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

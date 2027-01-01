@@ -3584,7 +3584,8 @@ async function runUntilHalted(page: Page, cycle: number, out: number) {
   await page.getByLabel("Run until").selectOption({ label: "Until LED Halted lights" });
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(readout(page, "LED Halted")).toHaveText("LED Halted: on");
-  await expect(counter(page)).toHaveText(`Cycle ${cycle}, clock low`);
+  // The rising edge lights it, and the run stops there.
+  await expect(counter(page)).toHaveText(`Cycle ${cycle}, clock high`);
   await expect(readout(page, "LED OUT")).toHaveText(`LED OUT: ${nibble(out)}`);
 }
 
