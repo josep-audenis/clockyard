@@ -3569,3 +3569,83 @@ test("with no engine, a program in one's own set can still be read, and saving a
   await expect(dialog.getByRole("alert")).toContainText("Could not check the table");
   await expect(dialog.getByLabel("Name")).toHaveValue("Small");
 });
+
+/** The first computer, opened from the examples list. */
+async function firstComputer(page: Page) {
+  await page.goto("/simulator/");
+  await openTab(page, "Learn");
+  await page.getByRole("region", { name: "EXAMPLES" }).getByRole("button", { name: "First computer" }).click();
+  await expect(readout(page, "LED Halted")).toHaveText("LED Halted: off");
+  return JSON.parse(readFileSync(example("first-computer"), "utf8")) as CircuitDocument;
+}
+const nibble = (value: number) => `${value} (0x${value.toString(16).toUpperCase()})`;
+async function runUntilHalted(page: Page, cycle: number, out: number) {
+  await page.getByLabel("Speed").selectOption("1000");
+  await page.getByLabel("Run until").selectOption({ label: "Until LED Halted lights" });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(readout(page, "LED Halted")).toHaveText("LED Halted: on");
+  await expect(counter(page)).toHaveText(`Cycle ${cycle}, clock low`);
+  await expect(readout(page, "LED OUT")).toHaveText(`LED OUT: ${nibble(out)}`);
+}
+
+test("the first computer counts to 15 and halts, and its five chips open as it runs, PC and A following each Step (ADR 0054)", async ({ page }) => {
+  const { circuit } = await firstComputer(page);
+  await runUntilHalted(page, 46, 15);
+  await page.getByRole("button", { name: "Reset" }).click();
+  const step = () => page.getByRole("button", { name: "Step", exact: true }).click();
+  const open = async (id: string, name: string) => {
+    await clickPart(page, circuit, id, 2);
+    await expect(crumbs(page)).toContainText(`Main circuit›${name}Live`);
+  };
+  const leave = async () => {
+    await crumbs(page).getByRole("button", { name: "Main circuit" }).click();
+    await expect(crumbs(page)).toHaveCount(0);
+  };
+  // LDI 1, OUT, ADI 1, JNZ, then round again.
+  await open("pc", "Program counter");
+  for (const pc of [1, 2, 3, 1, 2, 3, 1]) {
+    await step();
+    await expect(readout(page, "LED pc")).toHaveText(`LED pc: ${nibble(pc)}`);
+  }
+  await leave();
+  await open("acc", "Accumulator");
+  await expect(readout(page, "LED a")).toHaveText(`LED a: ${nibble(3)}`);
+  for (const a of [3, 4, 4, 4, 5]) {
+    await step();
+    await expect(readout(page, "LED a")).toHaveText(`LED a: ${nibble(a)}`);
+  }
+  await leave();
+  for (const [id, name] of [["ctl", "Control"], ["alu", "ALU"], ["out", "Output"]] as const) {
+    await open(id, name);
+    await leave();
+  }
+  await expect(counter(page)).toHaveText("Cycle 12, clock low");
+});
+
+test("the first computer's notes, followed: one control word and one line of the table add SBI, and it counts down to 0 (ADR 0054)", async ({ page }) => {
+  const document = await firstComputer(page);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await clickPart(page, document.circuit, "ctl");
+  await inspector.getByRole("button", { name: "Edit component" }).click();
+  await expect(crumbs(page)).toContainText("Control");
+  await clickPart(page, sheetOf(document, "control"), "rom");
+  const contents = inspector.getByLabel("Contents", { exact: true });
+  await contents.fill(`${await contents.inputValue()} 0x07`);
+  await contents.blur();
+  await page.getByRole("button", { name: "Main circuit" }).click();
+  await expect(crumbs(page)).toHaveCount(0);
+
+  await clickPart(page, document.circuit, "rom");
+  await inspector.getByRole("button", { name: "Instruction sets…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Edit First computer" }).click();
+  const table = dialog.getByLabel("Instructions");
+  await table.fill(`${(await table.inputValue()).trimEnd()}\nSBI n = 0111 nnnn`);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toContainText("First computer saved.");
+  await page.keyboard.press("Escape");
+  await inspector.getByLabel("Assembly", { exact: true }).fill("LDI 9\nloop: OUT\nSBI 1\nJNZ loop\nOUT\nHLT");
+  await inspector.getByRole("button", { name: "Assemble", exact: true }).click();
+  await expect(inspector.getByRole("status")).toHaveText("Assembled 6 words.");
+  await runUntilHalted(page, 29, 0);
+});

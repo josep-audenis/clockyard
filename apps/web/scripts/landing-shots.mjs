@@ -24,7 +24,7 @@ const ffmpeg = join(root, ffmpegDir, readdirSync(join(root, ffmpegDir)).find((f)
 const browser = await chromium.launch();
 const links = {};
 const steps = [];
-// Fig. 5: the regions of Catch's sheet (ADR 0039), each 44 by 40 cells from its note, and what the page draws of them.
+// Fig. 6: the regions of Catch's sheet (ADR 0039), each 44 by 40 cells from its note, and what the page draws of them.
 const REGION = { width: 44, height: 40 };
 const notes = JSON.parse(readFileSync(example("catch"), "utf8")).circuit.notes;
 const map = { blocks: [], size: [0, 0] };
@@ -188,7 +188,7 @@ for (const theme of ["dark", "light"]) {
     // Fit frames the parts and wires, not the notes, so the titles of the top row could fall outside the canvas.
     const canvas = await wide.page.getByRole("main", { name: "Circuit canvas" }).boundingBox();
     if (x < canvas.x || y < canvas.y || x + clip.width > canvas.x + canvas.width || y + clip.height > canvas.y + canvas.height) {
-      throw new Error(`Fig. 5: the regions do not fit the canvas at this view (${JSON.stringify(clip)} in ${JSON.stringify(canvas)})`);
+      throw new Error(`Fig. 6: the regions do not fit the canvas at this view (${JSON.stringify(clip)} in ${JSON.stringify(canvas)})`);
     }
     const pct = (v) => `${(100 * v).toFixed(1)}%`;
     map.blocks = corners.map(([a, b]) => `--l: ${pct((a.x - x) / clip.width)}; --t: ${pct((a.y - y) / clip.height)}; --w: ${pct((b.x - a.x) / clip.width)}; --h: ${pct((b.y - a.y) / clip.height)}`);
@@ -240,6 +240,25 @@ for (const theme of ["dark", "light"]) {
   await wide.shot("cpu", await sheet());
   await wide.context.close();
 }
+// The first computer, looked inside: five cycles in, its accumulator holds 2 and the sum, 3, waits at its input.
+for (const theme of ["dark", "light"]) {
+  const { context, page, button, readout, at, open, shot, link } = await session(theme);
+  await open(example("first-computer"));
+  await link("first-computer");
+  for (let i = 0; i < 5; i++) await button("Step").click();
+  const sheet = JSON.parse(readFileSync(example("first-computer"), "utf8"));
+  const { x, y } = sheet.circuit.components.find((c) => c.id === "acc").position;
+  const chip = await at(x + 2, y + 1.5);
+  await page.mouse.dblclick(chip.x, chip.y);
+  await page.getByRole("navigation", { name: "Sheet" }).filter({ hasText: "Accumulator" }).waitFor();
+  await page.waitForTimeout(300);
+  const [d, a] = [await readout("Switch d").textContent(), await readout("LED a").textContent()];
+  if (!d.includes(": 3 ") || !a.includes(": 2 ")) throw new Error(`first computer: ${d}, ${a}`);
+  const [from, to] = [await at(-2, -2), await at(46, 16)];
+  await shot("first-computer", { x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y });
+  await context.close();
+}
+
 // The half adder in all four states, at 4x, for Fig. 2: the crop starts a cell above and left of
 // switch A and is 18 x 15 cells, so the page can place its switch buttons from the parts' cells.
 for (const theme of ["dark", "light"]) {
@@ -417,14 +436,14 @@ let page = readFileSync(html, "utf8");
 for (const [name, fragment] of Object.entries(links)) {
   page = page.replace(new RegExp(`(data-example="${name}"[^>]*?(?:href|data-src)=")[^"]*`, "g"), (_, attr) => `${attr}./simulator/#${fragment}`);
 }
-// The stepping frames' program counter and cycle, for Fig. 5.
+// The stepping frames' program counter and cycle, for Fig. 6.
 if (halfAdder.length !== 4) throw new Error(`half adder: ${halfAdder.length} states`);
 const order = ["00", "10", "01", "11"];
 const rows = order.map((name) => halfAdder.find(([n]) => n === name)).map(([name, sum, carry]) => `<tr data-state="${name}"><td${name[0] === "1" ? ' class="one"' : ""}>${name[0]}</td><td${name[1] === "1" ? ' class="one"' : ""}>${name[1]}</td><td${sum ? ' class="one"' : ""}>${sum}</td><td${carry ? ' class="one"' : ""}>${carry}</td></tr>`);
 page = page.replace(/<tbody data-ha-rows>[\s\S]*?<\/tbody>/, `<tbody data-ha-rows>${rows.join("")}</tbody>`);
 if (steps.length !== 64) throw new Error(`steps: ${steps.length} frames, not 64`);
 page = page.replace(/data-steps="[^"]*"/, `data-steps="${steps.join(";")}"`);
-// Fig. 5's outlines and names: one per region, in the order of the sheet's notes.
+// Fig. 6's outlines and names: one per region, in the order of the sheet's notes.
 if (map.blocks.length !== notes.length) throw new Error(`map: ${map.blocks.length} outlines`);
 // Each rewrite must find its place: a page that drifted would otherwise keep a stale outline, list or size.
 const rewrite = (text, re, to) => {

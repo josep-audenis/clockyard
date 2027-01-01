@@ -150,7 +150,7 @@ that writes a Collatz sequence from `0x0100` up, and a report names a
 increment 3 and Phase 9: the about page and the README count twenty
 challenges and list Phase 9 as done.
 
-**Phase 10 — in progress** (ADR 0051): see inside a running chip, and
+**Phase 10 — done** (ADR 0051): see inside a running chip, and
 program a CPU of your own. Three increments, each with its own ADR: an
 instance opened live inside the circuit around it, with the engine
 reporting parts by full path; an instruction set the user describes as a
@@ -171,10 +171,13 @@ file format 16 holds the sets; a component brings the ones its ROMs name
 when it is added or saved to the library; and one in use cannot be
 deleted. Step 3: *Instruction sets…* in a ROM's properties makes, edits
 and deletes them, and the program editor works on a ROM of any width that
-has a set. Increment 3, a first computer, is under way
-(ADR 0054), in two steps. Step 1 is done: `docs/first-computer.md`, and the
+has a set. Increment 3, a first computer, is done
+(ADR 0054), in two steps. Step 1: `docs/first-computer.md`, and the
 `first-computer` example, a 4-bit machine of five chips held to a model
-after every cycle.
+after every cycle. Step 2: a browser test that runs it, looks inside its
+chips and follows its notes to an eighth instruction; the about page
+opens with it in *A computer*, and it and the README list Phase 10 as
+done. What comes next is not decided.
 
 ## Phase 0 — Foundation ✅
 
@@ -903,7 +906,7 @@ second at about 26%); a test checks every part, tag and route lies in its
 region and no wire falls back to the plain path, and another that the
 engine joins the same ports as before. Catch's link grew to about 9,300
 characters (ADR 0039, amended). Step 5 is done, and with it increment 2:
-the about page's Fig. 5 outlines the CPU's eight regions and names them
+the about page's map outlines the CPU's eight regions and names them
 as their notes do, its shots, CPU recording and links are made again by
 `landing-shots.mjs`, the hero recording shows Catch's screen alone (the
 regions no longer put the digits and keyboard beside it), and the text
@@ -1016,8 +1019,8 @@ Increment 3, challenges 19 and 20 (ADR 0050), is built: a 16-bit ALU from
 8-bit parts, and a program for Reference CPU 4 that writes a Collatz
 sequence from `0x0100` up, on a `cpu4` bench. Phase 10,
 seeing inside a running chip and programming a CPU of your own, is
-under way (ADR 0051); its increments 1 (ADR 0052) and 2 (ADR 0053) are
-done.
+done too (ADR 0051): increments 1 (ADR 0052), 2 (ADR 0053) and 3, a
+first computer (ADR 0054), are built.
 
 Rough edges still open, each by design (ADR 0040):
 

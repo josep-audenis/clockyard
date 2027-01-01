@@ -57,9 +57,8 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
 
 ## Features
 
-> **Status: pre-alpha.** Phases 0–9 are done, and from Phase 10 seeing inside a running
-> chip; programming a CPU of your own comes next.
-> See the [roadmap](docs/roadmap.md) for what is in and what comes next.
+> **Status: pre-alpha.** Phases 0–10 are done.
+> See the [roadmap](docs/roadmap.md) for what is in.
 
 - **Gates to buses.** AND, OR, XOR, NAND, NOR, XNOR, NOT, tri-state buffers,
   splitters, mergers and named net labels, with multi-bit wires up to 32 bits.
@@ -70,6 +69,8 @@ No accounts, no servers, no cloud. Your projects stay in your browser.
   circuit around it runs.
 - **Devices.** A keyboard, push buttons, seven-segment displays and a pixel
   screen, mapped into a CPU's memory.
+- **A first computer.** Five chips and a program ROM, seven instructions, one a
+  clock cycle: look inside each chip as it runs, then add an instruction.
 - **Four reference CPUs.** Three 8-bit machines and a 16-bit one, built from
   Clockyard parts and programmed in assembly in the ROM inspector; the last two
   have four registers on two tri-state buses.
